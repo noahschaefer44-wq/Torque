@@ -150,11 +150,31 @@ enum Module: String, CaseIterable, Identifiable {
             driver.pulse(0.9)
         }
         withAnimation(.torque) { booted = true }
-        guard welcomed else { return }
+        #if targetEnvironment(simulator)
+        stage()
+        #endif
+        guard welcomed, UserDefaults.standard.string(forKey: "show") == nil else { return }
         // Berechtigung erst abfragen, wenn die Oberfläche steht
         try? await Task.sleep(for: .milliseconds(1100))
         await loadDay()
     }
+
+    #if targetEnvironment(simulator)
+    /// Nur für Bildschirmfotos im Simulator: öffnet per Startargument „-show“ einen Bereich mit Beispieldaten.
+    private func stage() {
+        guard let name = UserDefaults.standard.string(forKey: "show"), let m = Module(rawValue: name) else { return }
+        let now = Date(), cal = Calendar.current, day = cal.startOfDay(for: now)
+        func at(_ h: Double) -> Date { day.addingTimeInterval(h * 3600) }
+        agenda.preview([("Zahnarzt", at(9), at(10)), ("Lernen", at(13.5), at(15)), ("Klettern", at(18), at(19.5)), ("Zugfahrt", at(23.2), at(23.9))].map { DayEvent(id: $0.0, title: $0.0, start: $0.1, end: $0.2, isAllDay: false, location: $0.0 == "Zugfahrt" ? "Hauptbahnhof" : "", calendar: "Beispiel", colorHex: 0xFFB45C) })
+        feedRing()
+        if m == .chat, chat.messages.isEmpty, !UserDefaults.standard.bool(forKey: "empty") {
+            chat.messages = [ChatMessage(role: .user, text: "Schaffe ich diese Woche noch ein Training?"),
+                             ChatMessage(role: .assistant, text: "Rechnerisch ja. Praktisch kenne ich dich. Ich zähle lieber nach, bevor du es tust.", cards: [.code(language: "python", source: "tage = lade(\"training\")\nprint(auswerten(tage))", output: nil), .chart(title: "Trainings je Woche", unit: "Einheiten", labels: ["KW 48", "49", "50", "51", "52"], values: [2, 3, 1, 4, 3], line: false)], pose: .smirk)]
+        }
+        if m == .habits { habits.save(Habit(title: "Klettern", symbol: "figure.climbing", kind: .training, weekdays: [1, 3, 5])) }
+        if m == .focus { startFocus(minutes: 25) } else { open(m) }
+    }
+    #endif
 
     func finishWelcome() {
         state = .idle

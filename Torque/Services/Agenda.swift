@@ -199,6 +199,10 @@ enum AgendaError: LocalizedError {
         return id
     }
 
+    #if targetEnvironment(simulator)
+    func preview(_ list: [DayEvent]) { events = list; access = true }
+    #endif
+
     // MARK: Intern
 
     private func updateAccess() {
