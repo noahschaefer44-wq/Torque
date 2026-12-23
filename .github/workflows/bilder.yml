@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, macos-26-intel]
+        runner: [macos-26]   # LiteRT hat im Simulator nur arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:

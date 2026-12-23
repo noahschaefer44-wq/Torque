@@ -31,10 +31,13 @@ struct SyncedDocument: Codable, Equatable, Sendable {
     @ObservationIgnored var onDelete: ((UUID) -> Void)?
     @ObservationIgnored private let folder = LocalFiles.folder("Documents")
     @ObservationIgnored private var index = PassageIndex()
+    /// Liest lange Dokumente in Abschnitten
+    let reader = DocumentReader()
 
     var synced: [SyncedDocument] { documents.map { SyncedDocument($0) } }
 
     init() {
+        reader.documents = self
         load()
         LocalFiles.whenUnlocked { [weak self] in self?.load() }
     }
@@ -151,8 +154,24 @@ struct SyncedDocument: Codable, Equatable, Sendable {
     // MARK: Verwalten
 
     func update(_ document: TorqueDocument) {
-        guard documents.contains(where: { $0.id == document.id }) else { return }
-        try? write(document)
+        guard let mine = documents.first(where: { $0.id == document.id }) else { return }
+        // Wer gerade bearbeitet, kennt neue Zusammenfassungen vielleicht noch nicht
+        var new = document
+        new.readings = mine.readings ?? document.readings
+        guard new != mine else { return }
+        try? write(new)
+    }
+
+    /// Speichert einen Zwischenstand oder das Ergebnis am Dokument. Der Suchindex bleibt, der Text ist derselbe.
+    func keep(_ reading: DocumentReading, for id: UUID) {
+        guard let i = documents.firstIndex(where: { $0.id == id }) else { return }
+        var new = documents[i]
+        var list = (new.readings ?? []).filter { $0.question != reading.question && $0.fingerprint == reading.fingerprint }
+        // Die Zusammenfassung bleibt immer, von einzelnen Fragen nur die letzten vier
+        while list.filter({ $0.question != nil }).count >= 4, let old = list.firstIndex(where: { $0.question != nil }) { list.remove(at: old) }
+        new.readings = list + [reading]
+        do { try LocalFiles.write(new, to: note(id)); saveFailed = false } catch { saveFailed = true }
+        documents[i] = new
     }
 
     func delete(_ id: UUID) {

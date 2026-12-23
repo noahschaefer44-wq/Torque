@@ -5,7 +5,7 @@ import TorqueCore
 /// Vier Seiten zum Wischen, alles andere liegt eine Ebene tiefer.
 enum Module: String, CaseIterable, Identifiable {
     case home, day, chat, terminal
-    case mail, journal, memory, focus, documents, habits, offline, system, voice
+    case mail, journal, memory, focus, documents, habits, offline, system, voice, orders, radio, recorder, cards
     static let pages: [Module] = [.home, .day, .chat, .terminal]
     var id: String { rawValue }
     var isPage: Bool { Self.pages.contains(self) }
@@ -14,6 +14,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .home: "Torque"; case .day: "Tag"; case .chat: "Chat"; case .terminal: "Linux"
         case .mail: "Post"; case .journal: "Tagebuch"; case .memory: "Gedächtnis"; case .focus: "Fokus"
         case .documents: "Dokumente"; case .habits: "Serien"; case .offline: "Notfall"; case .system: "Pult"; case .voice: "Gespräch"
+        case .orders: "Von selbst"; case .radio: "Radio Watt"; case .recorder: "Aufnahme"; case .cards: "Lernkarten"
         }
     }
 }
@@ -44,6 +45,8 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     let kit = OfflineKit()
     let nudges = Nudges()
     let packs: Packs
+    let recorder: Recorder
+    let cards: Cards
     let importer: Importer
     let backup: Backup
     let talk = Talk()
@@ -68,7 +71,11 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     /// 0…3 beim Wischen, für den Zeiger über den Namen
     var progress = 0.0
     var booted = false
-    var state: CoreState = .idle { didSet { driver.state = state } }
+    var state: CoreState = .idle { didSet { driver.state = state; if state == .thinking { if oldValue != .thinking { workSince = Date() } } else { workSince = nil } } }
+    /// Seit wann Watt an der laufenden Aufgabe sitzt
+    private(set) var workSince: Date?
+    /// Was die KI von angehängten Dateien wirklich gelesen hat
+    var readNote: String?
     var theme: Theme { didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme"); applyTheme() } }
     var rig: Rig { didSet { Store.save("rig", rig); if rig != oldValue { applyRig() } } }
     var persona: Persona { didSet { Store.save("persona", persona); speaker.persona = persona; if !persona.speaks { speaker.stop() } } }
@@ -107,6 +114,8 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         relay = Relay(account: account)
         extensions = Extensions(brain: brain)
         packs = Packs(brain: brain)
+        recorder = Recorder(brain: brain)
+        cards = Cards(brain: brain)
         importer = Importer(chats: chats, journal: journal, memory: memory)
         backup = Backup(chats: chats, journal: journal, memory: memory, habits: habits, documents: documents, kit: kit)
         let d = UserDefaults.standard
@@ -119,6 +128,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         welcomed = d.bool(forKey: "welcomed")
         driver.levelSource = { [weak self] in
             guard let self else { return 0 }
+            if self.recorder.phase == .running { return self.recorder.level }
             return self.state == .listening || self.recording ? self.listener.level : self.speaker.level
         }
         driver.focusLeft = { [weak self] in
@@ -129,6 +139,8 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         page = Module(rawValue: rig.startPage).flatMap { $0.isPage ? $0 : nil } ?? .home
         nudges.text = { Watt.nudge(kind: $0, subject: $1, bite: $2) }
         applyRig(); wireTalk()
+        recorder.say = { [weak self] in self?.say($0) }
+        brain.room.onStop = { [weak self] in self?.stopAll() }
         relay.deliver = { [weak self] in self?.receive($1, for: $0) }
         backup.onSettings = { [weak self] in
             guard let self else { return }
@@ -246,6 +258,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         await links.refresh(); habits.count(links.recentWorkouts)
         feedRing()
         await replan()
+        await Autopilot.shared.opened()
     }
     /// Termine von heute auf den Ring legen
     func feedRing(day: Date = Date(), held: String? = nil) {
@@ -260,6 +273,8 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         await nudges.replan(events: agenda.events, reminders: agenda.reminders, todos: links.todos, bite: persona.bite)
         await nudges.watch(habits: habits.habits, bite: persona.bite)
         await Island.update(events: agenda.events)
+        await cards.remind(events: agenda.events, bite: persona.bite)
+        await Autopilot.shared.replan()
     }
 
     func becameActive() async {
@@ -270,10 +285,11 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         await system.refreshWeather()
         await links.refresh(); habits.count(links.recentWorkouts)
         await replan()
+        await Autopilot.shared.opened()
     }
 
     func becameInactive() {
-        unlocked = false; Rounds.plan(); relay.rest()
+        unlocked = false; Rounds.plan(); NightShift.plan(); relay.rest()
         Store.save("place", Place(page: page.rawValue, deep: deep?.rawValue, chat: chat.messages.isEmpty ? nil : chat.id, date: Date()))
         motion.stopDeviceMotionUpdates(); linux.pause()
         // Aufnahme sichern statt verlieren

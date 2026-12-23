@@ -1,4 +1,5 @@
 import Foundation
+import TorqueCore
 
 /// Einstellungen für eine Antwort
 struct Sampling: Sendable {
@@ -15,8 +16,8 @@ actor LocalModel {
     static func supports(_ manifest: ModelManifest) async -> Bool { false }
     func load(id: String, store: ModelStore, control: RunControl?) async throws { throw BrainError.missing }
     func unload() {}
-    func generate(id: String, system: String, turns: [ChatTurn], maxTokens: Int, sampling: Sampling, control: RunControl,
-                  onText: @escaping @Sendable (String) -> Void) async throws -> String { throw BrainError.missing }
+    func generate(id: String, system: String, turns: [ChatTurn], maxTokens: Int, sampling: Sampling, keeps: Bool, control: RunControl,
+                  onRead: @escaping @Sendable (Int) -> Void, onText: @escaping @Sendable (String) -> Void) async throws -> Generated { throw BrainError.missing }
 }
 
 #else
@@ -32,7 +33,19 @@ actor LocalModel {
     static let isSupported = true
     private static let promptBudget = 8192   // Token, damit der Cache klein und die Wartezeit kurz bleibt
 
+    /// Das laufende Gespräch: was das Modell schon gelesen hat. Wird nur innerhalb von `perform` angefasst.
+    private final class Shelf: @unchecked Sendable {
+        struct Talk {
+            var cache: [KVCache]
+            var state: LMOutput.State?
+            var tokens: [Int]
+            var ledger: PromptLedger
+        }
+        var talk: Talk?
+    }
+
     private var container: ModelContainer?
+    private var shelf = Shelf()
     private var loadedID: String?
     private var loading: (id: String, task: Task<ModelContainer, Error>)?
 
@@ -85,31 +98,56 @@ actor LocalModel {
     }
 
     func unload() {
+        shelf = Shelf()
         container = nil
         loadedID = nil
         loading = nil
         MLX.Memory.clearCache()
     }
 
-    func generate(id: String, system: String, turns: [ChatTurn], maxTokens: Int, sampling: Sampling, control: RunControl,
-                  onText: @escaping @Sendable (String) -> Void) async throws -> String {
+    func generate(id: String, system: String, turns: [ChatTurn], maxTokens: Int, sampling: Sampling, keeps: Bool, control: RunControl,
+                  onRead: @escaping @Sendable (Int) -> Void, onText: @escaping @Sendable (String) -> Void) async throws -> Generated {
         guard let container, loadedID == id else { throw BrainError.busy }
         defer { MLX.Memory.clearCache() }
+        let shelf = shelf
         return try await container.perform { context in
-            try Self.run(context, system: system, turns: turns, maxTokens: maxTokens, sampling: sampling, control: control, onText: onText)
+            try Self.run(context, system: system, turns: turns, maxTokens: maxTokens, sampling: sampling, shelf: keeps ? shelf : nil, control: control, onRead: onRead, onText: onText)
         }
     }
 
     /// Eigene Schleife statt ChatSession: nur so lässt sich zwischen zwei Token sicher anhalten.
-    private static func run(_ context: ModelContext, system: String, turns: [ChatTurn], maxTokens: Int, sampling: Sampling,
-                            control: RunControl, onText: @Sendable (String) -> Void) throws -> String {
+    private static func run(_ context: ModelContext, system: String, turns: [ChatTurn], maxTokens: Int, sampling: Sampling, shelf: Shelf?,
+                            control: RunControl, onRead: @Sendable (Int) -> Void, onText: @Sendable (String) -> Void) throws -> Generated {
         let tokenizer = context.tokenizer
-        let tokens = try promptTokens(tokenizer, system: system, turns: TextTools.merged(turns))
+        let turns = TextTools.merged(turns)
+        guard let question = turns.last else { throw BrainError.empty }
+
+        // Folgefrage: nur das Neue an das Gelesene hängen. Scheitert die Antwort, ist das Gespräch verbraucht.
+        let earlier = shelf?.talk
+        shelf?.talk = nil
+        var old: Shelf.Talk?
+        var tokens: [Int] = []
+        if let earlier, let message = earlier.ledger.next(system: system, turns: turns.map(noted)), let marks = turnMarks(tokenizer) {
+            var changed = turns
+            changed[changed.count - 1].text = message
+            let whole = try promptTokens(tokenizer, system: system, turns: changed)
+            if let tail = TokenTail.after(earlier.tokens, in: whole, opener: marks.opener, closer: marks.closer), earlier.tokens.count + tail.count <= promptBudget {
+                old = earlier
+                tokens = tail
+            }
+        }
+        if old == nil { tokens = try promptTokens(tokenizer, system: system, turns: turns) }
+        onRead(tokens.count)
 
         var parameters = GenerateParameters(maxTokens: maxTokens, temperature: sampling.temperature, topP: sampling.topP, topK: sampling.topK,
                                             repetitionPenalty: sampling.repetitionPenalty, repetitionContextSize: 64)
         parameters.prefill.stepSize = 256   // kurze GPU-Blöcke, damit das Anhalten schnell greift
-        parameters.prefill.progress = { _, _ in control.waitUntilOpen() }
+        let clock = StepClock()
+        parameters.prefill.progress = { _, _ in
+            control.rest(after: clock.lap())
+            control.waitUntilOpen()
+            clock.restart()
+        }
 
         var stops = context.configuration.eosTokenIds
         if let id = tokenizer.eosTokenId { stops.insert(id) }
@@ -120,14 +158,23 @@ actor LocalModel {
         return try withError { errors in
             defer { MLX.Stream.defaultStream.synchronize() }   // nichts mehr auf der GPU, bevor Speicher frei wird
             try control.waitForTurn()
-            var iterator = try TokenIterator(input: LMInput(tokens: MLXArray(tokens)), model: context.model, parameters: parameters)
+            let start = Date()
+            clock.restart()
+            let cache = try old?.cache ?? context.model.newCache(parameters: parameters)
+            var iterator = try TokenIterator(input: LMInput(tokens: MLXArray(tokens)), model: context.model, cache: cache, state: old?.state, parameters: parameters)
             var detokenizer = NaiveStreamingDetokenizer(tokenizer: tokenizer)
-            var raw = ""
+            var raw = "", spoken: [Int] = []
+            var first: Date?
             var lastUpdate = Date.distantPast
             while true {
                 try control.waitForTurn()
                 try errors.check()
-                guard let token = iterator.next(), !stops.contains(token) else { break }
+                let step = Date()
+                guard let token = iterator.next() else { break }
+                // Auch das Endzeichen liegt jetzt schon im Cache
+                spoken.append(token)
+                if first == nil { first = Date() }
+                if stops.contains(token) { break }
                 detokenizer.append(token: token)
                 if let piece = detokenizer.next() { raw += piece }
                 if Date().timeIntervalSince(lastUpdate) > 0.05 {
@@ -135,13 +182,36 @@ actor LocalModel {
                     let visible = TextTools.stripThinking(raw)
                     if !visible.isEmpty { onText(visible) }
                 }
+                control.rest(after: Date().timeIntervalSince(step))
             }
+            let end = Date()
+            try errors.check()
             if let rest = detokenizer.finish() { raw += rest }
             let answer = TextTools.stripThinking(raw).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !answer.isEmpty else { throw BrainError.empty }
             onText(answer)
-            return answer
+
+            if let shelf, os_proc_available_memory() > 700_000_000 {
+                var ledger: PromptLedger
+                if let old { ledger = old.ledger; ledger.asked(system: system, question: question.text) } else { ledger = PromptLedger(system: system, turns: turns.map(noted)) }
+                ledger.answered(answer)
+                shelf.talk = Shelf.Talk(cache: cache, state: iterator.state, tokens: (old?.tokens ?? []) + tokens + spoken, ledger: ledger)
+            }
+            let stats = control.wasHeldUp ? nil : first.map {
+                RunStats(read: tokens.count, readSeconds: $0.timeIntervalSince(start), written: spoken.count, writeSeconds: end.timeIntervalSince($0), guessed: false)
+            }
+            return Generated(text: answer, stats: stats)
         }
+    }
+
+    private static func noted(_ turn: ChatTurn) -> PromptLedger.Turn { .init(fromUser: turn.role == .user, text: turn.text) }
+
+    /// Womit die Chatvorlage eine Nachricht beginnt und beendet
+    private static func turnMarks(_ tokenizer: any MLXLMCommon.Tokenizer) -> (opener: Int, closer: Int)? {
+        for (open, close) in [("<|im_start|>", "<|im_end|>"), ("<|turn>", "<turn|>"), ("<start_of_turn>", "<end_of_turn>")] {
+            if let a = tokenizer.convertTokenToId(open), let b = tokenizer.convertTokenToId(close), a != b, a != tokenizer.unknownTokenId, b != tokenizer.unknownTokenId { return (a, b) }
+        }
+        return nil
     }
 
     private static func promptTokens(_ tokenizer: any MLXLMCommon.Tokenizer, system: String, turns: [ChatTurn]) throws -> [Int] {
@@ -152,7 +222,7 @@ actor LocalModel {
         guard let last = costs.last, last <= budget else { throw BrainError.tooLong }
 
         let first = TextTools.firstKept(costs: costs, isUser: turns.map { $0.role == .user }, budget: budget)
-        var messages: [[String: any Sendable]] = system.isEmpty ? [] : [["role": "system", "content": system]]
+        var messages: [[String: any Sendable]] = system.isEmpty ? [] : [["role": "system", "content": TextTools.neutralized(system)]]
         for index in first..<turns.count {
             messages.append(["role": turns[index].role.rawValue, "content": contents[index]])
         }
@@ -164,6 +234,13 @@ actor LocalModel {
             throw BrainError.noTemplate
         }
     }
+}
+
+/// Dauer eines Blocks beim Lesen. Läuft nur auf dem Thread, der gerade rechnet.
+private final class StepClock: @unchecked Sendable {
+    private var begun = Date()
+    func restart() { begun = Date() }
+    func lap() -> TimeInterval { Date().timeIntervalSince(begun) }
 }
 
 /// Verbindet swift-transformers mit mlx-swift-lm. Selbst geschrieben, dann braucht der Build keine Makro-Freigabe.

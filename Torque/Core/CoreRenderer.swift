@@ -117,6 +117,7 @@ struct CoreView: UIViewRepresentable {
     let driver: CoreDriver
     var active: Bool
     var calm: Bool        // kleiner Kern in den Modulen: 60 statt 120 Bilder
+    var resting = false   // die KI rechnet und bekommt die Leistung
 
     @MainActor final class Holder { var renderer: CoreRenderer? }
     func makeCoordinator() -> Holder { Holder() }
@@ -133,6 +134,6 @@ struct CoreView: UIViewRepresentable {
     func updateUIView(_ v: MTKView, context: Context) {
         v.isPaused = !active
         let low = ProcessInfo.processInfo.isLowPowerModeEnabled
-        v.preferredFramesPerSecond = low ? 30 : (calm ? 60 : 120)
+        v.preferredFramesPerSecond = resting ? 20 : low ? 30 : (calm ? 60 : 120)
     }
 }

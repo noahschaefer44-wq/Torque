@@ -2,9 +2,14 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-@main struct TorqueWidgets: WidgetBundle { var body: some Widget { NextEventActivity() } }
+@main struct TorqueWidgets: WidgetBundle {
+    var body: some Widget {
+        NextWidget(); RingWidget(); WattWidget(); StreakWidget(); AgendaWidget(); KeysWidget()
+        NextEventActivity()
+    }
+}
 
-private let amber = Color(red: 1, green: 0.72, blue: 0.37)
+private let amber = Tone.amber
 
 struct NextEventActivity: Widget {
     var body: some WidgetConfiguration {
@@ -13,29 +18,29 @@ struct NextEventActivity: Widget {
             HStack(spacing: 18) {
                 Dial(start: s.start, end: s.end).frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(s.title).font(.system(size: 20, weight: .semibold).width(.expanded)).lineLimit(1)
+                    Text(s.title).font(.wide(20)).lineLimit(1)
                     Text(s.place.isEmpty ? "\(time(s.start)) bis \(time(s.end))" : "\(time(s.start)), \(s.place)").font(.subheadline).foregroundStyle(.white.opacity(0.66)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                Countdown(state: s).font(.system(size: 26, weight: .semibold).width(.expanded)).foregroundStyle(amber).frame(maxWidth: 104, alignment: .trailing)
+                Countdown(state: s).font(.wide(26)).foregroundStyle(amber).frame(maxWidth: 104, alignment: .trailing)
             }
             .padding(18).foregroundStyle(.white).activityBackgroundTint(.black).activitySystemActionForegroundColor(amber)
         } dynamicIsland: { context in
             let s = context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { Dial(start: s.start, end: s.end).frame(width: 52, height: 52).padding(.leading, 4) }
-                DynamicIslandExpandedRegion(.trailing) { Countdown(state: s).font(.system(size: 24, weight: .semibold).width(.expanded)).foregroundStyle(amber).frame(maxWidth: 100, alignment: .trailing).frame(maxHeight: .infinity) }
+                DynamicIslandExpandedRegion(.trailing) { Countdown(state: s).font(.wide(24)).foregroundStyle(amber).frame(maxWidth: 100, alignment: .trailing).frame(maxHeight: .infinity) }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack { Text(s.title).font(.headline).lineLimit(1); Spacer(); Text(s.place.isEmpty ? time(s.start) : s.place).font(.subheadline).foregroundStyle(.white.opacity(0.66)).lineLimit(1) }.padding(.horizontal, 6)
                 }
             } compactLeading: { Dial(start: s.start, end: s.end).frame(width: 22, height: 22) }
-            compactTrailing: { Countdown(state: s).font(.system(size: 14, weight: .semibold)).foregroundStyle(amber).frame(maxWidth: 52) }
+            compactTrailing: { Countdown(state: s).font(.ui(14)).foregroundStyle(amber).frame(maxWidth: 52) }
             minimal: { Dial(start: s.start, end: s.end).frame(width: 22, height: 22) }
             .keylineTint(amber)
         }
     }
 }
-private func time(_ d: Date) -> String { d.formatted(.dateTime.locale(Locale(identifier: "de_DE")).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
+private func time(_ d: Date) -> String { d.clock }
 
 /// Zählt bis zum Beginn, danach bis zum Ende. Läuft ohne die App weiter.
 private struct Countdown: View {

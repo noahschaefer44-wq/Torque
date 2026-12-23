@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="de"><head><title>Intervalle</title>
+<style>
+#d{position:relative;max-width:340px;margin:4px auto 12px}canvas{display:block;width:100%;aspect-ratio:1}
+#m{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}#m .big{font-size:68px}
+.s{display:grid;grid-template-columns:1fr 48px 74px 48px;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}.s b{text-align:center;font-size:20px}.s button{width:48px;padding:0;font-size:22px;font-weight:400}
+</style></head><body>
+<div id="d"><canvas id="c" width="680" height="680"></canvas><div id="m"><div class="big" id="t"></div><div class="quiet" id="w"></div></div></div>
+<div class="row" style="justify-content:center;margin-bottom:16px"><button class="main" id="go">Start</button><button id="re">Zurück auf Anfang</button></div>
+<div id="set"></div>
+<script>
+const $=id=>document.getElementById(id);let v=mini.load("plan",{an:40,aus:20,n:6}),on=false,at=0,last=0,part=-1;
+const len=()=>(v.an+v.aus)*v.n-v.aus,fmt=s=>s<60?String(s):Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+function where(){const r=v.an+v.aus,i=Math.min(v.n-1,Math.floor(at/r)),x=at-i*r;return x<v.an?{i,work:true,left:v.an-x}:{i,work:false,left:r-x}}
+function draw(){const g=$("c").getContext("2d"),T=len(),q=getComputedStyle(document.documentElement),a=q.getPropertyValue("--accent");g.clearRect(0,0,680,680);g.lineWidth=34;let p=0;const arc=(from,to,color)=>{const G=.006*Math.PI*2;g.beginPath();g.strokeStyle=color;g.arc(340,340,312,from/T*Math.PI*2-Math.PI/2+G/2,Math.max(from/T*Math.PI*2-Math.PI/2+G/2,to/T*Math.PI*2-Math.PI/2-G/2));g.stroke()};
+for(let i=0;i<v.n;i++){const e=p+v.an;arc(p,e,"#ffffff2b");if(at>p)arc(p,Math.min(at,e),a);p=e;if(i<v.n-1){g.lineWidth=8;arc(p,p+v.aus,"#ffffff2b");if(at>p)arc(p,Math.min(at,p+v.aus),"#f6f2ec");g.lineWidth=34;p+=v.aus}}
+const done=at>=T,x=where();$("t").textContent=done?"Fertig":fmt(Math.ceil(x.left));$("w").textContent=done?v.n+" Runden":(at===0&&!on?"Gesamt "+fmt(T):x.work?"Belastung "+(x.i+1)+" von "+v.n:"Pause")}
+function tick(n){if(!on)return;at=Math.min(len(),at+(n-last)/1000);last=n;const x=where(),k=x.i*2+(x.work?0:1);if(k!==part){if(part>=0)mini.tap();part=k}if(at>=len()){on=false;mini.tap();$("go").textContent="Noch mal"}draw();if(on)requestAnimationFrame(tick)}
+$("go").onclick=()=>{if(at>=len()){at=0;part=-1}on=!on;$("go").textContent=on?"Pause":"Weiter";if(on){last=performance.now();requestAnimationFrame(tick)}};
+$("re").onclick=reset;function reset(){on=false;at=0;part=-1;$("go").textContent="Start";draw()}
+[["an","Belastung",5,5,600,"s"],["aus","Pause",5,5,600,"s"],["n","Runden",1,1,40,""]].forEach(([k,name,step,min,max,u])=>{const e=document.createElement("div");e.className="s";e.innerHTML=`<span>${name}</span><button aria-label="${name} weniger">−</button><b></b><button aria-label="${name} mehr">+</button>`;const b=e.querySelector("b"),[l,m]=e.querySelectorAll("button"),show=()=>b.textContent=v[k]+(u?" "+u:"");const ch=d=>{v[k]=Math.min(max,Math.max(min,v[k]+d));mini.save("plan",v);show();reset()};l.onclick=()=>ch(-step);m.onclick=()=>ch(step);show();$("set").append(e)});draw();
+</script></body></html>

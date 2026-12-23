@@ -31,7 +31,7 @@ extension Conductor {
     // MARK: Sperre
 
     /// 0 = aus, 1 = Tagebuch, Dokumente, Gedächtnis, 2 = ganze App
-    func needsKey(_ m: Module) -> Bool { !unlocked && (rig.lock == 2 || (rig.lock == 1 && [.journal, .documents, .memory].contains(m))) }
+    func needsKey(_ m: Module) -> Bool { !unlocked && (rig.lock == 2 || (rig.lock == 1 && [.journal, .documents, .memory, .orders, .radio, .recorder].contains(m))) }
     func unlock() async -> Bool {
         let box = LAContext()
         guard box.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { unlocked = true; return true }

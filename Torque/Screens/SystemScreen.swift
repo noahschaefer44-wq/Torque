@@ -27,6 +27,9 @@ struct ConsoleScreen: View {
                             area(.mail, mailNote); area(.journal, note(c.journal.entries.count, "Eintrag", "Einträge"))
                             area(.memory, note(c.memory.graph.nodes.count, "Eintrag", "Einträge")); area(.documents, note(c.documents.documents.count, "Dokument", "Dokumente"))
                             area(.habits, note(c.habits.habits.count, "Serie", "Serien")); area(.offline, NetGate.shared.offlineMode ? "Alles offline" : "Karten, Wissen, 112")
+                            area(.orders, note(Autopilot.shared.orders.list.count, "Auftrag", "Aufträge")); area(.radio, "\(Autopilot.shared.radio.minutes) Min.")
+                            area(.recorder, c.recorder.isOn ? "Läuft gerade" : note(c.recorder.recordings.count, "Aufnahme", "Aufnahmen"))
+                            area(.cards, c.cards.due == 0 ? note(c.cards.decks.count, "Stapel", "Stapel") : "\(c.cards.due) fällig")
                         }
                     }
                     Panel(title: "Du") {
@@ -165,6 +168,7 @@ struct ConsoleSheet: View {
                 Knob(title: "Hinweise unter dem Termin", value: Binding(get: { Double(c.rig.lines) }, set: { c.rig.lines = Int($0) }), range: 0...6, steps: 6) { "höchstens \(Int($0))" }
                 Toggle("Wetter in der Kopfzeile", isOn: $c.rig.weather).padding(.top, 10)
             }
+            ActionKeyPanel()
             Panel(title: "Beginnt mit") { Tuner(options: Module.pages.map { ($0.rawValue, $0.title) }, selection: $c.rig.startPage) }
         case .tube:
             Panel {
@@ -193,10 +197,8 @@ struct ConsoleSheet: View {
                 Toggle("Abends eine Frage zum Tag", isOn: allowed(\.evening))
                 if c.nudges.evening { clock("Uhrzeit", Binding(get: { c.nudges.eveningMinutes }, set: { c.nudges.eveningMinutes = $0; Task { await c.replan() } })) }
             }
-            Panel(title: "Morgenüberblick", note: "Enthält die Termine vom letzten Öffnen der App.") {
-                Toggle("Jeden Morgen", isOn: Binding(get: { c.morning != nil }, set: { on in Task { @MainActor in if on { if await Notifier.allow() { c.morning = 7 * 60 } else { c.say("Erlaube Mitteilungen in den iOS-Einstellungen unter Torque.") } } else { c.morning = nil } } }))
-                if let m = c.morning { clock("Uhrzeit", Binding(get: { m }, set: { c.morning = $0 })) }
-            }
+            LimitPanel()
+            Panel(title: "Morgenlage", note: "Ist jetzt ein Dauerauftrag, zusammen mit allem, was Watt von selbst macht.") { Jack(title: "Daueraufträge", value: "Öffnen") { dismiss(); Autopilot.shared.tab = .orders; c.open(.orders) } }
             Panel(title: "Sperrbildschirm") { Toggle(isOn: Binding(get: { Island.enabled }, set: { Island.enabled = $0; Task { await Island.update(events: c.agenda.events) } })) { label("Nächster Termin mit Countdown", "Auch in der Dynamic Island. Geht nur, wenn deine Installation Erweiterungen erlaubt.") } }
         case .links: LinkRows()
         case .account:
@@ -211,7 +213,7 @@ struct ConsoleSheet: View {
         let p = c.rig.birthday.split(separator: "-").compactMap { Int($0) }
         return Calendar(identifier: .gregorian).date(from: DateComponents(year: 2000, month: p.first ?? 1, day: p.last ?? 1)) ?? Date()
     }
-    private var sample: String { Watt.nudge(kind: "postponed", subject: "Steuererklärung", bite: c.persona.bite) }
+    private var sample: String { Watt.sample(bite: c.persona.bite) }
     private func allowed(_ k: ReferenceWritableKeyPath<Nudges, Bool>) -> Binding<Bool> {
         Binding(get: { c.nudges[keyPath: k] }, set: { on in
             Task { @MainActor in
@@ -237,6 +239,7 @@ struct PackShelf: View {
             Panel(title: name(kind), note: hint) {
                 ForEach(c.packs.packs.filter { $0.kind == kind }) { p in row(p) }
             }
+            if kind == .language { BenchPanel() }
         }
         .translationPackLoader(c.packs)
         .task { await c.packs.refresh() }

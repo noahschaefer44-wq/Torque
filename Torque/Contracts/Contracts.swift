@@ -145,7 +145,7 @@ struct WeatherNow: Sendable, Equatable {
 /// Woher Antworten kommen. Genau eine Quelle ist aktiv.
 enum BrainSource: Hashable, Codable, Sendable {
     case apple                       // Apple Intelligence
-    case local(String)               // geladenes MLX-Modell, Repo-ID
+    case local(String)               // geladenes Modell (MLX oder LiteRT), Repo-ID
     case cloud(CloudKind)            // eigener API-Schlüssel des Nutzers
 }
 enum CloudKind: String, CaseIterable, Codable, Sendable, Identifiable {
@@ -323,6 +323,9 @@ struct DocumentFinding: Codable, Hashable, Sendable { var title: String; var dat
 struct TorqueDocument: Identifiable, Codable, Hashable, Sendable {
     var id = UUID(); var title: String; var added = Date(); var file: String; var pages: Int
     var text: String; var findings: [DocumentFinding] = []
+    var readings: [DocumentReading]?     // Zusammenfassung und Zwischenstände, optional wegen älterer Dateien
+    /// Zusammenfassung des ganzen Dokuments, falls Watt es schon gelesen hat
+    var summary: String? { readings?.first { $0.question == nil }?.result }
 }
 @MainActor protocol DocumentsProtocol: AnyObject {
     var documents: [TorqueDocument] { get }

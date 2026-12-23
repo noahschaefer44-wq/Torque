@@ -4,7 +4,7 @@ import UIKit
 /// Verwaltet die eine Audiositzung der App. Listener und Speaker melden sich an und ab,
 /// damit keiner dem anderen den Ton abdreht. Läuft auf eigener Warteschlange, weil das Umschalten dauert.
 final class AudioSession: @unchecked Sendable {
-    enum Use: Hashable { case listening, speaking }
+    enum Use: Hashable { case listening, speaking, recording, playing }
     static let shared = AudioSession()
 
     let queue = DispatchQueue(label: "torque.audio", qos: .userInitiated)
@@ -26,12 +26,13 @@ final class AudioSession: @unchecked Sendable {
 
     private func apply(_ new: Set<Use>) throws {
         guard new != uses else { return }
+        func mic(_ s: Set<Use>) -> Bool { s.contains(.listening) || s.contains(.recording) }
         let session = AVAudioSession.sharedInstance()
         if new.isEmpty {
             uses = []
             try session.setActive(false, options: .notifyOthersOnDeactivation)
-        } else if new.contains(.listening) {
-            if !uses.contains(.listening) {
+        } else if mic(new) {
+            if !mic(uses) {
                 try session.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker, .allowBluetoothHFP])
                 try session.setActive(true)
             }

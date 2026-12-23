@@ -64,14 +64,16 @@ struct ChatScreen: View {
                 LazyVStack(alignment: .leading, spacing: 20) {
                     ForEach(c.chat.messages) { m in MessageRow(message: m, latest: m.id == lastAnswer && c.live.isEmpty).id(m.id) }
                     if !c.live.isEmpty { AnswerRow(text: Blocks.visible(c.live), pose: .talk, big: true) }
-                    else if c.state == .thinking { AnswerRow(text: c.step ?? "", pose: .think, big: true) }
+                    else if c.state == .thinking { WorkRow() }
                     if !c.recalled.isEmpty, c.state != .thinking { Button { c.open(.memory) } label: { Text(c.recalled.count == 1 ? "1 Erinnerung benutzt" : "\(c.recalled.count) Erinnerungen benutzt").font(.small).foregroundStyle(c.accent).frame(minHeight: 32) } }
+                    if let n = c.readNote, c.live.isEmpty, c.state != .thinking { Text(n).font(.small).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true) }
                     Color.clear.frame(height: 1).id("end")
                 }.padding(.horizontal, 20).padding(.vertical, 16)
             }
             .scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively).defaultScrollAnchor(.bottom)
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04)], startPoint: .top, endPoint: .bottom) }
             .onChange(of: c.live) { proxy.scrollTo("end", anchor: .bottom) }
+            .onChange(of: c.state) { withAnimation(.torque) { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: c.chat.messages.count) { withAnimation(.torque) { proxy.scrollTo("end", anchor: .bottom) } }
         }
     }

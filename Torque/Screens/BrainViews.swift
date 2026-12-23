@@ -25,6 +25,7 @@ struct BrainChoice: View {
     var body: some View {
         @Bindable var brain = c.brain
         VStack(alignment: .leading, spacing: 0) {
+            GearPanel().padding(.bottom, 20)
             group("Auf dem iPhone", "Kostenlos, privat, auch ohne Netz")
             row("Apple Intelligence", appleNote, on: c.brain.source == .apple) {
                 if c.brain.source != .apple { ActionButton(title: "Nutzen") { choose(.apple) }.disabled(c.brain.appleState != .ready).opacity(c.brain.appleState == .ready ? 1 : 0.4) }
@@ -38,7 +39,7 @@ struct BrainChoice: View {
             } else if case .failed(let text) = c.brain.status { Text(text).font(.small).foregroundStyle(Ink.warn).padding(.vertical, 8) }
             ForEach(c.brain.catalog) { m in model(m) }
             HStack(spacing: 8) {
-                TextField("", text: $custom, prompt: Text("Anderes MLX-Modell: name/modell").foregroundStyle(Ink.muted))
+                TextField("", text: $custom, prompt: Text("Anderes Modell: name/modell").foregroundStyle(Ink.muted))
                     .font(.ui(15)).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background { Plate(cut: 8).fill(Color(white: 0.09)) }
                 ActionButton(title: "Laden") {
                     let id = custom.trimmingCharacters(in: .whitespaces); custom = ""

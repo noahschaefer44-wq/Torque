@@ -112,7 +112,7 @@ struct WelcomeScreen: View {
         case .renew: return "Code eintippen und ein neues Passwort. Diesmal eins zum Merken."
         case .second: return "Noch die sechs Ziffern aus deiner Authenticator-App."
         case .done: return "\(first.isEmpty ? "Da bist du ja" : first). Die Leitung steht."
-        case .bite: return Watt.nudge(kind: "postponed", subject: "Zahnarzt", bite: c.persona.bite)
+        case .bite: return Watt.sample(bite: c.persona.bite)
         case .brain: return "Wer denkt für mich mit?"
         case .access: return "Was ich sehen darf, fragt dich iOS gleich einzeln."
         }

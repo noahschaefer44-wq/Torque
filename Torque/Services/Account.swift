@@ -2,6 +2,7 @@ import Foundation
 import AuthenticationServices
 import CryptoKit
 import Observation
+import TorqueCore
 import UIKit
 
 enum AccountError: LocalizedError, Equatable {

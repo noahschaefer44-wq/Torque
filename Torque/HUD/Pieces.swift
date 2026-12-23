@@ -88,7 +88,7 @@ struct Emerge: View {
         Text(text).font(font)
             .textRenderer(EmergeRenderer(progress: progress))
             .onAppear { play() }
-            .onChange(of: text) { progress = 0; play() }
+            .onChange(of: text) { var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { progress = 0 }; play() }
     }
     private func play() { withAnimation(calm ? .quick : .easeOut(duration: 0.8)) { progress = 1 } }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import TorqueCore
 import UIKit
 
 /// Die KI von Torque. Antwortet über Apple Intelligence, ein geladenes Modell oder einen Cloud-Anbieter mit eigenem Schlüssel.
@@ -8,12 +9,14 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
 
     static let builtIn: [ModelOption] = {
         let options = [
+            ModelOption(id: LiteModel.gemma, name: "Gemma 4 E2B (LiteRT)",
+                        detail: "Standard. Von Google, mit Googles eigener Laufzeit, sieht auch Bilder an. Ab 8 GB Speicher.", sizeGB: 2.5),
             ModelOption(id: "mlx-community/Qwen3.5-4B-MLX-4bit", name: "Qwen 3.5 4B",
-                        detail: "Versteht am meisten, braucht ein iPhone ab 8 GB Speicher.", sizeGB: 3.1),
+                        detail: "Stark bei langen und kniffligen Fragen, nur Text. Ab 8 GB Speicher.", sizeGB: 3.1),
             ModelOption(id: "mlx-community/Qwen3.5-2B-MLX-4bit", name: "Qwen 3.5 2B",
                         detail: "Kleiner und schneller, macht bei langen Texten mehr Fehler.", sizeGB: 1.7),
-            ModelOption(id: "mlx-community/gemma-4-e2b-it-4bit", name: "Gemma 4 E2B",
-                        detail: "Von Google, ab 8 GB Speicher.", sizeGB: 3.6),
+            ModelOption(id: "mlx-community/gemma-4-e2b-it-4bit", name: "Gemma 4 E2B (MLX)",
+                        detail: "Dasselbe Modell über Apples MLX. Nur Text, ab 8 GB Speicher.", sizeGB: 3.6),
             ModelOption(id: "mlx-community/Ministral-3-3B-Instruct-2512-4bit", name: "Ministral 3 3B",
                         detail: "Von Mistral, auf Deutsch ausgelegt.", sizeGB: 2.8),
             ModelOption(id: "mlx-community/gemma-4-e4b-it-4bit", name: "Gemma 4 E4B",
@@ -37,19 +40,21 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     /// iOS meldet etwas weniger als aufgedruckt, daher die krummen Grenzen.
     static func recommendedID(memory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> String {
         switch Double(memory) / 1e9 {
-        case 7...: "mlx-community/Qwen3.5-4B-MLX-4bit"
+        case 7...: LiteModel.gemma
         case 5...: "mlx-community/Qwen3.5-2B-MLX-4bit"
         default: "mlx-community/LFM2.5-1.2B-Instruct-4bit"
         }
     }
 
-    /// Bei Gemma stecken Bild- und Tonteil mit in der Datei, die Größe täuscht dort über das Können.
-    private static let textWeight = ["mlx-community/gemma-4-e2b-it-4bit": 2.9, "mlx-community/gemma-4-e4b-it-4bit": 4.4]
+    /// Grobe Rangfolge des Könnens, sonst zählt die Größe. Bei Gemma stecken Bild- und Tonteil mit in der Datei,
+    /// die abliterated-Fassung ist trotz gleicher Größe ungenauer.
+    private static let textWeight = [LiteModel.gemma: 2.9, "mlx-community/gemma-4-e2b-it-4bit": 2.9, "mlx-community/gemma-4-e4b-it-4bit": 4.4,
+                                     "mlx-community/Huihui-Qwen3.5-4B-Claude-4.6-Opus-abliterated-4bit": 2.4]
 
     private enum Keys {
         static let source = "brain.source", custom = "brain.customModels", cloud = "brain.cloud"
         static let share = "brain.shareWithCloud", lastLocal = "brain.lastLocalModel", automatic = "brain.automatic"
-        static let oldSelection = "brain.selectedModel"
+        static let oldSelection = "brain.selectedModel", preferred = "brain.preferredLocal"
     }
 
     /// Einstellungen eines Anbieters. Der Schlüssel liegt nur im Schlüsselbund.
@@ -72,6 +77,13 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     /// Welches Modell gerade lädt und woran der letzte Versuch gescheitert ist
     private(set) var downloadingID: String?
     private(set) var downloadProblem: (id: String, text: String)?
+    /// Laufender Messlauf im Store
+    struct Bench: Equatable { var index: Int; var total: Int; var name: String }
+    private(set) var bench: Bench?
+    private(set) var benchNote: String?
+    /// Umschalter, Akku, Hitze und Restzeit
+    let room = EngineRoom()
+    private var preferredLocal: String?
     private var choosesItself: Bool
     private var downloaded: Set<String> = []
     private var cloud: [String: CloudSettings]
@@ -82,10 +94,14 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
 
     @ObservationIgnored private let store = ModelStore()
     @ObservationIgnored private let local = LocalModel()
+    @ObservationIgnored private let lite = LiteModel()
+    @ObservationIgnored private var liteIDs: Set<String> = [LiteModel.gemma]
+    @ObservationIgnored private var lastStats: RunStats?
     @ObservationIgnored private let gate = GPUGate()
     @ObservationIgnored private var runs: [ObjectIdentifier: (control: RunControl, task: Task<Void, Never>, isCloud: Bool)] = [:]
     @ObservationIgnored private var downloadTask: Task<Void, Never>?
     @ObservationIgnored private var unloadWhenIdle = false
+    @ObservationIgnored private var loadedLocal: String?
 
     init() {
         let defaults = UserDefaults.standard
@@ -98,9 +114,17 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
         choosesItself = defaults.object(forKey: Keys.automatic) as? Bool ?? true
         source = stored(BrainSource.self, Keys.source) ?? defaults.string(forKey: Keys.oldSelection).map(BrainSource.local) ?? .apple
         downloaded = Set(catalog.map(\.id).filter(store.isComplete))
+        liteIDs.formUnion(downloaded.filter { store.liteFile($0) != nil })
+        preferredLocal = defaults.string(forKey: Keys.preferred)
         appleState = AppleModel.state
         settle()
         observeApp()
+        room.onStop = { [weak self] in self?.cancel() }
+        room.onSmaller = { [weak self] in self?.cancelDevice(reason: Reroute()) }
+        room.onHalt = { [weak self] in
+            self?.cancelDevice(reason: BrainError.tooHot)
+            self?.unload()
+        }
         NetGate.shared.deviceModelReady = { [weak self] in self?.hasDeviceModel ?? false }
         NetGate.shared.onOffline { [weak self] in
             guard let self else { return }
@@ -188,15 +212,15 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     private func route(_ request: BrainRequest) -> Route {
         let images = !request.images.isEmpty || request.task == .vision
         var missing: Error = BrainError.missing
-        if images, !NetGate.shared.allowed {
-            missing = NetGate.shared.offlineMode ? NetError.offlineMode : NetError.noNetwork
+        if room.isHalted, hasDeviceModel {
+            missing = BrainError.tooHot
         } else if images {
             missing = request.personal && !sharing && !candidates(for: .vision, images: true, personal: false).isEmpty ? BrainError.noPrivateVision : BrainError.noVision
         } else if request.personal, !candidates(for: request.task, images: false, personal: false).isEmpty {
             missing = BrainError.noPrivateModel
         }
         return Route(sources: candidates(for: request.task, images: images, personal: request.personal), missing: missing,
-                     personal: request.personal, images: request.images)
+                     personal: request.personal, images: request.images, keeps: true)
     }
 
     private func prepared(_ request: BrainRequest) -> [ChatTurn] {
@@ -207,20 +231,31 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     /// Alle erlaubten Quellen, beste zuerst. Scheitert eine, kommt die nächste dran.
     private func candidates(for task: BrainTask, images: Bool, personal: Bool) -> [BrainSource] {
         let clouds = allowedClouds(personal: personal)
-        // Auf dem Gerät kann hier noch kein Modell Bilder ansehen
-        if images { return clouds.filter { seesImages($0) } }
+        // Bei „kritisch“ rechnet auf dem iPhone nichts mehr
+        let usable = room.isHalted ? [] : catalog.filter { isUsable(.local($0.id)) }
+        if images { return clouds.filter { seesImages($0) } + usable.map { BrainSource.local($0.id) }.filter { seesImages($0) } }
 
-        let locals = catalog.filter { isUsable(.local($0.id)) }.sorted { strength($0) > strength($1) }.map { BrainSource.local($0.id) }
-        let apple: [BrainSource] = isUsable(.apple) ? [.apple] : []
+        let apple: [BrainSource] = isUsable(.apple) && !room.isHalted ? [.apple] : []
+        let small = usable.sorted { $0.sizeGB < $1.sizeGB }.map { BrainSource.local($0.id) }
+        if room.wantsSmallest {
+            // Gilt auch gegen eine feste Wahl auf dem Gerät. Eine gewählte Cloud kostet kaum Akku und bleibt.
+            let least = Array(small.prefix(1)), device = task == .quick ? apple + least : least + apple
+            return task == .quick && !isCloud(source) ? device + clouds : clouds + device
+        }
+        let strong = usable.sorted { strength($0) > strength($1) }.map { BrainSource.local($0.id) }
+        let everyday = usable.sorted { everydayRank($0) < everydayRank($1) }.map { BrainSource.local($0.id) }
         var order: [BrainSource]
-        switch task {
-        case .quick, .summary: order = apple + locals.reversed() + clouds
-        case .chat, .plan, .code, .vision: order = clouds + locals + apple
+        switch (task, room.gear) {
+        case (.quick, _): order = apple + small + clouds
+        case (.summary, .thorough): order = strong + apple + clouds
+        case (.summary, _): order = apple + small + clouds
+        case (_, .thorough): order = clouds + strong + apple
+        default: order = clouds + (preferredLocal == Self.appleKey ? apple + everyday : everyday + apple)
         }
         if !choosesItself {
             // Feste Wahl des Nutzers zuerst. Ersatz kommt nur vom Gerät, nie von selbst aus der Cloud.
             order.removeAll { if case .cloud = $0 { true } else { false } }
-            if isUsable(source), !isCloud(source) || clouds.contains(source) {
+            if isUsable(source), isCloud(source) ? clouds.contains(source) : !room.isHalted {
                 order.removeAll { $0 == source }
                 order.insert(source, at: 0)
             }
@@ -239,33 +274,68 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     private func isCloud(_ source: BrainSource) -> Bool { if case .cloud = source { true } else { false } }
 
     private func seesImages(_ source: BrainSource) -> Bool {
+        if case .local(let id) = source { return isLite(id) && id.lowercased().contains("gemma-4") }
         guard case .cloud(let kind) = source, let model = cloudModel(kind) else { return false }
         return cloud[kind.rawValue]?.vision?.contains(model) ?? CloudReader.seesImages(kind, model)
     }
 
     private func strength(_ option: ModelOption) -> Double { Self.textWeight[option.id] ?? option.sizeGB }
 
+    private func isLite(_ id: String) -> Bool { liteIDs.contains(id) }
+
+    /// Im Alltag zuerst die Empfehlung aus dem Messlauf, dann der Standard, dann nach Können.
+    private func everydayRank(_ option: ModelOption) -> Double {
+        if option.id == preferredLocal { return -2000 }
+        return option.id == LiteModel.gemma ? -1000 : -strength(option)
+    }
+
+    /// Unter diese Größe geht der Wechsel bei Hitze.
+    private func smaller(than source: BrainSource) -> BrainSource? {
+        guard case .local(let id) = source, let size = catalog.first(where: { $0.id == id })?.sizeGB else { return nil }
+        if let option = catalog.filter({ isUsable(.local($0.id)) && $0.sizeGB < size }).min(by: { $0.sizeGB < $1.sizeGB }) { return .local(option.id) }
+        return isUsable(.apple) ? .apple : nil
+    }
+
+    /// Für Aufrufe ohne eigene Wahl: dieselben Regeln für Akku und Hitze.
+    private func tempered(_ source: BrainSource?) -> BrainSource? {
+        guard let source, !isCloud(source) else { return source }
+        if room.isHalted { return nil }
+        guard room.wantsSmallest, case .local = source else { return source }
+        return catalog.filter { isUsable(.local($0.id)) }.min { $0.sizeGB < $1.sizeGB }.map { .local($0.id) } ?? source
+    }
+
+    /// Wie viele Zeichen aus Dateien neben Gespräch und Daten noch in den Prompt passen.
+    func materialRoom(personal: Bool) -> Int {
+        switch expected(for: .chat, personal: personal) {
+        case .cloud: 60_000
+        case .local(let id): isLite(id) ? max(5000, (LiteModel.context - 2200) * 3) : 14_000
+        case .apple, nil: 4500
+        }
+    }
+
     // MARK: Antworten
 
     func stream(system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error> {
-        stream(from: Route(activeSource, missing: BrainError.missing), system: system, messages: messages, maxTokens: maxTokens)
+        stream(from: Route(tempered(activeSource), missing: deviceProblem(.missing)), system: system, messages: messages, maxTokens: maxTokens)
     }
 
     func complete(system: String, prompt: String, maxTokens: Int) async throws -> String {
-        try await complete(from: Route(activeSource, missing: BrainError.missing), system: system, messages: [ChatTurn(role: .user, text: prompt)], maxTokens: maxTokens, precise: true)
+        try await complete(from: Route(tempered(activeSource), missing: deviceProblem(.missing)), system: system, messages: [ChatTurn(role: .user, text: prompt)], maxTokens: maxTokens, precise: true)
     }
 
     func streamPersonal(system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error> {
-        stream(from: Route(personalSource, missing: personalProblem, personal: true), system: system, messages: messages, maxTokens: maxTokens)
+        stream(from: Route(tempered(personalSource), missing: deviceProblem(personalProblem), personal: true), system: system, messages: messages, maxTokens: maxTokens)
     }
 
     func completePersonal(system: String, prompt: String, maxTokens: Int) async throws -> String {
-        try await complete(from: Route(personalSource, missing: personalProblem, personal: true), system: system, messages: [ChatTurn(role: .user, text: prompt)],
+        try await complete(from: Route(tempered(personalSource), missing: deviceProblem(personalProblem), personal: true), system: system, messages: [ChatTurn(role: .user, text: prompt)],
                            maxTokens: maxTokens, precise: true)
     }
 
     /// Wer Persönliches sehen darf: die aktive Quelle, sonst ein geladenes Modell, sonst Apple. Nie eine nicht freigegebene Cloud.
     private var personalSource: BrainSource? { mayUsePersonalData ? activeSource : deviceSource }
+
+    private func deviceProblem(_ usual: BrainError) -> BrainError { room.isHalted && hasDeviceModel ? .tooHot : usual }
 
     private var personalProblem: BrainError { mayUsePersonalData ? .missing : .noPrivateModel }
 
@@ -275,9 +345,10 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
         var missing: Error
         var personal = false
         var images: [URL] = []
+        var keeps = false        // Folgefragen dürfen auf dem Gelesenen aufbauen
 
-        init(sources: [BrainSource], missing: Error, personal: Bool, images: [URL]) {
-            self.sources = sources; self.missing = missing; self.personal = personal; self.images = images
+        init(sources: [BrainSource], missing: Error, personal: Bool, images: [URL], keeps: Bool = false) {
+            self.sources = sources; self.missing = missing; self.personal = personal; self.images = images; self.keeps = keeps
         }
         init(_ source: BrainSource?, missing: Error, personal: Bool = false) {
             self.init(sources: source.map { [$0] } ?? [], missing: missing, personal: personal, images: [])
@@ -323,13 +394,15 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     /// Lädt das Modell schon vor der ersten Frage, etwa sobald das Mikrofon aufgeht.
     func warmUp() async {
         guard case .local(let id) = expected(for: .chat, personal: true), UIApplication.shared.applicationState == .active else { return }
-        try? await loadLocal(id, control: nil)
+        guard !room.isHalted else { return }
+        try? await loadLocal(id, vision: false, control: nil)
+        if isLite(id) { await lite.warm() }
     }
 
     private func start(_ route: Route, system: String, turns: [ChatTurn], maxTokens: Int, precise: Bool,
                        onText: @escaping @Sendable (String) -> Void,
                        onEnd: @escaping @Sendable (Result<String, Error>) -> Void) -> RunControl {
-        let control = RunControl(gate: gate)
+        let control = RunControl(gate: gate, pace: room.pace)
         let key = ObjectIdentifier(control)
         let task = Task { [weak self] in
             let result: Result<String, Error>
@@ -351,7 +424,9 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
                         onText: @escaping @Sendable (String) -> Void) async throws -> String {
         guard !turns.isEmpty else { throw BrainError.empty }
         var first: Error?
-        for source in route.sources {
+        var queue = route.sources
+        while !queue.isEmpty {
+            let source = queue.removeFirst()
             // Freigabe und Netz können sich geändert haben, während das vorige Modell scheiterte
             if isCloud(source), route.personal && !sharing || !NetGate.shared.allowed {
                 first = first ?? (NetGate.shared.allowed ? BrainError.noPrivateModel : NetError.noNetwork)
@@ -360,14 +435,26 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
             runs[ObjectIdentifier(control)]?.isCloud = isCloud(source)
             let started = Flag()
             do {
-                let text = try await answer(from: source, system: system, turns: turns, images: route.images, maxTokens: maxTokens, precise: precise, control: control) {
-                    started.raise()
-                    onText($0)
+                let device = !isCloud(source)
+                if device, room.isHalted { throw BrainError.tooHot }
+                if device { room.began() }
+                defer { if device { room.ended() } }
+                let result = try await answer(from: source, system: system, turns: turns, images: route.images, maxTokens: maxTokens, precise: precise,
+                                              keeps: route.keeps && !precise, control: control) { [weak self] text in
+                    if started.raise(), device { Task { @MainActor in self?.room.writes() } }
+                    onText(text)
                 }
                 failure = nil
                 lastModelName = name(source)
-                return text
+                lastStats = result.stats
+                if let stats = result.stats, let key = speedKey(source) { room.record(stats, for: key) }
+                return result.text
             } catch {
+                // Wegen Hitze gewechselt: dieselbe Frage noch einmal, kleiner
+                if control.reason is Reroute, control.acceptReroute() {
+                    queue = [smaller(than: source) ?? source]
+                    continue
+                }
                 // Halb gesprochene Antworten fängt kein zweites Modell neu an
                 if control.reason != nil || error is CancellationError || Task.isCancelled || started.isUp { throw error }
                 first = first ?? error
@@ -376,14 +463,25 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
         throw first ?? route.missing
     }
 
-    private func answer(from chosen: BrainSource, system: String, turns: [ChatTurn], images: [URL], maxTokens: Int, precise: Bool, control: RunControl,
-                        onText: @escaping @Sendable (String) -> Void) async throws -> String {
+    private func answer(from chosen: BrainSource, system: String, turns: [ChatTurn], images: [URL], maxTokens: Int, precise: Bool, keeps: Bool, control: RunControl,
+                        onText: @escaping @Sendable (String) -> Void) async throws -> Generated {
+        let characters = turns.reduce(system.count) { $0 + $1.text.count }
         switch chosen {
         case .local(let id):
-            try await loadLocal(id, control: control)
-            return try await local.generate(id: id, system: system, turns: turns, maxTokens: maxTokens,
-                                            sampling: precise ? .precise : .chat, control: control, onText: onText)
+            let lite = isLite(id), vision = !images.isEmpty
+            // Bilder rechnen anders als Text, dafür gibt es keine ehrliche Restzeit
+            room.start(vision ? "" : id, characters: characters, limit: maxTokens, loading: loadedLocal != id, canSlow: !lite, hasSmaller: !vision && smaller(than: chosen) != nil)
+            try await loadLocal(id, vision: vision, control: control)
+            let onRead: @Sendable (Int) -> Void = { [weak self] tokens in Task { @MainActor in self?.room.reads(tokens) } }
+            let sampling: Sampling = precise ? .precise : .chat
+            guard lite else {
+                return try await local.generate(id: id, system: system, turns: turns, maxTokens: maxTokens, sampling: sampling, keeps: keeps, control: control, onRead: onRead, onText: onText)
+            }
+            let pictures = try await ImageInput.jpegs(Array(images.suffix(LiteModel.maxImages)))
+            return try await self.lite.generate(id: id, system: system, turns: turns, images: pictures, maxTokens: maxTokens, sampling: sampling, keeps: keeps, control: control,
+                                                onRead: onRead, onText: onText)
         case .apple:
+            room.start(Self.appleKey, characters: characters, limit: maxTokens, loading: false, canSlow: false, hasSmaller: false)
             return try await AppleModel.generate(system: system, turns: turns, maxTokens: maxTokens, precise: precise, control: control, onText: onText)
         case .cloud(let kind):
             guard let model = cloudModel(kind) else { throw CloudError.noModels }
@@ -391,16 +489,34 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
             let pictures = try await ImageInput.jpegs(images)
             if let reason = control.reason { throw reason }
             try NetGate.shared.check()
-            return try await CloudModel.generate(access: access, model: model, system: system, turns: turns, images: pictures, maxTokens: maxTokens, precise: precise,
-                                                 isCancelled: { control.reason != nil }, onText: onText)
+            let text = try await CloudModel.generate(access: access, model: model, system: system, turns: turns, images: pictures, maxTokens: maxTokens, precise: precise,
+                                                     isCancelled: { control.reason != nil }, onText: onText)
+            return Generated(text: text, stats: nil)
         }
     }
 
-    private func loadLocal(_ id: String, control: RunControl?) async throws {
+    private static let appleKey = "apple"
+    private func speedKey(_ source: BrainSource) -> String? {
+        switch source { case .apple: Self.appleKey; case .local(let id): id; case .cloud: nil }
+    }
+
+    private func loadLocal(_ id: String, vision: Bool, control: RunControl?) async throws {
         isLoading = true
         defer { isLoading = false }
+        let fresh = loadedLocal != id, start = Date()
+        loadedLocal = nil
         do {
-            try await local.load(id: id, store: store, control: control)
+            // Nie zwei große Modelle zugleich im Speicher
+            if isLite(id) {
+                await local.unload()
+                try await lite.load(id: id, store: store, vision: vision, control: control)
+            } else {
+                await lite.unload()
+                try await local.load(id: id, store: store, control: control)
+            }
+            loadedLocal = id
+            let seconds = Date().timeIntervalSince(start)
+            if fresh, !vision, seconds > 0.2, control?.wasHeldUp != true { room.loaded(id, seconds: seconds) }
             failure = nil
         } catch let error as ModelError {
             failure = error.localizedDescription
@@ -424,9 +540,34 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
         for run in runs.values { cancel(run.control, reason: reason) }
     }
 
+    /// Nur Antworten vom iPhone, eine Cloud-Antwort macht es nicht heiß.
+    private func cancelDevice(reason: Error) {
+        for run in runs.values where !run.isCloud {
+            // Beim Wechsel des Modells lebt der Task weiter
+            if reason is Reroute { run.control.cancel(reason) } else { cancel(run.control, reason: reason) }
+        }
+    }
+
     private func unload() {
         unloadWhenIdle = false
-        Task { await local.unload() }
+        loadedLocal = nil
+        Task {
+            await local.unload()
+            await lite.unload()
+        }
+    }
+
+    /// Ein paar Sekunden Aufschub, damit die Laufzeit ihren letzten Schritt noch sauber beendet.
+    private func unloadForBackground() {
+        unloadWhenIdle = false
+        loadedLocal = nil
+        let app = UIApplication.shared, ticket = app.beginBackgroundTask(expirationHandler: nil)
+        Task {
+            await local.unload()
+            await lite.unload()
+            await lite.settle()
+            app.endBackgroundTask(ticket)
+        }
     }
 
     // MARK: Quellen
@@ -443,7 +584,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     func isUsable(_ source: BrainSource) -> Bool {
         switch source {
         case .apple: appleState == .ready
-        case .local(let id): LocalModel.isSupported && downloaded.contains(id)
+        case .local(let id): (isLite(id) ? LiteModel.isSupported : LocalModel.isSupported) && downloaded.contains(id)
         case .cloud(let kind): isConnected(kind)
         }
     }
@@ -471,7 +612,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     private var fallbackLocalID: String? {
         if case .local(let id) = source, isUsable(source) { return id }
         if let last = UserDefaults.standard.string(forKey: Keys.lastLocal), isUsable(.local(last)) { return last }
-        return catalog.first { isUsable(.local($0.id)) }?.id
+        return catalog.filter { isUsable(.local($0.id)) }.min { everydayRank($0) < everydayRank($1) }?.id
     }
 
     // MARK: Cloud
@@ -549,7 +690,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
 
     func isDownloaded(_ id: String) -> Bool { downloaded.contains(id) }
 
-    /// Lädt ein Modell aus dem Katalog oder jedes andere MLX-Repo und wählt es danach aus.
+    /// Lädt ein Modell aus dem Katalog oder jedes andere passende Repo und wählt es danach aus.
     func download(_ option: ModelOption) async {
         guard downloadTask == nil else { return }
         let task = Task { await runDownload(option) }
@@ -577,7 +718,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
                 try NetGate.shared.check()
                 let downloader = ModelDownloader(store: store)
                 let manifest = try await downloader.manifest(for: id)
-                guard await LocalModel.supports(manifest) else { throw ModelError.unsupported(manifest.modelType) }
+                if !manifest.isLite { guard await LocalModel.supports(manifest) else { throw ModelError.unsupported(manifest.modelType) } }
                 remember(option, id: id, bytes: manifest.totalBytes)
                 let total = manifest.totalBytes
                 let throttle = Throttle(interval: 0.2)
@@ -586,6 +727,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
                     Task { @MainActor in self?.showProgress(bytes, of: total) }
                 }
                 try Task.checkCancellation()
+                if manifest.isLite { liteIDs.insert(id) }
                 downloaded.insert(id)
             }
             use(.local(id))
@@ -619,6 +761,9 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
         unload()
         try store.delete(id)
         downloaded.remove(id)
+        room.forget(id)
+        if isLite(id) { try? FileManager.default.removeItem(at: LiteModel.cacheFolder) }
+        if preferredLocal == id { preferredLocal = nil; UserDefaults.standard.removeObject(forKey: Keys.preferred) }
         if !Self.builtIn.contains(where: { $0.id == id }) {
             catalog.removeAll { $0.id == id }
             saveCustom()
@@ -634,6 +779,86 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
         UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)
     }
 
+    // MARK: Messlauf
+
+    /// Misst jedes geladene Modell mit demselben Text. Der erste, kurze Lauf wärmt nur auf.
+    func measureAll() async {
+        guard bench == nil else { return }
+        guard runs.isEmpty else { benchNote = "Warte, bis die laufende Antwort fertig ist."; return }
+        guard room.thermal < 2 else { benchNote = "Das iPhone ist zu warm, da misst man nur die Hitze. Versuch es später."; return }
+        guard room.allowsLongWork else { benchNote = BrainError.saving.localizedDescription; return }
+        let list = catalog.filter { isUsable(.local($0.id)) }.map { BrainSource.local($0.id) } + (isUsable(.apple) ? [.apple] : [])
+        guard !list.isEmpty else { benchNote = "Es ist noch kein Modell geladen."; return }
+        benchNote = nil
+        room.isMeasuring = true
+        KeepAwake.set("bench", true)
+        defer {
+            bench = nil
+            room.isMeasuring = false
+            KeepAwake.set("bench", false)
+        }
+        var failed: [String] = []
+        for (index, source) in list.enumerated() {
+            bench = Bench(index: index + 1, total: list.count, name: name(source))
+            do {
+                _ = try await complete(from: Route(source, missing: BrainError.missing), system: "", messages: [ChatTurn(role: .user, text: "Sag Hallo.")], maxTokens: 8, precise: true)
+                lastStats = nil
+                _ = try await complete(from: Route(source, missing: BrainError.missing), system: "Antworte auf Deutsch, ohne Markdown.",
+                                       messages: [ChatTurn(role: .user, text: Self.benchText)], maxTokens: 96, precise: true)
+                if let stats = lastStats, let key = speedKey(source) { room.measured(stats, for: key) } else { failed.append(name(source)) }
+            } catch {
+                if error is CancellationError || Task.isCancelled { benchNote = "Messlauf abgebrochen."; return }
+                if error as? BrainError == .tooHot || error as? BrainError == .background { benchNote = error.localizedDescription; return }
+                failed.append(name(source))
+            }
+            guard room.thermal < 2 else { benchNote = "Das iPhone ist warm geworden, der Rest wäre nicht mehr vergleichbar."; return }
+        }
+        if !failed.isEmpty { benchNote = "Nicht gemessen: \(failed.joined(separator: ", "))." }
+    }
+
+    func cancelMeasuring() { if bench != nil { cancel() } }
+
+    /// Vorschlag aus den Messwerten. nil, solange kein Messlauf da ist.
+    var advice: BrainSource? {
+        var list: [ModelAdvice.Candidate] = []
+        for option in catalog where isUsable(.local(option.id)) {
+            if let speed = room.speeds[option.id], speed.measured != nil { list.append(.init(id: option.id, quality: strength(option), speed: speed)) }
+        }
+        if isUsable(.apple), let speed = room.speeds[Self.appleKey], speed.measured != nil { list.append(.init(id: Self.appleKey, quality: 2, speed: speed)) }
+        return ModelAdvice.best(list).map { $0 == Self.appleKey ? .apple : .local($0) }
+    }
+
+    func speed(of source: BrainSource) -> Speed? { speedKey(source).flatMap { room.speeds[$0] } }
+    func title(of source: BrainSource) -> String { name(source) }
+
+    /// Übernimmt den Vorschlag, auch für die automatische Wahl.
+    func accept(_ source: BrainSource) {
+        preferredLocal = speedKey(source)
+        UserDefaults.standard.set(preferredLocal, forKey: Keys.preferred)
+        use(source)
+    }
+
+    private static let benchText = """
+    Fasse den Text in fünf Sätzen zusammen.
+
+    Der Leuchtturm auf der kleinen Insel wurde im Jahr 1887 gebaut, nachdem in einem einzigen Winter drei Schiffe an den Klippen zerbrochen waren. Die Steine kamen mit flachen Booten vom Festland, und weil der Anleger bei Sturm unter Wasser stand, dauerte der Bau fast vier Jahre. Der erste Wärter zog mit seiner Frau, zwei Kindern und einer Ziege ein. Jeden Abend trug er zwölf Liter Öl die 148 Stufen nach oben, putzte die Linse und zog das Uhrwerk auf, das den Schirm drehte. Schlief er ein, blieb das Licht stehen, und dann musste er am nächsten Morgen einen Bericht schreiben.
+    Im Jahr 1931 kam der Strom. Ein Kabel wurde durch die Bucht gelegt, riss im zweiten Jahr und wurde danach tiefer vergraben. Der Wärter blieb trotzdem, denn das Nebelhorn arbeitete mit Druckluft und verlangte Pflege. Nach dem Krieg diente der Turm einige Zeit als Wetterstation. Aus den Aufzeichnungen weiß man heute, dass die Stürme im Februar am längsten dauerten und dass es im August 1959 sechs Wochen lang nicht regnete.
+    Seit 1994 läuft alles von allein. Zweimal im Jahr kommt ein Techniker, prüft die Lampe, tauscht den Akku und fettet die Türangeln. Der Verein auf dem Festland möchte aus dem Wohnhaus ein kleines Museum machen. Bisher fehlt das Geld für ein neues Dach, und die Fähre darf nur bei ruhiger See anlegen. Im letzten Sommer kamen trotzdem 2.400 Besucher, die meisten wegen der Aussicht.
+    """
+
+    // MARK: Nachts
+
+    /// Nur Apples Modell: Im Hintergrund erlaubt iOS keiner App die GPU.
+    var canWorkAtNight: Bool { isUsable(.apple) && !room.isHalted }
+
+    func finishInBackground(system: String, prompt: String, maxTokens: Int) async throws -> String {
+        guard canWorkAtNight else { throw BrainError.appleNotReady }
+        try Task.checkCancellation()
+        // Eigene Steuerung, sonst bricht der Wechsel in den Hintergrund auch diese Arbeit ab
+        return try await AppleModel.generate(system: system, turns: [ChatTurn(role: .user, text: prompt)], maxTokens: maxTokens, precise: true,
+                                             control: RunControl(gate: GPUGate()), onText: { _ in }).text
+    }
+
     // MARK: App-Zustand
 
     private func observeApp() {
@@ -646,7 +871,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
         on(UIApplication.didEnterBackgroundNotification) {
             $0.gate.set(open: false)
             $0.cancelRuns(reason: BrainError.background)
-            $0.unload()
+            $0.unloadForBackground()
         }
         on(UIApplication.didReceiveMemoryWarningNotification) {
             // Eine laufende Antwort noch zu Ende bringen, dann den Speicher freigeben
@@ -682,7 +907,8 @@ private final class Flag: @unchecked Sendable {
     private let lock = NSLock()
     private var up = false
     var isUp: Bool { lock.withLock { up } }
-    func raise() { lock.withLock { up = true } }
+    /// true beim ersten Mal
+    @discardableResult func raise() -> Bool { lock.withLock { defer { up = true }; return !up } }
 }
 
 @MainActor private final class ControlBox {

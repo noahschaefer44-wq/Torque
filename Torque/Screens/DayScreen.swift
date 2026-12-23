@@ -153,6 +153,7 @@ struct DayScreen: View {
                             Text(t.time).font(.small).monospacedDigit().foregroundStyle(t.late ? Ink.warn : Ink.secondary)
                         }.font(.read).frame(minHeight: 46).contentShape(Rectangle())
                     }.buttonStyle(PressStyle()).accessibilityHint(t.done ? "Wieder öffnen" : "Abhaken")
+                    .contextMenu { if let x = Autopilot.shared.nags.choices.first(where: { $0.id == t.id || $0.id == "todoist." + t.id }) { NagPicker(choice: x) } }
                 }
             }
             if events.isEmpty, list.isEmpty, c.agenda.access { Text("Sag unten zum Beispiel „Donnerstag 18 Uhr Klettern“, dann steht es hier.").font(.read).lineSpacing(3).foregroundStyle(Ink.secondary).padding(.top, 8) }

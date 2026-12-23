@@ -7,7 +7,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            CoreView(driver: c.driver, active: phase == .active && !tubeOnly, calm: c.welcomed && c.module != .home && c.module != .voice)
+            CoreView(driver: c.driver, active: phase == .active && !tubeOnly, calm: c.brain.room.isComputing || c.welcomed && c.module != .home && c.module != .voice, resting: c.brain.room.isComputing)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { c.driver.screen = $0 }
                 .ignoresSafeArea()
             // Hier gemessen und nicht an den Seiten: die werden beim Wechsel skaliert, und dann säße der Kern zu tief
@@ -25,14 +25,18 @@ struct RootView: View {
                     .opacity(c.deep == nil ? 1 : 0).scaleEffect(c.deep == nil || calm ? 1 : 0.92).blur(radius: c.deep == nil || calm ? 0 : 12)
                     .allowsHitTesting(c.deep == nil).accessibilityHidden(c.deep != nil)
                     if let m = c.deep { DeepView(module: m).id(m).transition(.deep) }
+                    VStack { Spacer(); HeatCard().padding(.horizontal, 20).padding(.bottom, 96) }
                 }
                 .opacity(c.booted && !c.greeting ? 1 : 0)
                 if c.greeting { Greeting().transition(.asymmetric(insertion: .opacity, removal: .move(edge: .bottom).combined(with: .opacity))) }
                 if c.touring { Tour().transition(.move(edge: .bottom)) }
+                VStack(spacing: 6) { RecordingBadge(); WorkBadge(); Spacer() }.padding(.top, 4).animation(.torque, value: c.state)
                 if c.needsKey(.home) { LockView().transition(.opacity) }
             }
         }
         .background(Color.black)
+        // Eigener Stil für alle Knöpfe, sonst malt iOS mit „Tastenformen“ braune Flächen dahinter
+        .buttonStyle(PressStyle())
         .modifier(Notices())
         .modifier(ConsentDialog())
         .sheet(isPresented: Binding(get: { c.outgoing != nil }, set: { if !$0 { c.outgoing = nil } })) { if let d = c.outgoing { SendSheet(draft: d).environment(c).environment(\.accent, c.accent) } }
@@ -45,7 +49,8 @@ struct RootView: View {
             if new == .active { Task { await c.becameActive() } } else if new == .background { c.becameInactive() }
         }
         .task { if !c.booted { await c.boot() } }
-        .onOpenURL { if $0.scheme == "torque", $0.host() == "auth" { c.mailLink = $0.absoluteString } }
+        .onOpenURL { if $0.scheme == "torque", $0.host() == "auth" { c.mailLink = $0.absoluteString } else { Outside.shared.handle($0) } }
+        .modifier(OutsideDoor())
     }
     /// Über der laufenden Bildröhre ist der Kern unsichtbar und darf ruhen.
     private var tubeOnly: Bool { c.welcomed && c.deep == nil && c.progress > 2.98 && c.linux.state == .ready }
@@ -141,6 +146,10 @@ struct DeepView: View {
             case .habits: HabitsScreen()
             case .offline: EmergencyScreen()
             case .voice: TalkScreen()
+            case .orders: OrdersScreen()
+            case .radio: RadioScreen()
+            case .recorder: RecorderScreen()
+            case .cards: CardsScreen()
             default: ConsoleScreen()
             } }
         }

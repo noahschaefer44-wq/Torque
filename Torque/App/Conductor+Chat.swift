@@ -10,6 +10,7 @@ extension Conductor {
     }
     /// `autoStop` aus: Halten zum Sprechen, endet beim Loslassen.
     func listen(autoStop: Bool) {
+        guard !recorder.isOn else { say("Es läuft gerade eine Aufnahme."); return }
         guard !recording, state != .listening else { return }
         stopAll()
         Task {
@@ -41,6 +42,8 @@ extension Conductor {
     func submit(_ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !attached.isEmpty else { return }
+        // Öffnet nur den ausgefüllten Entwurf eines Dauerauftrags, angelegt wird er erst nach Tippen
+        if attached.isEmpty, deep != .voice, Autopilot.shared.take(text) { return }
         stopAll()
         recalled = []; extensions.clearSources()
         let files = attached, intent = files.isEmpty ? Router.intent(for: text) : .chat
@@ -93,16 +96,8 @@ extension Conductor {
         if aloud, voiceOn { speaker.speak(text) }
     }
 
-    /// Persönliches nur, wenn die aktive KI es sehen darf.
-    private var history: [ChatTurn] {
-        chat.messages.filter { !$0.personal || brain.mayUsePersonalData }.suffix(8).map { m in
-            let files = m.attachments.filter { !$0.text.isEmpty }.map { "\n<datei name=\"\($0.name)\">\n\($0.text.replacingOccurrences(of: "</datei>", with: "").prefix(6000))\n</datei>" }.joined()
-            return ChatTurn(id: m.id, role: m.role, text: m.text + files)
-        }
-    }
-
     private func answer(withMail: Bool, instead: String? = nil) {
-        state = .thinking
+        state = .thinking; readNote = nil
         let last = chat.messages.last, asked = last?.text ?? ""
         let hasFiles = last?.attachments.contains { $0.kind != .image } ?? false
         let sees = brain.mayUsePersonalData || instead != nil || hasFiles
@@ -113,7 +108,12 @@ extension Conductor {
                 let known = sees && instead == nil ? memory.graph.relevant(to: asked, limit: 8) : []
                 recalled = Set(known.map(\.id))
                 let system = systemPrompt(asked: asked, withMail: withMail, known: known, personal: sees)
-                let messages = instead.map { [ChatTurn(role: .user, text: $0)] } ?? (hasFiles && !brain.mayUsePersonalData ? privateHistory : history)
+                let messages: [ChatTurn]
+                if let instead { messages = [ChatTurn(role: .user, text: instead)] } else {
+                    let shown = hasFiles && !brain.mayUsePersonalData ? Array(chat.messages.suffix(4)) : Array(chat.messages.filter { !$0.personal || brain.mayUsePersonalData }.suffix(8))
+                    let read = try await documents.reader.prepare(shown, question: asked, brain: brain, personal: sees)
+                    messages = read.turns; readNote = read.note
+                }
                 let images = (last?.attachments ?? []).filter { $0.kind == .image }.map { chats.folder.appending(path: $0.file) }
                 let stream = instead == nil && !hasFiles
                     ? extensions.answer(question: asked, system: system, messages: messages, maxTokens: length, personal: sees, confirm: { [weak self] in await self?.ask($0) ?? false }, onStep: { [weak self] t in withAnimation(.quick) { self?.step = t } }, images: images)
@@ -136,9 +136,6 @@ extension Conductor {
                 fail(error)
             }
         }
-    }
-    private var privateHistory: [ChatTurn] {
-        chat.messages.suffix(4).map { m in ChatTurn(id: m.id, role: m.role, text: m.text + m.attachments.map { "\n<datei>\n\($0.text.replacingOccurrences(of: "</datei>", with: "").prefix(6000))\n</datei>" }.joined()) }
     }
     private var length: Int { [260, 600, 1400][min(2, max(0, persona.length))] }
 
@@ -231,8 +228,8 @@ extension Conductor {
         guard !chat.messages.isEmpty else { return }
         chat.updated = Date(); chats.save(chat)
     }
-    func newChat() { stopAll(); withAnimation(.torque) { chat = Chat(); recalled = []; attached = [] } }
-    func openChat(_ c: Chat) { stopAll(); withAnimation(.torque) { chat = c; recalled = [] }; if page != .chat { open(.chat) } }
+    func newChat() { stopAll(); withAnimation(.torque) { chat = Chat(); recalled = []; attached = []; readNote = nil } }
+    func openChat(_ c: Chat) { stopAll(); withAnimation(.torque) { chat = c; recalled = []; readNote = nil }; if page != .chat { open(.chat) } }
 
     /// Kopiert ein Bild oder eine Datei in den Anhang-Ordner und liest den Text aus.
     func attach(_ data: Data, name: String, image: Bool) {

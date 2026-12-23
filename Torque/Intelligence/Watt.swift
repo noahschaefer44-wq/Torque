@@ -150,6 +150,23 @@ enum Watt {
     /// Text für den Sperrbildschirm, ohne KI. Dort liest jeder mit, deshalb auf keiner Stufe Schimpfwörter.
     /// `kind`: "soon", "postponed", "evening" oder "streak". `subject` ist der Titel, bei "evening" leer.
     /// `variant` legt die Fassung fest, sonst entscheidet der Zufall.
+    /// Kostprobe für den Regler. Jede Stufe hat ihren eigenen Satz.
+    static func sample(bite: Int) -> String {
+        [
+            "Deine Steuererklärung ist noch offen. Soll ich dir morgen eine ruhige Stunde suchen?",
+            "Die Steuererklärung wartet noch. Zehn Minuten wären ein guter Anfang.",
+            "Steuererklärung, noch offen. Ich erinnere nur, ich dränge nicht.",
+            "Steuererklärung, wieder verschoben. Ich notiere das mal ohne Kommentar.",
+            "Die Steuererklärung steht auf morgen. Da stand sie gestern auch.",
+            "Steuererklärung. Der Eintrag kennt deinen Kalender inzwischen besser als ich.",
+            "Die Steuererklärung zieht wieder um. Sie braucht bald einen Nachsendeauftrag.",
+            "Das Verschieben hat jetzt länger gedauert als das Formular. Respekt.",
+            "Verdammt noch mal, die Steuererklärung. Mach sie oder lösch sie, ich trag dir den Mist nicht ewig hinterher.",
+            "Steuererklärung, zum neunten Mal verschoben. Auf „Später“ drückst du wie ein Profi, sonst ist da verflucht wenig los.",
+            "Beweg deinen Hintern an die scheiß Steuererklärung. Das Finanzamt schickt dir Briefe, ich schick dir Beleidigungen. Rate, wer schneller ist.",
+        ][min(10, max(0, bite))]
+    }
+
     static func nudge(kind: String, subject: String, bite: Int, variant: Int? = nil) -> String {
         let title = Untrusted.clean(subject, limit: 60)
         guard kind == "evening" || !title.isEmpty, let all = lines(kind, "„\(title)“") else { return title.isEmpty ? "Watt hat etwas für dich." : title }

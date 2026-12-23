@@ -321,6 +321,7 @@ final class Extensions: ExtensionsProtocol {
     private func limits(task: BrainTask, personal: Bool) -> Limits {
         switch brain.expected(for: task, personal: personal) {
         case .cloud: return Limits(skill: 12_000, results: 12_000)
+        case .local(LiteModel.gemma) where LiteModel.context < 8192: return Limits(skill: 2000, results: 4000)
         case .local: return Limits(skill: 4000, results: 6000)
         case .apple, nil: return Limits(skill: 2000, results: 2500)
         }

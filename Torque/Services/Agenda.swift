@@ -26,6 +26,8 @@ enum AgendaError: LocalizedError {
     private(set) var reminders: [DayReminder] = []
     private(set) var access = false
     private(set) var remindersAccess = false
+    /// Erst nach einem gelungenen Abruf heißt „nicht in der Liste“ auch wirklich weg.
+    private(set) var remindersLoaded = false
 
     @ObservationIgnored private let store = EKEventStore()
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
@@ -78,6 +80,8 @@ enum AgendaError: LocalizedError {
         let done = await Self.fetch(store, store.predicateForCompletedReminders(withCompletionDateStarting: start, ending: end, calendars: nil))
         // Eine neuere Abfrage hat Vorrang.
         guard current == generation else { return }
+        guard let open, let done else { return }
+        remindersLoaded = true
         var seen = Set<String>()
         reminders = (open + done).filter { seen.insert($0.id).inserted }
             .sorted { ($0.due ?? .distantFuture, $0.title) < ($1.due ?? .distantFuture, $1.title) }
@@ -87,6 +91,17 @@ enum AgendaError: LocalizedError {
         let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
         return events.filter { $0.start < end && ($0.end > start || $0.start >= start) }
+    }
+
+    /// Vergangene Termine für den Rückblick, neueste zuletzt. Nur lesen.
+    func past(days: Int) -> [DayEvent] {
+        guard access, let start = Calendar.current.date(byAdding: .day, value: -days, to: .now) else { return [] }
+        return store.events(matching: store.predicateForEvents(withStart: start, end: .now, calendars: nil)).filter { $0.status != .canceled }.map(Self.map).sorted { ($0.start, $0.title) < ($1.start, $1.title) }
+    }
+    /// Titel der in den letzten Tagen erledigten Erinnerungen
+    func finished(days: Int) async -> [String] {
+        guard remindersAccess, let start = Calendar.current.date(byAdding: .day, value: -days, to: .now) else { return [] }
+        return (await Self.fetch(store, store.predicateForCompletedReminders(withCompletionDateStarting: start, ending: .now, calendars: nil)) ?? []).map(\.title)
     }
 
     func commit(_ plan: [PlacedItem]) async throws -> Int {
@@ -240,10 +255,10 @@ enum AgendaError: LocalizedError {
     }
 
     /// EKReminder bleibt im Callback, nach außen gehen nur eigene Werte.
-    private nonisolated static func fetch(_ store: EKEventStore, _ predicate: NSPredicate) async -> [DayReminder] {
-        await withCheckedContinuation { (continuation: CheckedContinuation<[DayReminder], Never>) in
+    private nonisolated static func fetch(_ store: EKEventStore, _ predicate: NSPredicate) async -> [DayReminder]? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<[DayReminder]?, Never>) in
             _ = store.fetchReminders(matching: predicate) { @Sendable found in
-                continuation.resume(returning: (found ?? []).map { r in
+                continuation.resume(returning: found?.map { r in
                     let parts = r.dueDateComponents
                     let due = parts.flatMap { ($0.calendar ?? Calendar.current).date(from: $0) }
                     return DayReminder(id: r.calendarItemIdentifier, title: r.title ?? "Ohne Titel", due: due,

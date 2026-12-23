@@ -83,7 +83,7 @@ struct DocumentDetail: View {
                     TextField("", text: $ask, prompt: Text("Frag etwas zu diesem Dokument").foregroundStyle(Ink.muted), axis: .vertical).font(.read).foregroundStyle(Ink.primary).padding(.leading, 16).frame(minHeight: 48)
                     Button { send(ask) } label: { Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(Ink.onLight).frame(width: 44, height: 44).background(Ink.primary, in: Circle()) }.disabled(ask.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityLabel("Fragen")
                 }.padding(4).background(Ink.field, in: .rect(cornerRadius: 26))
-                ActionButton(title: "Zusammenfassen") { send("Fass dieses Dokument in wenigen Sätzen zusammen und nenne Fristen und Beträge.") }
+                ReadingCard(id: document.id)
                 if c.documents.hasFile(document) { PDFPages(url: c.documents.url(of: document)).frame(height: 480).clipShape(.rect(cornerRadius: 14)) } else { Text("Die Datei liegt auf deinem anderen Gerät.").font(.small).foregroundStyle(Ink.secondary) }
                 Button("Dokument löschen", role: .destructive) { asking = true }.font(.ui(16)).frame(minHeight: 44)
             }.padding(24).padding(.top, 16)
@@ -93,8 +93,8 @@ struct DocumentDetail: View {
         .onDisappear { if c.documents.documents.contains(where: { $0.id == document.id }) { c.documents.update(document) } }
     }
     private func send(_ text: String) {
-        c.attached = [ChatAttachment(kind: .document, name: document.title, file: document.file, text: c.documents.passages(for: text, in: document.id, limit: 6).map(\.text).joined(separator: "\n\n").isEmpty ? String(document.text.prefix(6000)) : c.documents.passages(for: text, in: document.id, limit: 6).map(\.text).joined(separator: "\n\n"))]
-        if document.text.count < 6000 { c.attached[0].text = document.text }
+        // Der ganze Text geht mit. Was davon gelesen wird, entscheidet `DocumentReader.prepare`.
+        c.attached = [ChatAttachment(kind: .document, name: document.title, file: document.file, text: document.text)]
         dismiss(); c.deep = nil; c.submit(text)
     }
     private func remind(_ f: DocumentFinding, _ d: Date) {

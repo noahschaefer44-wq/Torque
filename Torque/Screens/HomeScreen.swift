@@ -123,6 +123,8 @@ struct Outlook: View {
         if unread > 0 { out.append(Hint(id: "mail", text: unread == 1 ? "1 neue Mail" : "\(unread) neue Mails") { c.open(.mail) }) }
         if let f = nextDeadline { out.append(Hint(id: "doc", text: f.0) { c.open(.documents) }) }
         if evening, !c.journal.entries.contains(where: { Calendar.current.isDate($0.date, inSameDayAs: now) }) { out.append(Hint(id: "journal", text: "Tagebuch für heute ist leer") { c.open(.journal) }) }
+        let o = Autopilot.shared.orders
+        if let x = o.list.first(where: { o.unseen.contains($0.id) }) { out.insert(Hint(id: "order", text: "\(x.title) ist fertig", strong: true) { Autopilot.shared.tab = .orders; Autopilot.shared.focus = x.id; c.open(.orders) }, at: 0) }
         return out
     }
     private func isOpen(_ h: Habit) -> Bool {

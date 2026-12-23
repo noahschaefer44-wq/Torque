@@ -1,4 +1,5 @@
 import Foundation
+import TorqueCore
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -19,6 +20,7 @@ enum ModelError: LocalizedError, Equatable {
     case offline
     case corrupted(String)
     case notEnoughMemory
+    case needsNewerPhone
     case loadFailed(String)
 
     var errorDescription: String? {
@@ -26,7 +28,7 @@ enum ModelError: LocalizedError, Equatable {
         case .invalidID: "Das ist keine gültige Modell-ID. Sie sieht so aus: mlx-community/Qwen3.5-4B-MLX-4bit"
         case .notFound(let id): "\(id) gibt es auf Hugging Face nicht oder es ist nicht öffentlich."
         case .gated: "Dieses Modell ist nur nach Freigabe auf Hugging Face verfügbar. Nimm eine freie Variante."
-        case .noWeights: "In diesem Repo liegt kein Modell im MLX-Format (safetensors). GGUF geht nicht."
+        case .noWeights: "In diesem Repo liegt kein passendes Modell. Es geht MLX (safetensors) und LiteRT mit einer allgemeinen .litertlm-Datei, GGUF nicht."
         case .unsupported(let type): "Die Modellart „\(type)“ wird nicht unterstützt."
         case .tooLarge(let gb): "Das Modell ist mit \(Self.gb(gb)) zu groß für den Speicher des iPhones."
         case .noSpace(let gb): "Zu wenig freier Speicherplatz. Es fehlen \(Self.gb(gb))."
@@ -34,6 +36,7 @@ enum ModelError: LocalizedError, Equatable {
         case .offline: "Keine stabile Internetverbindung. Der bisherige Stand bleibt erhalten."
         case .corrupted(let file): "\(file) kam beschädigt an. Starte den Download noch mal."
         case .notEnoughMemory: "Gerade ist zu wenig Arbeitsspeicher frei. Schließ andere Apps und versuch es noch mal."
+        case .needsNewerPhone: "Dieses Modell braucht ein iPhone mit mindestens 8 GB Arbeitsspeicher."
         case .loadFailed(let text): "Das Modell lässt sich nicht laden: \(text)"
         }
     }
@@ -43,7 +46,7 @@ enum ModelError: LocalizedError, Equatable {
     }
 }
 
-/// Inhalt eines Hugging-Face-Repos, soweit für MLX nötig.
+/// Inhalt eines Hugging-Face-Repos, soweit für MLX oder LiteRT nötig.
 struct ModelManifest: Sendable, Equatable {
     struct File: Sendable, Equatable { var path: String; var size: Int64; var sha256: String? }
     var id: String
@@ -51,6 +54,8 @@ struct ModelManifest: Sendable, Equatable {
     var files: [File]
     var modelType: String
     var config: Data
+    /// LiteRT steckt alles in eine einzige Datei
+    var isLite: Bool { files.contains { $0.path.hasSuffix(".litertlm") } }
     var totalBytes: Int64 { files.reduce(0) { $0 + $1.size } }
 }
 
@@ -108,6 +113,12 @@ struct ModelStore: Sendable {
         return files.filter { $0.pathExtension == "safetensors" }.reduce(0) { $0 + Self.size(of: $1) }
     }
 
+    /// Die Modelldatei, falls es ein LiteRT-Modell ist
+    func liteFile(_ id: String) -> URL? {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory(for: id), includingPropertiesForKeys: nil)) ?? []
+        return files.first { $0.pathExtension == "litertlm" }
+    }
+
     static func size(of url: URL) -> Int64 {
         let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
         return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
@@ -161,6 +172,13 @@ struct ModelDownloader: Sendable {
             info = try JSONDecoder().decode(RepoInfo.self, from: data)
         } catch is DecodingError { throw ModelError.server(200) }
         if info.gated == .closed { throw ModelError.gated }
+
+        // Ein LiteRT-Repo enthält viele Fassungen für fremde Chips. Geladen wird nur die allgemeine.
+        if let name = LiteFile.pick(repo: id, files: info.siblings.map(\.rfilename)),
+           let file = info.siblings.first(where: { $0.rfilename == name }), let size = file.size {
+            guard ProcessInfo.processInfo.physicalMemory >= LiteModel.minimumMemory else { throw ModelError.needsNewerPhone }
+            return ModelManifest(id: id, revision: info.sha, files: [.init(path: name, size: size, sha256: file.lfs?.sha256)], modelType: "litertlm", config: Data())
+        }
 
         let files = info.siblings.compactMap { file -> ModelManifest.File? in
             // Nur oberste Ebene. Die Bibliothek liest nichts anderes.

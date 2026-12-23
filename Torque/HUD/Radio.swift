@@ -93,7 +93,7 @@ struct Knob: View {
     var steps = 10
     var size: CGFloat = 88
     var show: (Double) -> String
-    @State private var start: Double?
+    @State private var grip: (angle: Double, raw: Double)?      // letzter Winkel des Fingers, noch nicht gerasteter Wert
     private var f: Double { (value - range.lowerBound) / (range.upperBound - range.lowerBound) }
     private var angle: Double { -135 + 270 * f }
 
@@ -117,11 +117,27 @@ struct Knob: View {
                 Capsule().fill(Ink.primary).frame(width: 3.5, height: size * 0.17).offset(y: -size * 0.20).rotationEffect(.degrees(angle))
             }
             .frame(width: size, height: size).contentShape(Circle())
-            .highPriorityGesture(DragGesture(minimumDistance: 3).onChanged { d in
-                let from = start ?? value; start = from
-                let raw = from + Double(d.translation.width - d.translation.height) / 190 * (range.upperBound - range.lowerBound)
-                set(raw)
-            }.onEnded { _ in start = nil })
+            .contentShape(Circle().inset(by: -14))
+            // Der Regler folgt dem Finger im Kreis. Tippen neben die Mitte springt zur nächsten Marke.
+            .highPriorityGesture(DragGesture(minimumDistance: 0).onChanged { d in
+                let mid = size / 2
+                func at(_ p: CGPoint) -> Double { atan2(Double(p.x - mid), Double(mid - p.y)) * 180 / .pi }
+                let now = at(d.location), span = range.upperBound - range.lowerBound
+                // In der Mitte ist der Winkel beliebig, dort nicht drehen
+                guard hypot(d.location.x - mid, d.location.y - mid) > size * 0.12 else { grip = nil; return }
+                guard let old = grip else { grip = (now, value); return }
+                var turn = now - old.angle
+                if turn > 180 { turn -= 360 } else if turn < -180 { turn += 360 }
+                let raw = min(range.upperBound, max(range.lowerBound, old.raw + turn / 270 * span))
+                grip = (now, raw); set(raw)
+            }.onEnded { d in
+                let mid = size / 2
+                if hypot(d.translation.width, d.translation.height) < 6, hypot(d.location.x - mid, d.location.y - mid) > size * 0.3 {
+                    let a = min(135, max(-135, atan2(Double(d.location.x - mid), Double(mid - d.location.y)) * 180 / .pi))
+                    set(range.lowerBound + (a + 135) / 270 * (range.upperBound - range.lowerBound))
+                }
+                grip = nil
+            })
             Text(title).font(.ui(15, .medium)).foregroundStyle(Ink.primary).multilineTextAlignment(.center)
             Text(show(value)).font(.small).foregroundStyle(accent).monospacedDigit().contentTransition(.numericText()).multilineTextAlignment(.center)
         }

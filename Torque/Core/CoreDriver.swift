@@ -54,7 +54,7 @@ import simd
     func release() { held = false }
 
     static func shape(_ m: Module) -> Shape {
-        switch m { case .day: .ring; case .terminal: .line; case .mail: .letters; case .memory: .net; case .journal: .wave; case .focus: .spring; default: .energy }
+        switch m { case .day: .ring; case .terminal: .line; case .mail: .letters; case .memory: .net; case .journal, .recorder, .radio: .wave; case .focus: .spring; default: .energy }
     }
     private func slot(_ m: Module) -> Slot {
         if let s = slots[m] { return Slot(center: CGPoint(x: s.center.x, y: s.center.y + top), radius: s.radius) }

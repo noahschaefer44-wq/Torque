@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// Lokale Mitteilungen: Morgenüberblick und Fokusende. Es läuft kein Server mit.
+/// Erlaubnis und Fokusende. Alles, was von Watt kommt, läuft über `Signals`.
 enum Notifier {
     static func allow() async -> Bool { (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false }
 
@@ -13,17 +13,9 @@ enum Notifier {
     }
     static func cancelFocus() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["focus"]) }
 
-    /// Plant die nächsten sieben Morgen mit den Terminen, die beim letzten Öffnen bekannt waren.
+    /// Der alte Morgenüberblick ist jetzt der Dauerauftrag „Morgenlage“. Eine noch gesetzte Uhrzeit zieht einmal dorthin um.
     static func planMornings(minutes: Int?, days: [(day: Date, text: String)]) async {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: (0..<8).map { "morning-\($0)" })
-        guard let minutes else { return }
-        for (i, d) in days.prefix(8).enumerated() {
-            guard let at = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: d.day), at > Date() else { continue }
-            let c = UNMutableNotificationContent()
-            c.title = "Dein Tag"; c.body = d.text; c.sound = .default
-            let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
-            try? await center.add(UNNotificationRequest(identifier: "morning-\(i)", content: c, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
-        }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: (0..<8).map { "morning-\($0)" })
+        if let minutes { await Autopilot.shared.adoptMorning(minutes) }
     }
 }

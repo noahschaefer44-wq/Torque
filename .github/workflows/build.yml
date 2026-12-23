@@ -2,7 +2,7 @@ name: IPA bauen
 
 on:
   push:
-    branches: [main]
+    branches: [main, v3]
     paths-ignore: ["README.md", "docs/**", ".claude/**"]
   workflow_dispatch:
 
@@ -65,13 +65,15 @@ jobs:
           path: build.log
 
       - name: Als IPA veröffentlichen
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "build-${{ github.run_number }}" >/dev/null 2>&1; then echo "Schon veröffentlicht"; exit 0; fi
+          test -d build/Build/Products/Release-iphoneos/Torque.app/Frameworks/CLiteRTLM.framework || { echo "LiteRT fehlt in der App"; exit 1; }
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Torque.app Payload/
           zip -qry Torque.ipa Payload
           # Zweite Fassung ohne Erweiterung, falls das Zertifikat nur eine App-ID abdeckt
-          rm -rf Payload/Torque.app/PlugIns && zip -qry Torque-ohne-Island.ipa Payload
-          gh release create "build-${{ github.run_number }}" Torque.ipa Torque-ohne-Island.ipa --title "Torque Build ${{ github.run_number }}" --latest \
-            --notes "Unsignierte IPA. Mit ESign, AltStore, SideStore oder Sideloadly signieren. Lässt sich Torque.ipa nicht installieren, nimm Torque-ohne-Island.ipa."
+          rm -rf Payload/Torque.app/PlugIns && zip -qry Torque-ohne-Erweiterungen.ipa Payload
+          gh release create "build-${{ github.run_number }}" Torque.ipa Torque-ohne-Erweiterungen.ipa --title "Torque Build ${{ github.run_number }}" --latest \
+            --notes "Unsignierte IPA. Mit ESign, AltStore, SideStore oder Sideloadly signieren. Lässt sich Torque.ipa nicht installieren, nimm Torque-ohne-Erweiterungen.ipa. Dort fehlen Widgets, Teilen-Menü und Dynamic Island."

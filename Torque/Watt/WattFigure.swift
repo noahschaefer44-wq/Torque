@@ -64,6 +64,22 @@ struct WattFigure: View {
     }
 }
 
+/// Standbild ohne Bewegung, für Widgets.
+struct WattStill: View {
+    var pose: WattPose
+    var tint: Color
+    var costume: Costume?
+    var body: some View {
+        Canvas { g, size in
+            let k = min(size.width / 400, size.height / (costume == nil ? 520 : 575))
+            g.translateBy(x: (size.width - 400 * k) / 2, y: size.height - 520 * k)
+            g.scaleBy(x: k, y: k)
+            WattDrawing(ink: Color(red: 0.08, green: 0.045, blue: 0.02), paper: tint.mix(with: .white, by: 0.38), half: tint.mix(with: .black, by: 0.28), linen: tint.mix(with: .white, by: 0.78),
+                        m: .of(pose), costume: costume).draw(&g)
+        }
+    }
+}
+
 struct WattMotion {
     enum Arm { case mug, key, point, none }
     enum Mouth { case flat, smirk, o }
@@ -99,8 +115,18 @@ private struct WattDrawing {
 
     func draw(_ g: inout GraphicsContext) {
         // Heller Saum, damit die Tusche auf Schwarz stehen bleibt
-        var rim = Pen(g: g, outline: paper); parts(&rim)
-        var pen = Pen(g: g, outline: nil); parts(&pen)
+        // Unten rund abgeschlossen wie ein Aufkleber. Am Tisch schließt ihn die Tischkante ab.
+        let desk = m.arm == .key, l = m.cover > 0.01 ? 62.0 : 69.0, r = m.cover > 0.01 ? 370.0 : 348.0
+        let hem = Ink2D.path("M\(l) 481Q\((l + r) / 2) 527 \(r) 480")
+        var cut = hem
+        cut.addLine(to: CGPoint(x: 480, y: 470)); cut.addLine(to: CGPoint(x: 480, y: -120)); cut.addLine(to: CGPoint(x: -80, y: -120)); cut.addLine(to: CGPoint(x: -80, y: 470)); cut.closeSubpath()
+        func pass(_ outline: Color?, _ color: Color, _ width: CGFloat) {
+            var inner = g
+            if !desk { inner.clip(to: cut) }
+            var pen = Pen(g: inner, outline: outline); parts(&pen)
+            if !desk { g.stroke(hem, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round)) }
+        }
+        pass(paper, paper, 16); pass(nil, ink, 6)
     }
 
     /// Ein Stift, der alles entweder als Saum oder richtig zeichnet.
@@ -246,33 +272,39 @@ private struct WattDrawing {
     }
 
     private func mug(_ p: Pen) {
-        p.shape("M344 560C350 474 346 430 322 392C312 378 296 384 298 402C304 440 298 480 290 560Z", linen, ink)
-        p.shape("M300 560C292 486 288 452 296 424L336 428C340 460 340 492 340 560Z", linen, ink)
-        p.shape("M292 430L342 434L342 450L290 446Z", paper, ink, 5)
-        p.shape("M300 432C294 410 296 392 304 378L338 380C344 396 344 416 338 436Z", paper, ink)
-        p.shape("M286 322L350 324L344 394Q318 404 292 392Z", linen, ink)
-        p.shape("M286 322Q318 334 350 324Q318 314 286 322Z", ink, ink, 5)
-        p.line("M350 338Q374 340 370 362Q366 380 346 376", ink, 8)
-        for i in 0..<4 { let y = 350 + i * 13; p.shape("M296 \(y)Q316 \(y - 6) 334 \(y)Q338 \(y + 7) 332 \(y + 12)Q314 \(y + 8) 297 \(y + 12)Q291 \(y + 7) 296 \(y)Z", paper, ink, 4) }
+        p.shape("M346 560C352 476 350 440 336 414L296 420C300 456 296 500 288 560Z", linen, ink)
+        p.shape("M292 414L342 408L346 430L295 437Z", paper, ink, 5)
+        p.line("M286 336Q262 336 264 360Q266 382 288 380", ink, 8)
+        p.shape("M282 318L348 318L341 398Q314 408 289 398Z", linen, ink)
+        p.shape("M282 318Q315 330 348 318Q315 307 282 318Z", ink, ink, 5)
+        // Handrücken außen, vier Finger greifen von dort nach vorn
+        p.shape("M296 416C304 406 318 402 330 397C338 380 338 356 344 342C352 332 366 336 368 350C372 372 366 396 352 408C346 414 342 414 341 412Z", paper, ink)
+        for (x, y, w) in [(308.0, 340.0, 52.0), (302, 355, 60), (304, 370, 58), (312, 385, 46)] {
+            p.shape("M\(x + 7.5) \(y - 7.5)L\(x + w - 7.5) \(y - 8.5)Q\(x + w + 3) \(y) \(x + w - 7.5) \(y + 7.5)L\(x + 7.5) \(y + 7.5)Q\(x - 3) \(y) \(x + 7.5) \(y - 7.5)Z", paper, ink, 4)
+        }
         if m.sip < 0.2, p.outline == nil {
             let s = sin(m.steam * 1.7) * 3
             p.line("M\(306 + s) 306q-8 -12 0 -24q8 -12 0 -24", paper, 4, opacity: 0.45); p.line("M\(328 - s) 302q-8 -12 0 -24q8 -12 0 -24", paper, 4, opacity: 0.35)
         }
     }
     private func key(_ p: Pen) {
-        p.shape("M60 540L352 540L352 490L60 490Z", ink, ink); p.shape("M230 486L330 486L326 470L236 470Z", half, ink)
+        p.shape("M352 560C362 470 356 420 324 386L300 412C318 440 322 478 312 560Z", linen, ink)
+        p.shape("M60 509L352 509L352 490L60 490Z", ink, ink); p.shape("M230 486L330 486L326 470L236 470Z", half, ink)
         let lever = p.turned(m.tap * 5, around: CGPoint(x: 250, y: 462))
         lever.line("M246 460L322 456", ink, 9); lever.shape("M301 448C301 436 335 436 335 448C335 460 301 460 301 448Z", ink, ink, 1)
         let hand = p.turned(0, around: .zero, up: m.tap * 6)
         hand.shape("M344 450C352 420 342 392 322 380C306 382 298 396 304 416L300 432C292 432 286 440 296 446L344 456Z", paper, ink)
         hand.line("M304 436L330 438M306 426L334 428", ink, 3.5)
-        hand.shape("M352 560C362 470 356 420 324 386L300 412C318 440 322 478 312 560Z", linen, ink)
+        // Funken beim Tasten: man sieht, dass er gerade sendet
+        if p.outline == nil, m.tap > 0.4 { p.line("M236 452l-12 -9M244 444l-5 -14M230 462l-15 0", paper, 4) }
     }
     private func point(_ p: Pen) {
-        p.shape("M340 560C352 474 346 432 322 396L292 414C304 446 304 482 296 560Z", linen, ink)
-        p.shape("M286 412L326 392L318 376L280 396Z", paper, ink, 5)
-        p.shape("M284 398C276 380 278 362 290 350L294 304C295 294 309 294 310 304L311 346C324 348 332 358 330 372L318 388Z", paper, ink)
-        p.line("M311 346C304 350 300 356 301 364M322 352C316 356 313 361 314 368", ink, 3.5)
+        p.shape("M350 560C360 480 352 432 332 402L294 420C306 450 300 500 296 560Z", linen, ink)
+        p.shape("M290 416L334 394L341 411L298 434Z", paper, ink, 5)
+        p.shape("M288 366C286 384 288 398 294 410L332 398C346 388 352 374 350 358C350 348 344 344 338 347C336 339 326 338 322 344C319 338 311 339 309 345L288 352Z", paper, ink)
+        p.line("M322 345L323 362M338 348L338 363", ink, 4)
+        p.shape("M287 372L284 300C284 284 306 283 307 299L310 360", paper, ink)
+        p.shape("M290 380C300 368 316 364 332 366C342 368 341 380 331 380C322 380 314 384 308 392", paper, ink, 5)
     }
 }
 

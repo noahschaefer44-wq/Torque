@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import UserNotifications
 
 /// Gibt Aufgaben an Claude weiter. Sie liegen auf dem eigenen Server, bis Claude sie über den Anschluss abholt und die Lösung zurückschickt.
 /// Sobald die Lösung hier gespeichert ist, wird die Aufgabe dort gelöscht.
@@ -88,9 +87,7 @@ import UserNotifications
             try? await remove(r.id, as: id)
             count += 1
             guard notify else { continue }
-            let n = UNMutableNotificationContent()
-            n.title = "Claude ist fertig"; n.body = p.title; n.sound = .default
-            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "relay.\(p.id)", content: n, trigger: nil))
+            await Signals.shared.post("relay.\(p.id)", title: "Claude ist fertig", body: p.title, rank: .soon)
         }
         return count
     }

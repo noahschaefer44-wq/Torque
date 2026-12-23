@@ -1,6 +1,7 @@
 name: Torque
 options:
   bundleIdPrefix: app.torque
+  developmentLanguage: de
   deploymentTarget:
     iOS: "26.0"
 packages:
@@ -15,6 +16,9 @@ packages:
   swift-transformers:
     url: https://github.com/huggingface/swift-transformers
     exactVersion: 1.4.0
+  swift-litert-lm:
+    url: https://github.com/john-rocky/swift-litert-lm
+    exactVersion: 0.3.0
 targets:
   Torque:
     type: application
@@ -23,7 +27,7 @@ targets:
       gatherCoverageData: false
     sources:
       - path: Torque
-        excludes: ["Linux/**"]
+        excludes: ["Linux/**", "Services/Workshop.swift", "Services/Minis.swift", "Services/WebPilot.swift", "Services/Research.swift", "Services/SkillMaker.swift", "Services/CloudDesk.swift", "Screens/WorkshopScreen.swift", "Screens/MinisScreen.swift", "Screens/WebPilotScreen.swift", "Screens/ResearchScreen.swift"]
       - path: Torque/Linux
         type: folder
         buildPhase: resources
@@ -38,12 +42,16 @@ targets:
         product: MLX
       - package: swift-transformers
         product: Tokenizers
+      # Bringt CLiteRTLM.framework mit (dynamisch). Xcode bettet es über das Paket selbst ein.
+      - package: swift-litert-lm
+        product: LiteRTLM
       - target: TorqueWidgets
+      - target: TorqueShare
     info:
       path: Torque/Info.plist
       properties:
         CFBundleDisplayName: Torque
-        CFBundleShortVersionString: "2.0"
+        CFBundleShortVersionString: "3.0"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDevelopmentRegion: de
         CADisableMinimumFrameDurationOnPhone: true
@@ -58,8 +66,8 @@ targets:
         NSLocalNetworkUsageDescription: Torque verbindet sich mit deinem eigenen KI-Server im Heimnetz.
         UIAppFonts: [Saira.ttf, DepartureMono.otf]
         NSSupportsLiveActivities: true
-        UIBackgroundModes: [fetch]
-        BGTaskSchedulerPermittedIdentifiers: [app.torque.rounds]
+        UIBackgroundModes: [fetch, processing, audio]
+        BGTaskSchedulerPermittedIdentifiers: [app.torque.rounds, app.torque.night]
         CFBundleURLTypes:
           - CFBundleURLName: app.torque.auth
             CFBundleURLSchemes: [torque]
@@ -70,12 +78,16 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
-        NSMicrophoneUsageDescription: Torque hört zu, wenn du auf Sprechen tippst oder Tagebuch führst.
+        NSMicrophoneUsageDescription: Torque hört zu, wenn du sprichst, Tagebuch führst oder eine Aufnahme startest.
         NSSpeechRecognitionUsageDescription: Deine Sprache wird auf dem iPhone in Text umgewandelt.
         NSCalendarsFullAccessUsageDescription: Torque zeigt deine Termine und trägt neue ein, wenn du sie bestätigst.
         NSRemindersFullAccessUsageDescription: Torque zeigt deine Erinnerungen und legt neue an, wenn du sie bestätigst.
-        NSLocationWhenInUseUsageDescription: Dein Ort wird für das Wetter und die gespeicherten Karten benutzt.
+        NSLocationWhenInUseUsageDescription: Dein Ort wird für Wetter, gespeicherte Karten und Erinnerungen an Orten benutzt.
         NSMotionUsageDescription: Der Kern reagiert auf die Neigung des iPhones.
+    entitlements:
+      path: Torque/Torque.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.torque]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.torque.assistant
@@ -93,19 +105,75 @@ targets:
   TorqueWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared]
+    sources:
+      - path: Widgets
+      - path: Shared
+        excludes: [SharedText.swift]
+      - path: Torque/Watt/WattFigure.swift
+      - path: Torque/Contracts/Contracts.swift
+    dependencies:
+      - package: TorqueCore
+    entitlements:
+      path: Widgets/TorqueWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.torque]
     info:
       path: Widgets/Info.plist
       properties:
         CFBundleDisplayName: Torque
-        CFBundleShortVersionString: "2.0"
+        CFBundleShortVersionString: "3.0"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: de
         NSSupportsLiveActivities: true
+        UIAppFonts: [TorqueWide-SemiBold.ttf, TorqueText-Medium.ttf]
+        NSCalendarsFullAccessUsageDescription: Die Widgets zeigen deine Termine.
+        NSRemindersFullAccessUsageDescription: Die Widgets zeigen deine Aufgaben und haken sie ab.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.torque.assistant.widgets
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CURRENT_PROJECT_VERSION: "1"
+        SKIP_INSTALL: YES
+  TorqueShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+      - path: Shared/Bridge.swift
+      - path: Shared/SharedText.swift
+      - path: Widgets/Kit
+      - path: Widgets/Fonts
+      - path: Torque/Watt/WattFigure.swift
+      - path: Torque/Contracts/Contracts.swift
+    dependencies:
+      - package: TorqueCore
+    entitlements:
+      path: Share/TorqueShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.torque]
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: Torque
+        CFBundleShortVersionString: "3.0"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: de
+        UIAppFonts: [TorqueWide-SemiBold.ttf, TorqueText-Medium.ttf]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 1
+              NSExtensionActivationSupportsFileWithMaxCount: 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.torque.assistant.share
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         CURRENT_PROJECT_VERSION: "1"
