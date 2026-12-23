@@ -3,7 +3,7 @@ name: Bildschirmfotos
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, v3]
     paths: ["Torque/**", "Shared/**", "Widgets/**", ".github/workflows/bilder.yml", "project.yml"]
 
 concurrency:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26]   # LiteRT hat im Simulator nur arm64
+        runner: [macos-26, macos-15, macos-latest]   # LiteRT hat im Simulator nur arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
