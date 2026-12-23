@@ -1,0 +1,14 @@
+#!/bin/busybox sh
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev
+mkdir -p /dev/pts /dev/shm /ablage; mount -t devpts devpts /dev/pts; mount -t tmpfs shm /dev/shm
+for m in 9pnet_virtio 9p virtio_net; do modprobe $m 2>/dev/null; done
+mount -t 9p -o trans=virtio,version=9p2000.L,cache=none host9p /ablage 2>/dev/null
+hostname torque; ip link set lo up
+sysctl -qw kernel.printk="1 1 1 1"
+stty -F /dev/ttyS1 raw -echo 2>/dev/null
+/usr/local/bin/torque-agent </dev/ttyS1 >/dev/ttyS1 2>/dev/null &
+export HOME=/root TERM=xterm-256color LANG=C.UTF-8
+cd /ablage
+echo TORQUE-BEREIT
+while true; do setsid -c /bin/bash --login </dev/ttyS0 >/dev/ttyS0 2>&1; done

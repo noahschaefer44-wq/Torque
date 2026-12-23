@@ -1,0 +1,77 @@
+name: Torque
+options:
+  bundleIdPrefix: app.torque
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  TorqueCore:
+    path: TorqueCore
+  mlx-swift-lm:
+    url: https://github.com/ml-explore/mlx-swift-lm
+    exactVersion: 3.33.0
+  mlx-swift:
+    url: https://github.com/ml-explore/mlx-swift
+    minorVersion: 0.33.0
+  swift-transformers:
+    url: https://github.com/huggingface/swift-transformers
+    exactVersion: 1.4.0
+targets:
+  Torque:
+    type: application
+    platform: iOS
+    scheme:
+      gatherCoverageData: false
+    sources:
+      - path: Torque
+        excludes: ["Linux/**"]
+      - path: Torque/Linux
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: TorqueCore
+      - package: mlx-swift-lm
+        product: MLXLLM
+      - package: mlx-swift-lm
+        product: MLXLMCommon
+      - package: mlx-swift
+        product: MLX
+      - package: swift-transformers
+        product: Tokenizers
+    info:
+      path: Torque/Info.plist
+      properties:
+        CFBundleDisplayName: Torque
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: de
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen:
+          UIColorName: LaunchBlack
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        TorqueAuthURL: "$(TORQUE_AUTH_URL)"
+        TorqueAuthKey: "$(TORQUE_AUTH_KEY)"
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Torque verbindet sich mit deinem eigenen KI-Server im Heimnetz.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+        NSMicrophoneUsageDescription: Torque hört zu, wenn du auf Sprechen tippst oder Tagebuch führst.
+        NSSpeechRecognitionUsageDescription: Deine Sprache wird auf dem iPhone in Text umgewandelt.
+        NSCalendarsFullAccessUsageDescription: Torque zeigt deine Termine und trägt neue ein, wenn du sie bestätigst.
+        NSRemindersFullAccessUsageDescription: Torque zeigt deine Erinnerungen und legt neue an, wenn du sie bestätigst.
+        NSLocationWhenInUseUsageDescription: Dein ungefährer Ort wird für das Wetter benutzt.
+        NSMotionUsageDescription: Der Kern reagiert auf die Neigung des iPhones.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.torque.assistant
+        PRODUCT_NAME: Torque
+        SWIFT_VERSION: "5.0"
+        TORQUE_AUTH_URL: "https://bdelushqnqjrevodupie.supabase.co"
+        TORQUE_AUTH_KEY: sb_publishable_lSPIkZT17513hxQMKH1Lqg_vIhKxg4j
+        TARGETED_DEVICE_FAMILY: "1"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MTL_FAST_MATH: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO

@@ -1,0 +1,189 @@
+import EventKit
+import Foundation
+import Observation
+import TorqueCore
+import UIKit
+
+enum AgendaError: LocalizedError {
+    case noCalendarAccess, noReminderAccess, noCalendar, noReminderList, notFound
+    var errorDescription: String? {
+        switch self {
+        case .noCalendarAccess: "Torque darf nicht auf den Kalender zugreifen. Erlaube den vollen Zugriff in den iOS-Einstellungen."
+        case .noReminderAccess: "Torque darf nicht auf Erinnerungen zugreifen. Erlaube es in den iOS-Einstellungen."
+        case .noCalendar: "Es gibt keinen Standardkalender, in den geschrieben werden kann."
+        case .noReminderList: "Es gibt keine Standardliste für Erinnerungen."
+        case .notFound: "Diese Erinnerung gibt es nicht mehr."
+        }
+    }
+}
+
+/// Kalender und Erinnerungen über EventKit. Neue Einträge entstehen nur in `commit`.
+@Observable @MainActor final class Agenda: AgendaProtocol {
+    private(set) var events: [DayEvent] = []
+    private(set) var reminders: [DayReminder] = []
+    private(set) var access = false
+    private(set) var remindersAccess = false
+
+    @ObservationIgnored private let store = EKEventStore()
+    @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
+
+    /// Belegte Zeiten für den Planer. Ganztägiges wie Geburtstage blockiert nicht.
+    var busy: [Busy] {
+        events.filter { !$0.isAllDay }.map { Busy(title: $0.title, start: $0.start, end: $0.end) }
+    }
+
+    init() {
+        updateAccess()
+        for name in [Notification.Name.EKEventStoreChanged, .NSCalendarDayChanged, UIApplication.significantTimeChangeNotification] {
+            _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.scheduleReload() }
+            }
+        }
+        if access || remindersAccess { scheduleReload() }
+    }
+
+    func requestAccess() async -> Bool {
+        _ = try? await store.requestFullAccessToEvents()
+        _ = try? await store.requestFullAccessToReminders()
+        // Ein vor der Freigabe erzeugter Store liefert sonst leere Ergebnisse.
+        store.reset()
+        await refresh()
+        return access
+    }
+
+    func refresh() async {
+        updateAccess()
+        generation += 1
+        let current = generation
+        let cal = Calendar.current
+        let start = cal.startOfDay(for: .now)
+        let end = cal.date(byAdding: .day, value: 15, to: start) ?? start.addingTimeInterval(15 * 86_400)
+
+        if access {
+            events = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
+                .filter { $0.status != .canceled }
+                .map(Self.map)
+                .sorted { ($0.start, $0.title) < ($1.start, $1.title) }
+        } else { events = [] }
+
+        guard remindersAccess else { reminders = []; return }
+        let open = await Self.fetch(store, store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil))
+        let done = await Self.fetch(store, store.predicateForCompletedReminders(withCompletionDateStarting: start, ending: end, calendars: nil))
+        // Eine neuere Abfrage hat Vorrang.
+        guard current == generation else { return }
+        var seen = Set<String>()
+        reminders = (open + done).filter { seen.insert($0.id).inserted }
+            .sorted { ($0.due ?? .distantFuture, $0.title) < ($1.due ?? .distantFuture, $1.title) }
+    }
+
+    func events(on day: Date) -> [DayEvent] {
+        let start = Calendar.current.startOfDay(for: day)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        return events.filter { $0.start < end && ($0.end > start || $0.start >= start) }
+    }
+
+    func commit(_ plan: [PlacedItem]) async throws -> Int {
+        let chosen = plan.filter(\.include)
+        guard !chosen.isEmpty else { return 0 }
+        updateAccess()
+        // Alles vorab prüfen, damit nie nur ein Teil gespeichert wird.
+        var calendar: EKCalendar?, list: EKCalendar?
+        if chosen.contains(where: { $0.kind == .event }) {
+            guard access else { throw AgendaError.noCalendarAccess }
+            calendar = store.defaultCalendarForNewEvents
+            guard calendar != nil else { throw AgendaError.noCalendar }
+        }
+        if chosen.contains(where: { $0.kind == .reminder }) {
+            guard remindersAccess else { throw AgendaError.noReminderAccess }
+            list = store.defaultCalendarForNewReminders()
+            guard list != nil else { throw AgendaError.noReminderList }
+        }
+        do {
+            for item in chosen {
+                switch item.kind {
+                case .event:
+                    let event = EKEvent(eventStore: store)
+                    event.calendar = calendar
+                    event.title = item.title
+                    event.startDate = item.start
+                    event.endDate = item.end
+                    event.location = item.location
+                    try store.save(event, span: .thisEvent, commit: false)
+                case .reminder:
+                    let reminder = EKReminder(eventStore: store)
+                    reminder.calendar = list
+                    reminder.title = item.title
+                    if let place = item.location { reminder.notes = "Ort: " + place }
+                    var due = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: item.start)
+                    due.calendar = .current
+                    due.timeZone = .current
+                    reminder.dueDateComponents = due
+                    reminder.addAlarm(EKAlarm(absoluteDate: item.start))
+                    try store.save(reminder, commit: false)
+                }
+            }
+            try store.commit()
+        } catch {
+            store.reset()
+            throw error
+        }
+        await refresh()
+        return chosen.count
+    }
+
+    func toggle(_ reminder: DayReminder) async throws {
+        updateAccess()
+        guard remindersAccess else { throw AgendaError.noReminderAccess }
+        guard let item = store.calendarItem(withIdentifier: reminder.id) as? EKReminder else { throw AgendaError.notFound }
+        item.isCompleted = !reminder.done
+        do { try store.save(item, commit: true) } catch { store.reset(); throw error }
+        await refresh()
+    }
+
+    // MARK: Intern
+
+    private func updateAccess() {
+        access = EKEventStore.authorizationStatus(for: .event) == .fullAccess
+        remindersAccess = EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
+    }
+
+    /// Fasst die vielen Meldungen während eines Abgleichs zusammen.
+    private func scheduleReload() {
+        reloadTask?.cancel()
+        reloadTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await self?.refresh()
+        }
+    }
+
+    private static func map(_ e: EKEvent) -> DayEvent {
+        let start: Date = e.startDate, end: Date = e.endDate
+        // Serientermine teilen sich eine Kennung, erst mit dem Beginn wird sie eindeutig.
+        return DayEvent(id: "\(e.eventIdentifier ?? e.calendarItemIdentifier)@\(start.timeIntervalSinceReferenceDate)",
+                        title: e.title ?? "Ohne Titel", start: start, end: end, isAllDay: e.isAllDay,
+                        location: e.location ?? "", calendar: e.calendar?.title ?? "", colorHex: hex(e.calendar?.cgColor))
+    }
+
+    private static func hex(_ color: CGColor?) -> UInt32 {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let c = color?.converted(to: space, intent: .defaultIntent, options: nil)?.components, c.count >= 3 else { return 0x8E8E93 }
+        let v = c.prefix(3).map { UInt32((min(max($0, 0), 1) * 255).rounded()) }
+        return v[0] << 16 | v[1] << 8 | v[2]
+    }
+
+    /// EKReminder bleibt im Callback, nach außen gehen nur eigene Werte.
+    private nonisolated static func fetch(_ store: EKEventStore, _ predicate: NSPredicate) async -> [DayReminder] {
+        await withCheckedContinuation { (continuation: CheckedContinuation<[DayReminder], Never>) in
+            _ = store.fetchReminders(matching: predicate) { @Sendable found in
+                continuation.resume(returning: (found ?? []).map { r in
+                    let parts = r.dueDateComponents
+                    let due = parts.flatMap { ($0.calendar ?? Calendar.current).date(from: $0) }
+                    return DayReminder(id: r.calendarItemIdentifier, title: r.title ?? "Ohne Titel", due: due,
+                                       hasTime: parts?.hour != nil, done: r.isCompleted)
+                })
+            }
+        }
+    }
+}

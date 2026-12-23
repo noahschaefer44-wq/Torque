@@ -1,0 +1,54 @@
+import AVFoundation
+import UIKit
+
+/// Verwaltet die eine Audiositzung der App. Listener und Speaker melden sich an und ab,
+/// damit keiner dem anderen den Ton abdreht. Läuft auf eigener Warteschlange, weil das Umschalten dauert.
+final class AudioSession: @unchecked Sendable {
+    enum Use: Hashable { case listening, speaking }
+    static let shared = AudioSession()
+
+    let queue = DispatchQueue(label: "torque.audio", qos: .userInitiated)
+    private var uses: Set<Use> = []   // nur auf `queue`
+
+    func acquire(_ use: Use) async throws {
+        try await onQueue { try self.apply(self.uses.union([use])) }
+    }
+
+    func release(_ use: Use) async {
+        try? await onQueue { try self.apply(self.uses.subtracting([use])) }
+    }
+
+    func onQueue<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async { continuation.resume(with: Result { try work() }) }
+        }
+    }
+
+    private func apply(_ new: Set<Use>) throws {
+        guard new != uses else { return }
+        let session = AVAudioSession.sharedInstance()
+        if new.isEmpty {
+            uses = []
+            try session.setActive(false, options: .notifyOthersOnDeactivation)
+        } else if new.contains(.listening) {
+            if !uses.contains(.listening) {
+                try session.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker, .allowBluetoothHFP])
+                try session.setActive(true)
+            }
+            uses = new
+        } else {
+            try session.setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
+            try session.setActive(true)
+            uses = new
+        }
+    }
+}
+
+/// Hält den Bildschirm an, solange jemand einen Grund dafür hat (Download, Diktat).
+@MainActor enum KeepAwake {
+    private static var reasons: Set<String> = []
+    static func set(_ reason: String, _ on: Bool) {
+        if on { reasons.insert(reason) } else { reasons.remove(reason) }
+        UIApplication.shared.isIdleTimerDisabled = !reasons.isEmpty
+    }
+}

@@ -1,0 +1,12 @@
+build/
+build.log
+.build/
+SourcePackages/
+*.xcodeproj
+Torque/Info.plist
+.DS_Store
+Payload/
+*.ipa
+__pycache__/
+Package.resolved
+linux/work/
