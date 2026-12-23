@@ -241,7 +241,7 @@ extension Conductor {
         switch source {
         case .apple: "Apple Intelligence"
         case .local(let id): brain.catalog.first { $0.id == id }?.name ?? id
-        case .cloud(let kind): kind.providerName
+        case .cloud(let kind): kind.name
         case nil: ""
         }
     }
