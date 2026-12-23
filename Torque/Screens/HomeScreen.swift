@@ -129,8 +129,16 @@ struct Outlook: View {
         return h.weekdays.contains(day) && !h.done.contains(DayKey.of(now))
     }
     private var nextDeadline: (String, Date)? {
-        c.documents.documents.flatMap { d in d.findings.compactMap { f in f.date.map { ("\(d.title): Frist \($0.formatted(.dateTime.locale(.de).day().month(.wide)))", $0) } } }
-            .filter { $0.1 > now && $0.1.timeIntervalSince(now) < 14 * 86_400 }.min { $0.1 < $1.1 }
+        var best: (String, Date)?
+        for d in c.documents.documents {
+            for f in d.findings {
+                guard let date = f.date, date > now, date.timeIntervalSince(now) < 14 * 86_400 else { continue }
+                if let b = best, b.1 <= date { continue }
+                let day = date.formatted(.dateTime.locale(.de).day().month(.wide))
+                best = ("\(d.title): Frist \(day)", date)
+            }
+        }
+        return best
     }
 }
 enum DayKey { static func of(_ d: Date) -> String { HabitLogic.key(d) } }
