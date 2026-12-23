@@ -18,6 +18,15 @@ import UIKit
             players[c] = p
         }
     }
+    /// Anlaufen beim Start: nur Vibration, die stärker wird.
+    func rumble() {
+        guard strength > 0.02 else { return }
+        let g = UIImpactFeedbackGenerator(style: .rigid), h = UIImpactFeedbackGenerator(style: .heavy), s = strength
+        Task { @MainActor in
+            for i in 0..<9 { g.impactOccurred(intensity: s * (0.2 + 0.08 * Double(i))); try? await Task.sleep(for: .milliseconds(95 - i * 6)) }
+            h.impactOccurred(intensity: min(1, s * 1.5))
+        }
+    }
     func play(_ cue: Cue) {
         if strength > 0.02 {
             switch cue {

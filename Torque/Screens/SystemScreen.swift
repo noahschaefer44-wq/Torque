@@ -2,10 +2,11 @@ import SwiftUI
 
 /// Seiten des Pults. Immer nur eine offen, deshalb ein Enum statt vieler Schalter.
 enum ConsolePage: String, Identifiable, CaseIterable {
-    case brain, packs, store, watt, voice, look, home, tube, rights, nudges, links, account, device
+    case profile, brain, packs, store, watt, voice, look, home, tube, rights, nudges, links, account, lock, device
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .profile: "Profil"; case .lock: "Sperre"
         case .brain: "KI"; case .packs: "Downloads"; case .store: "Store"; case .watt: "Watt"; case .voice: "Stimme und Töne"; case .look: "Kern und Farbe"
         case .home: "Startseite"; case .tube: "Bildröhre"; case .rights: "Was Watt darf"; case .nudges: "Mitteilungen"; case .links: "Verbindungen"; case .account: "Konto und Abgleich"; case .device: "Gerät"
         }
@@ -28,6 +29,11 @@ struct ConsoleScreen: View {
                             area(.habits, note(c.habits.habits.count, "Serie", "Serien")); area(.offline, NetGate.shared.offlineMode ? "Alles offline" : "Karten, Wissen, 112")
                         }
                     }
+                    Panel(title: "Du") {
+                        jack(.profile, c.dossier.title.isEmpty ? (c.nick.isEmpty ? "Ohne Namen" : c.nick) : c.dossier.title, !c.dossier.text.isEmpty)
+                        if c.account.isConfigured { jack(.account, c.account.user?.name ?? "Ohne Konto", c.account.user != nil) }
+                        jack(.lock, ["Aus", "Privates", "Ganze App"][min(2, max(0, c.rig.lock))], c.rig.lock > 0)
+                    }
                     Panel(title: "Denken") {
                         jack(.brain, c.brain.automatic ? "Automatisch" : c.brain.activeModelName, true)
                         jack(.packs, "Modelle, Stimmen, Sprachen")
@@ -43,7 +49,6 @@ struct ConsoleScreen: View {
                         jack(.look, c.theme.name, true); jack(.home, "\(c.rig.lines) Hinweise"); jack(.tube, "")
                         jack(.nudges, c.nudges.eventSoon || c.nudges.evening ? "An" : "Aus", c.nudges.eventSoon || c.nudges.evening)
                         jack(.links, links, c.links.todoistOn || c.links.githubOn || c.links.health != nil)
-                        if c.account.isConfigured { jack(.account, c.account.user?.name ?? "Ohne Konto", c.account.user != nil) }
                         jack(.device, "\(Int((c.system.vitals.battery * 100).rounded())) %")
                     }
                 }.padding(.horizontal, 16).padding(.bottom, 32)
@@ -94,6 +99,10 @@ struct ConsoleSheet: View {
         @Bindable var brain = c.brain
         switch page {
         case .store: EmptyView()
+        case .profile: ProfileRows()
+        case .lock:
+            Panel(title: "Face ID", note: "Sperrt, sobald du Torque verlässt.") { Tuner(options: [(0, "Aus"), (1, "Privates"), (2, "Alles")], selection: Binding(get: { c.rig.lock }, set: { v in Task { @MainActor in if await c.unlock() { c.rig.lock = v } } })) }
+            Text("Privates sind Tagebuch, Dokumente und Gedächtnis.").font(.small).foregroundStyle(Ink.secondary)
         case .brain:
             Panel { Toggle(isOn: $brain.automatic) { label("Automatisch wählen", "Kurzes erledigt Apple, Schweres das stärkste Modell, das du erlaubst.") } }
             BrainChoice().padding(.horizontal, 4)
@@ -109,7 +118,11 @@ struct ConsoleSheet: View {
             Panel(title: "Eigene Vorgabe") {
                 TextField("", text: Binding(get: { c.persona.custom }, set: { c.persona.custom = String($0.prefix(400)) }), prompt: Text("Zum Beispiel: Nenn mich Chef und rede vom Wetter").foregroundStyle(Ink.muted), axis: .vertical).font(.read).foregroundStyle(Ink.primary).lineLimit(3...8).padding(12).background(Ink.field, in: .rect(cornerRadius: 10))
             }
-            Panel { Toggle("Figur anzeigen", isOn: $c.rig.watt) }
+            Panel {
+                Toggle("Figur anzeigen", isOn: $c.rig.watt)
+                DatePicker("Dein Geburtstag", selection: Binding(get: { birthday }, set: { c.rig.birthday = String(DayKey.of($0).suffix(5)) }), displayedComponents: .date).font(.read).environment(\.locale, .de).frame(minHeight: 52)
+                Text("Bleibt auf dem iPhone. Watt braucht ihn für die Partymütze.").font(.small).foregroundStyle(Ink.secondary)
+            }
         case .voice:
             Panel(title: "Stimme") {
                 Toggle("Antworten vorlesen", isOn: $c.persona.speaks)
@@ -141,6 +154,7 @@ struct ConsoleSheet: View {
                 Toggle("Bei Fokus fast weiß", isOn: $c.rig.focusWhite)
                 Toggle("Im Notfall rot", isOn: $c.rig.emergencyRed)
                 Toggle("Startsequenz", isOn: $c.rig.intro)
+                Toggle("Watt grüßt beim Öffnen", isOn: $c.rig.greet)
             }
             Panel(title: "App-Symbol") { IconShelf() }
         case .home:
@@ -190,6 +204,10 @@ struct ConsoleSheet: View {
         }
     }
     private func label(_ t: String, _ note: String) -> some View { VStack(alignment: .leading, spacing: 2) { Text(t); Text(note).font(.small).foregroundStyle(Ink.secondary) }.padding(.vertical, 6) }
+    private var birthday: Date {
+        let p = c.rig.birthday.split(separator: "-").compactMap { Int($0) }
+        return Calendar(identifier: .gregorian).date(from: DateComponents(year: 2000, month: p.first ?? 1, day: p.last ?? 1)) ?? Date()
+    }
     private var sample: String { Watt.nudge(kind: "postponed", subject: "Steuererklärung", bite: c.persona.bite) }
     private func allowed(_ k: ReferenceWritableKeyPath<Nudges, Bool>) -> Binding<Bool> {
         Binding(get: { c.nudges[keyPath: k] }, set: { on in

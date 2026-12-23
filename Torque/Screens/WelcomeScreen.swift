@@ -1,168 +1,255 @@
 import SwiftUI
+import TorqueCore
 
-/// Einstieg für neue Nutzer. Der Kern bleibt derselbe und wandert danach in die App.
+/// Einstieg als Funkspruch: Watt fragt, man antwortet. Der Kern steht dahinter und wandert danach in die App.
 struct WelcomeScreen: View {
     @Environment(Conductor.self) private var c
-    enum Step { case start, signUp, signIn, reset, confirm, renew, name, watt, brain, access }
-    @State private var step = Step.start
+    enum Step: Hashable { case hello, email, password, login, reset, code, renew, second, done, bite, brain, access }
+    enum Field { case name, email, password, code }
+    @State private var step = Step.hello
     @State private var name = ""
     @State private var email = ""
     @State private var password = ""
     @State private var code = ""
+    @State private var visible = false
+    @State private var known = false              // hat schon ein Konto
+    @State private var codeKind = CodeKind.signUp
     @State private var problem: String?
-    @State private var working = false
+    @State private var job: Task<Void, Never>?
+    @State private var slow = false
+    @State private var again = 0                  // Sekunden bis „Noch einmal senden“
     @FocusState private var field: Field?
-    enum Field { case name, email, password, code }
+    enum CodeKind { case signUp, login }
+    private var working: Bool { job != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CoreSlot(module: .home, fill: step == .start ? 0.43 : 0.38)
-                .frame(maxWidth: step == .start ? .infinity : 200).aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-                .frame(maxHeight: field != nil ? 110 : (step == .start ? .infinity : 180))
-                .padding(.top, 8)
-            if step != .start { Spacer(minLength: 12) }
+            ZStack(alignment: .bottomLeading) {
+                CoreSlot(module: .home, fill: 0.46)
+                WattFigure(pose: pose).frame(maxWidth: .infinity, alignment: .center).padding(.top, 26)
+            }
+            .frame(maxWidth: .infinity).frame(maxHeight: field == nil ? 330 : 190)
+            .mask { LinearGradient(stops: [.init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
+            .contentShape(Rectangle()).onTapGesture { field = nil }
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) { page }.frame(maxWidth: .infinity, alignment: .leading).id(step)
+                VStack(alignment: .leading, spacing: 14) {
+                    Emerge(speech, font: .wide(26)).foregroundStyle(Ink.primary).fixedSize(horizontal: false, vertical: true)
+                    answer.id(step).transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 20)
             }
-            .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
-            .fixedSize(horizontal: false, vertical: step == .start)
-            .transition(.opacity)
+            .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively).scrollIndicators(.hidden)
         }
-        .padding(.horizontal, 24).padding(.bottom, 16)
         .animation(.torque, value: step).animation(.torque, value: field)
-        .onChange(of: step) { problem = nil; field = nil; c.sounds.play(.shift); c.driver.pulse(0.3); c.state = step == .brain ? .thinking : step == .access ? .listening : .idle }
+        .onChange(of: step) { _, new in
+            problem = nil; visible = false; c.sounds.play(.shift); c.driver.pulse(new == .done ? 1.2 : 0.3)
+            c.state = working ? .thinking : .idle
+            field = switch new { case .email: .email; case .password, .login: .password; case .code, .second: .code; default: nil }
+        }
         .onAppear { name = c.nick }
+        .task(id: step) {
+            guard step == .code || step == .renew else { return }
+            again = 30
+            while again > 0, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); again -= 1 }
+        }
     }
 
-    @ViewBuilder private var page: some View {
+    // MARK: Was Watt sagt und tut
+
+    private var pose: WattPose {
+        if working { return .think }
+        if problem != nil { return .smirk }
         switch step {
-        case .start:
-            Emerge("Torque", font: .wide(52, .bold)).foregroundStyle(Ink.primary)
-            Text("Sag, was ansteht. Torque ordnet deinen Tag und merkt sich, was zählt.")
-                .font(.ui(19)).lineSpacing(4).foregroundStyle(Ink.secondary).rise(3)
-            VStack(spacing: 12) {
+        case .hello: return field == .name ? .listen : .suitUp
+        case .password, .login, .renew: return field == .password || !password.isEmpty ? (visible ? .peek : .hide) : .hide
+        case .email, .code, .second, .reset: return .listen
+        case .done: return .wave
+        case .bite: return c.persona.bite >= 8 ? .point : c.persona.bite >= 4 ? .smirk : .idle
+        case .brain: return .think
+        case .access: return .idle
+        }
+    }
+    private var speech: String {
+        if working { return slow ? "Dauert länger als sonst. Ich bleib dran." : "Moment, ich funke." }
+        switch step {
+        case .hello: return "\(Festive.greeting(hour: Calendar.current.component(.hour, from: Date()))). Hier Watt. Wer spricht?"
+        case .email: return known ? "Unter welcher Adresse kenne ich dich?" : "\(first). Klingt nach Arbeit. Wohin darf ich dir schreiben?"
+        case .password: return visible ? "Ich hab nichts gesehen. Fast nichts." : "Jetzt ein Passwort. Ich schau weg."
+        case .login: return visible ? "Das ist es? Mutig." : "Dein Passwort. Ich schau weg."
+        case .reset: return "Vergessen. Überrascht mich nicht. Ich schick dir einen Code."
+        case .code: return "Der Code ist raus, an \(email)."
+        case .renew: return "Code eintippen und ein neues Passwort. Diesmal eins zum Merken."
+        case .second: return "Noch die sechs Ziffern aus deiner Authenticator-App."
+        case .done: return "\(first.isEmpty ? "Da bist du ja" : first). Die Leitung steht."
+        case .bite: return Watt.nudge(kind: "postponed", subject: "Zahnarzt", bite: c.persona.bite)
+        case .brain: return "Wer denkt für mich mit?"
+        case .access: return "Was ich sehen darf, fragt dich iOS gleich einzeln."
+        }
+    }
+    private var first: String { let n = name.trimmingCharacters(in: .whitespaces); return String(n.split(separator: " ").first ?? "") }
+
+    // MARK: Antworten
+
+    @ViewBuilder private var answer: some View {
+        if working {
+            VStack(alignment: .leading, spacing: 12) { ProgressView().tint(c.accent); if slow { link("Abbrechen") { stop() } } }.frame(minHeight: 60)
+        } else {
+            switch step {
+            case .hello:
+                input("Dein Name", $name, .name, .givenName) { if !first.isEmpty { step = .email } }
+                wide("Weiter", filled: true, off: first.isEmpty) { known = false; step = c.account.isConfigured ? .email : .bite; c.nick = first }
                 if c.account.isConfigured {
-                    wide("Konto erstellen", filled: true) { step = .signUp }
-                    wide("Anmelden") { step = .signIn }
-                    Button("Ohne Konto weiter") { step = .name }.font(.ui(16, .medium)).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity, minHeight: 44)
-                } else { wide("Loslegen", filled: true) { step = .name } }
-            }.padding(.top, 8).rise(5)
-        case .signUp:
-            title("Konto erstellen", "Danach kannst du Tagebuch und Gedächtnis verschlüsselt auf mehreren Geräten nutzen. Termine und Mails bleiben auf dem iPhone.")
-            input("Name", $name, .name, .givenName)
-            input("E-Mail", $email, .email, .username)
-            secret(new: true)
-            trouble
-            wide("Konto erstellen", filled: true, off: email.isEmpty || password.count < 8 || name.isEmpty) { run { step = try await c.account.signUp(name: name, email: email, password: password) ? .name : .confirm } }
-            link("Schon registriert? Anmelden") { step = .signIn }
-            back
-        case .signIn:
-            title("Anmelden", nil)
-            input("E-Mail", $email, .email, .username)
-            secret(new: false)
-            trouble
-            wide("Anmelden", filled: true, off: email.isEmpty || password.isEmpty) { run { try await c.account.signIn(email: email, password: password); name = c.account.user?.name ?? name; step = .name } }
-            link("Passwort vergessen") { step = .reset }
-            back
-        case .reset:
-            title("Passwort zurücksetzen", "Gibt es zu der Adresse ein Konto, bekommst du einen Code.")
-            input("E-Mail", $email, .email, .username)
-            trouble
-            wide("Code anfordern", filled: true, off: email.isEmpty) { run { try await c.account.sendReset(email: email); password = ""; step = .renew } }
-            back
-        case .confirm:
-            title("Code eingeben", "Wir haben ihn an \(email) geschickt. Steht in der Mail nur ein Link, tippe ihn an und melde dich danach an.")
-            codeField
-            trouble
-            wide("Bestätigen", filled: true, off: code.count < 6) { run { try await c.account.confirm(email: email, code: code); code = ""; step = .name } }
-            link("Zur Anmeldung") { step = .signIn }
-            back
-        case .renew:
-            title("Neues Passwort", "Gibt es zu \(email) ein Konto, ist ein Code unterwegs.")
-            codeField
-            secret(new: true)
-            trouble
-            wide("Passwort speichern", filled: true, off: code.count < 6 || password.count < 8) { run { try await c.account.setNewPassword(email: email, code: code, password: password); code = ""; step = .name } }
-            back
-        case .name:
-            title("Wie soll Torque dich nennen?", nil)
-            input("Vorname", $name, .name, .givenName)
-            wide("Weiter", filled: true) { c.nick = name.trimmingCharacters(in: .whitespaces); step = .watt }
-        case .watt:
-            title("Das ist Watt.", "Er kennt deinen Tag und redet, wie du es einstellst.")
-            HStack(alignment: .bottom, spacing: 8) {
-                WattFigure(pose: c.persona.bite >= 8 ? .point : c.persona.bite >= 4 ? .smirk : .idle).frame(width: 140, height: 182)
-                Text(Watt.nudge(kind: "postponed", subject: "Zahnarzt", bite: c.persona.bite)).font(.ui(18)).lineSpacing(4).foregroundStyle(Ink.primary).padding(.bottom, 20)
+                    google
+                    HStack { link("Ich hab schon ein Konto") { known = true; step = .email }; Spacer(); link("Ohne Konto") { c.nick = first; step = .bite } }
+                }
+            case .email:
+                input("E-Mail", $email, .email, .username) { next() }
+                trouble
+                wide("Weiter", filled: true, off: !email.contains("@")) { next() }
+                google
+                HStack { link("Lieber mit Code statt Passwort") { sendCode() }; Spacer(); link("Zurück") { step = .hello } }
+            case .password:
+                secret("Mindestens 8 Zeichen", new: true) { signUp() }
+                trouble
+                wide("Konto erstellen", filled: true, off: password.count < 8) { signUp() }
+                HStack { link("Lieber mit Code") { sendCode() }; Spacer(); link("Zurück") { step = .email } }
+            case .login:
+                secret("Passwort", new: false) { signIn() }
+                trouble
+                wide("Anmelden", filled: true, off: password.isEmpty) { signIn() }
+                HStack { link("Code statt Passwort") { sendCode() }; Spacer(); link("Vergessen") { step = .reset } }
+            case .reset:
+                input("E-Mail", $email, .email, .username) {}
+                trouble
+                wide("Code schicken", filled: true, off: !email.contains("@")) { run { try await c.account.sendReset(email: email); password = ""; code = ""; step = .renew } }
+                link("Zurück") { step = .login }
+            case .code:
+                codeField
+                trouble
+                wide("Bestätigen", filled: true, off: code.count < 6) { confirm() }
+                resend
+            case .renew:
+                codeField
+                secret("Neues Passwort", new: true) {}
+                trouble
+                wide("Speichern und anmelden", filled: true, off: code.count < 6 || password.count < 8) { run { try await c.account.setNewPassword(email: email, code: code, password: password); welcomeIn() } }
+                resend
+            case .second:
+                codeField
+                trouble
+                wide("Anmelden", filled: true, off: code.count != 6) { run { try await c.account.finishSecond(code: code); welcomeIn() } }
+                link("Abbrechen") { c.account.cancelSecond(); code = ""; step = .hello }
+            case .done:
+                Text("Noch drei Handgriffe, dann zeig ich dir alles.").font(.read).foregroundStyle(Ink.secondary)
+                wide("Los", filled: true) { step = .bite }
+            case .bite:
+                Text("So rede ich mit dir. Dreh, bis es passt.").font(.read).foregroundStyle(Ink.secondary)
+                Knob(title: "Biss", value: Binding(get: { Double(c.persona.bite) }, set: { c.persona.bite = Int($0) }), range: 0...10, size: 124) { "\(Int($0)), \(ConsoleScreen.bite(Int($0)).lowercased())" }
+                wide("Passt", filled: true) { step = .brain }
+            case .brain:
+                BrainChoice()
+                wide("Weiter", filled: true) { step = .access }
+            case .access:
+                reason("calendar", "Kalender und Erinnerungen", "um deinen Tag zu zeigen und Lücken zu finden")
+                reason("location", "Ungefährer Ort", "nur für das Wetter")
+                reason("mic", "Mikrofon", "erst, wenn du das erste Mal sprichst")
+                wide("Rein da", filled: true) { c.finishWelcome(); c.meeting = true }
             }
-            Knob(title: "Biss", value: Binding(get: { Double(c.persona.bite) }, set: { c.persona.bite = Int($0) }), range: 0...10, size: 120) { "\(Int($0)), \(ConsoleScreen.bite(Int($0)).lowercased())" }
-            wide("Weiter", filled: true) { step = .brain }
-        case .brain:
-            title("Wer denkt für dich?", "Das kannst du jederzeit im Pult ändern.")
-            BrainChoice()
-            wide("Weiter", filled: true) { step = .access }
-        case .access:
-            title("Was Torque benutzen darf", "iOS fragt dich jeweils einzeln. Alles lässt sich ablehnen.")
-            reason("calendar", "Kalender und Erinnerungen", "um deinen Tag zu zeigen und Lücken zu finden")
-            reason("location", "Ungefährer Ort", "nur für das Wetter")
-            reason("mic", "Mikrofon und Spracherkennung", "erst, wenn du das erste Mal sprichst")
-            wide("Torque starten", filled: true) { c.finishWelcome(); c.meeting = true }
+        }
+    }
+    private var google: some View {
+        wide("Mit Google anmelden") {
+            run { try await c.account.signInWithGoogle(); if first.isEmpty { name = c.account.user?.name ?? "" }; welcomeIn() }
+        }
+    }
+    private var resend: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Nichts da? Schau im Spam-Ordner nach „Torque“.").font(.small).foregroundStyle(Ink.secondary)
+            HStack {
+                Button(again > 0 ? "Noch einmal in \(again) s" : "Noch einmal senden") {
+                    run { if step == .renew { try await c.account.sendReset(email: email) } else { try await c.account.sendCode(email: email, name: first); codeKind = .login }; again = 30; c.say("Ist unterwegs.") }
+                }.disabled(again > 0).font(.ui(16, .medium)).foregroundStyle(again > 0 ? Ink.muted : c.accent).monospacedDigit().frame(minHeight: 44)
+                Spacer()
+                link("Andere Adresse") { code = ""; step = .email }
+            }
+        }
+    }
+    @ViewBuilder private var trouble: some View { if let problem { Text(problem).font(.read).foregroundStyle(Ink.warn).fixedSize(horizontal: false, vertical: true) } }
+
+    // MARK: Wege
+
+    private func next() { guard email.contains("@") else { return }; step = known ? .login : .password }
+    private func signUp() { run { if try await c.account.signUp(name: first, email: email, password: password) { welcomeIn() } else { codeKind = .signUp; code = ""; step = .code } } }
+    private func signIn() { run { try await c.account.signIn(email: email, password: password); if first.isEmpty { name = c.account.user?.name ?? "" }; welcomeIn() } }
+    private func sendCode() { run { try await c.account.sendCode(email: email, name: first); codeKind = .login; code = ""; step = .code } }
+    private func confirm() {
+        run {
+            if codeKind == .signUp { try await c.account.confirm(email: email, code: code) } else { try await c.account.enterCode(email: email, code: code) }
+            if first.isEmpty { name = c.account.user?.name ?? "" }
+            welcomeIn()
+        }
+    }
+    private func welcomeIn() { password = ""; code = ""; c.nick = first; c.sounds.play(.done); step = .done }
+    private func stop() { job?.cancel(); job = nil; slow = false; c.state = .idle }
+    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+        guard !working else { return }
+        problem = nil; slow = false; field = nil; c.state = .thinking
+        job = Task { @MainActor in
+            let clock = Task { @MainActor in try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { slow = true } }
+            do { try await work() }
+            catch AccountError.secondFactor { code = ""; step = .second }
+            catch is CancellationError {}
+            catch { if !Task.isCancelled { problem = error.localizedDescription; c.sounds.play(.warn) } }
+            clock.cancel()
+            if !Task.isCancelled { job = nil; slow = false; c.state = .idle }
         }
     }
 
-    private func title(_ t: String, _ sub: String?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Emerge(t, font: .wide(28, .semibold)).foregroundStyle(Ink.primary)
-            if let sub { Text(sub).font(.read).lineSpacing(3).foregroundStyle(Ink.secondary).rise(2) }
-        }
+    // MARK: Bausteine
+
+    private func input(_ label: String, _ text: Binding<String>, _ f: Field, _ type: UITextContentType, _ go: @escaping () -> Void) -> some View {
+        TextField("", text: text, prompt: Text(label).foregroundStyle(Ink.muted)).textContentType(type).focused($field, equals: f).submitLabel(.next).onSubmit(go)
+            .keyboardType(f == .email ? .emailAddress : .default).textInputAutocapitalization(f == .email ? .never : .words).autocorrectionDisabled()
+            .modifier(FieldLook(on: field == f)).accessibilityLabel(label)
     }
-    private func input(_ label: String, _ text: Binding<String>, _ f: Field, _ type: UITextContentType) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.small).foregroundStyle(Ink.secondary)
-            TextField("", text: text).textContentType(type).focused($field, equals: f)
-                .keyboardType(f == .email ? .emailAddress : .default).textInputAutocapitalization(f == .email ? .never : .words).autocorrectionDisabled()
-                .modifier(FieldLook(on: field == f)).accessibilityLabel(label)
-        }
-    }
-    private func secret(new: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(new ? "Passwort, mindestens 8 Zeichen" : "Passwort").font(.small).foregroundStyle(Ink.secondary)
-            SecureField("", text: $password).textContentType(new ? .newPassword : .password).focused($field, equals: .password).modifier(FieldLook(on: field == .password)).accessibilityLabel("Passwort")
-        }
+    private func secret(_ label: String, new: Bool, _ go: @escaping () -> Void) -> some View {
+        HStack(spacing: 0) {
+            Group {
+                if visible { TextField("", text: $password, prompt: Text(label).foregroundStyle(Ink.muted)).textInputAutocapitalization(.never).autocorrectionDisabled() }
+                else { SecureField("", text: $password, prompt: Text(label).foregroundStyle(Ink.muted)) }
+            }.textContentType(new ? .newPassword : .password).focused($field, equals: .password).submitLabel(.go).onSubmit(go)
+            Button { visible.toggle(); c.sounds.play(.shift) } label: { Image(systemName: visible ? "eye.slash" : "eye").font(.system(size: 18)).foregroundStyle(Ink.secondary).frame(width: 46, height: 46) }.accessibilityLabel(visible ? "Passwort verbergen" : "Passwort zeigen")
+        }.modifier(FieldLook(on: field == .password))
     }
     private var codeField: some View {
-        TextField("", text: $code, prompt: Text("Code").foregroundStyle(Ink.muted)).textContentType(.oneTimeCode).keyboardType(.numberPad)
-            .focused($field, equals: .code).monospacedDigit().modifier(FieldLook(on: field == .code)).accessibilityLabel("Code aus der E-Mail")
-            .onChange(of: code) { _, new in let d = String(new.filter(\.isNumber).prefix(8)); if d != new { code = d } }
+        TextField("", text: $code, prompt: Text("000000").foregroundStyle(Ink.muted.opacity(0.4))).textContentType(.oneTimeCode).keyboardType(.numberPad)
+            .focused($field, equals: .code).font(.wide(30)).monospacedDigit().modifier(FieldLook(on: field == .code, plain: false)).accessibilityLabel("Code")
+            .onChange(of: code) { _, new in
+                let d = String(new.filter(\.isNumber).prefix(8))
+                if d != new { code = d }
+                if d.count == 6, step == .code { confirm() }
+            }
     }
-    @ViewBuilder private var trouble: some View { if let problem { Text(problem).font(.small).foregroundStyle(Ink.warn) } }
-    private var back: some View { link("Zurück") { step = .start } }
     private func link(_ t: String, _ action: @escaping () -> Void) -> some View { Button(t, action: action).font(.ui(16, .medium)).foregroundStyle(Ink.secondary).frame(minHeight: 44) }
     private func wide(_ t: String, filled: Bool = false, off: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            ZStack { Text(t).opacity(working && filled ? 0 : 1); if working && filled { ProgressView().tint(.black) } }
-                .font(.ui(17, .semibold)).foregroundStyle(filled ? Ink.onLight : Ink.primary).frame(maxWidth: .infinity, minHeight: 54)
-                .modifier(ButtonFace(filled: filled))
-        }.buttonStyle(PressStyle()).disabled(off || working).opacity(off ? 0.4 : 1)
+            Text(t).font(.ui(17, .semibold)).foregroundStyle(filled ? Ink.onLight : Ink.primary).frame(maxWidth: .infinity, minHeight: 54).modifier(ButtonFace(filled: filled))
+        }.buttonStyle(PressStyle()).disabled(off).opacity(off ? 0.4 : 1)
     }
     private func reason(_ icon: String, _ t: String, _ why: String) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            Image(systemName: icon).font(.ui(20)).foregroundStyle(c.accent).frame(width: 28)
+            Image(systemName: icon).font(.system(size: 20)).foregroundStyle(c.accent).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) { Text(t).font(.ui(17, .medium)).foregroundStyle(Ink.primary); Text(why).font(.small).foregroundStyle(Ink.secondary) }
         }.padding(.vertical, 4).accessibilityElement(children: .combine)
     }
-    private func run(_ work: @escaping @MainActor () async throws -> Void) {
-        working = true; problem = nil
-        Task { do { try await work() } catch { problem = error.localizedDescription }; working = false }
-    }
 }
 
-private struct FieldLook: ViewModifier {
+struct FieldLook: ViewModifier {
     @Environment(\.accent) private var accent
     var on: Bool
+    var plain = true
     func body(content: Content) -> some View {
-        content.font(.ui(18)).foregroundStyle(Ink.primary).padding(.horizontal, 14).frame(minHeight: 52)
-            .background { Plate(cut: 10).fill(Color(white: 0.08)); Plate(cut: 10).strokeBorder(on ? accent : Ink.line, lineWidth: 1) }
+        Group { if plain { content.font(.ui(18)) } else { content } }.foregroundStyle(Ink.primary).padding(.horizontal, 16).frame(minHeight: 54)
+            .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.black.opacity(0.5)); RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? accent : Ink.line, lineWidth: on ? 1.5 : 1) }
             .animation(.quick, value: on)
     }
 }

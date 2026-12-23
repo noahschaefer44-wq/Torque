@@ -10,6 +10,7 @@ struct CoreUniforms {
     float4 more;     // Uhrzeit 0..1, Rest Fokus, Funken, Helligkeit
     float4 place;    // xy Mitte (NDC), z Radius (Anteil der halben Höhe), w Punktgröße in Pixeln
     float4 view;     // Höhe/Breite, Drehung y, Drehung x, Glut
+    float4 flow;     // x Abgleich 0..1
     float4 deep, warm, cold;   // rgb; deep.w = Fäden, warm.w = Termine, cold.w = Korn
 };
 constant float kBeads = 240.0;
@@ -26,7 +27,7 @@ vertex PointOut coreVertex(uint vid [[vertex_id]], constant CoreUniforms &u [[bu
             ev = max(ev, smoothstep(e.x - 0.004, e.x + 0.004, v) * (1.0 - smoothstep(e.y - 0.004, e.y + 0.004, v)) * (0.75 + e.z * 0.6));
         }
     }
-    Bead b = bead(id, k, v, u.w0, u.w1, u.live, u.more, u.view.yz, ev, u.deep.rgb, u.warm.rgb, u.cold.rgb);
+    Bead b = bead(id, k, v, u.w0, u.w1, u.live, u.more, float3(u.view.yz, u.flow.x), ev, u.deep.rgb, u.warm.rgb, u.cold.rgb);
     float z = 3.1 / (3.1 - b.p.z);
     PointOut o;
     o.position = float4(u.place.x + b.p.x * z * u.place.z * u.view.x, u.place.y + b.p.y * z * u.place.z, 0.0, 1.0);

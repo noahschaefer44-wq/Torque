@@ -27,7 +27,7 @@ jobs:
           brew install xcodegen; xcodegen generate
           set -o pipefail
           xcodebuild -project Torque.xcodeproj -scheme Torque -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO \
-            -derivedDataPath build -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:|fatal" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
+            -derivedDataPath build -skipPackagePluginValidation -skipMacroValidation CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual ENABLE_DEBUG_DYLIB=NO build > build.log 2>&1 || { grep -E "error:|fatal" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
       - name: Fotografieren
         run: |
           mkdir -p bilder
@@ -36,12 +36,20 @@ jobs:
           xcrun simctl status_bar $ID override --time 9:41 --batteryState charged --batteryLevel 100 || true
           xcrun simctl install $ID build/Build/Products/Debug-iphonesimulator/Torque.app
           B=app.torque.assistant
-          shot() { xcrun simctl terminate $ID $B 2>/dev/null || true; xcrun simctl launch --stderr=bilder/$1.log $ID $B "${@:3}" || true; sleep $2; xcrun simctl io $ID screenshot bilder/$1.png; }
-          shot start 14
-          for m in home day chat terminal mail journal memory focus documents habits offline system voice; do shot $m 9 -welcomed YES -show $m; done
-          shot chatleer 9 -welcomed YES -show chat -empty YES
-          shot linux 25 -welcomed YES -show terminal
-          cp ~/Library/Logs/DiagnosticReports/Torque* bilder/ 2>/dev/null || true
+          shot() { xcrun simctl terminate $ID $B 2>/dev/null || true; xcrun simctl launch $ID $B "${@:3}" 2>&1 | tail -3 || true; sleep $2; xcrun simctl io $ID screenshot bilder/$1.png >/dev/null 2>&1; }
+          T=$PWD
+          protokoll() {
+            xcrun simctl spawn $ID log show --last 3m --style compact --predicate 'process == "Torque" OR eventMessage CONTAINS "app.torque.assistant"' > $T/bilder/protokoll.txt 2>&1 || true
+            sleep 20; find ~/Library/Logs/DiagnosticReports ~/Library/Logs/CoreSimulator/$ID -name "*.ips" -mmin -30 -exec cp {} $T/bilder/ \; 2>/dev/null || true
+          }
+          shot start 20
+          # Läuft sie überhaupt? Sonst sofort Protokolle sichern und aufhören.
+          if ! xcrun simctl spawn $ID launchctl list | grep -q app.torque.assistant; then protokoll; echo "Torque läuft nicht"; exit 1; fi
+          for m in home day chat terminal mail journal memory focus documents habits offline system voice; do shot $m 10 -welcomed YES -show $m; done
+          shot chatleer 10 -welcomed YES -show chat -empty YES
+          shot linux 30 -welcomed YES -show terminal
+          shot gruss 3 -welcomed YES
+          protokoll
       - uses: actions/upload-artifact@v4
         if: always()
         with:

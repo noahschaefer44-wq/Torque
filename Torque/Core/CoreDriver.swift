@@ -35,9 +35,12 @@ import simd
     var events: [SIMD4<Float>] = []        // Beginn, Ende (0..1), angefasst
     var screen = CGSize(width: 1, height: 1)
     var brightness: Float = 1
+    /// Daten fließen in den Kern (Abgleich)
+    var flowing = false
 
     private var w = (0..<7).map { Spring($0 == 0 ? 1 : 0, speed: 6) }
     private var cx = Spring(0, speed: 7), cy = Spring(0.2, speed: 7), radius = Spring(0.12, speed: 7)
+    private var inflow = Spring(0, speed: 3)
     private var level = Spring(0, speed: 26), heat = Spring(0, speed: 4), alarm = Spring(0, speed: 5), dim = Spring(1, speed: 5)
     private var tx = Spring(0, speed: 6), ty = Spring(0, speed: 6)
     private var colors = [Theme.bernstein.palette.deep, Theme.bernstein.palette.warm, Theme.bernstein.palette.cold].flatMap { [$0.x, $0.y, $0.z] }.map { Spring($0, speed: 3.2) }
@@ -77,6 +80,7 @@ import simd
         cx.step(dt, fast); cy.step(dt, fast); radius.step(dt, fast)
         heat.target = state == .thinking ? 1 : 0; heat.step(dt)
         alarm.target = state == .alert || emergency ? 1 : 0; alarm.step(dt)
+        inflow.target = flowing && !reduceMotion ? 1 : 0; inflow.step(dt)
         dim.target = brightness; dim.step(dt)
         level.target = min(1, max(0, levelSource())); level.step(dt)
         for (i, v) in [palette.deep, palette.warm, palette.cold].enumerated() { for j in 0..<3 { colors[i * 3 + j].target = v[j]; colors[i * 3 + j].step(dt) } }
@@ -106,12 +110,13 @@ import simd
             w0: [w[0].value, w[1].value, w[2].value, w[3].value], w1: [w[4].value, w[5].value, w[6].value, alarm.value],
             live: [phase, lv, grow, heat.value], more: [clock, focusLeft(), Float(look.sparks) * (reduceMotion ? 0 : 1) + kick * 0.6, gain],
             place: [cx.value, cy.value, r, px], view: [Float(size.height / size.width), rot.x + tx.value, rot.y + ty.value, 0.42 * Float(look.glow) * dim.value * min(1, rp / points / 60)],
+            flow: [inflow.value, 0, 0, 0],
             deep: [c[0], c[1], c[2], Float(threads)], warm: [c[3], c[4], c[5], Float(min(events.count, 16))], cold: [c[6], c[7], c[8], phase.truncatingRemainder(dividingBy: 1)])
     }
 }
 
 /// Nur SIMD4, identisch zu CoreUniforms in Core.metal.
-struct CoreUniforms { var w0, w1, live, more, place, view, deep, warm, cold: SIMD4<Float> }
+struct CoreUniforms { var w0, w1, live, more, place, view, flow, deep, warm, cold: SIMD4<Float> }
 
 /// Was der Nutzer am Kern einstellen kann.
 struct Look: Codable, Equatable {

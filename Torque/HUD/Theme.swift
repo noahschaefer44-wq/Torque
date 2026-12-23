@@ -43,6 +43,9 @@ struct Rig: Codable, Equatable {
     var startPage = "home"
     var tubeCurve = 1.0, tubeText = 1 // Wölbung, Schriftgröße 0…2
     var icon = "AppIcon"
+    var lock = 0                      // Face ID: 0 aus, 1 Privates, 2 alles
+    var greet = true
+    var birthday = ""                 // MM-TT, damit Watt daran denkt
     /// Was Watt ohne Nachfrage darf. Mails senden und Löschen gibt es bewusst nicht.
     var mayRemind = true, mayPlan = true, mayScript = true
     init() {}
@@ -53,7 +56,7 @@ struct Rig: Codable, Equatable {
         func get<T: Decodable>(_ k: CodingKeys, _ into: inout T) { if let v = try? c.decodeIfPresent(T.self, forKey: k) { into = v } }
         get(.look, &look); get(.nightRed, &nightRed); get(.focusWhite, &focusWhite); get(.emergencyRed, &emergencyRed)
         get(.clicks, &clicks); get(.intro, &intro); get(.watt, &watt); get(.lines, &lines); get(.weather, &weather); get(.startPage, &startPage)
-        get(.tubeCurve, &tubeCurve); get(.tubeText, &tubeText); get(.icon, &icon)
+        get(.tubeCurve, &tubeCurve); get(.tubeText, &tubeText); get(.icon, &icon); get(.lock, &lock); get(.greet, &greet); get(.birthday, &birthday)
         get(.mayRemind, &mayRemind); get(.mayPlan, &mayPlan); get(.mayScript, &mayScript)
     }
 }

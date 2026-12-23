@@ -23,7 +23,10 @@ struct RootView: View {
                     .allowsHitTesting(c.deep == nil).accessibilityHidden(c.deep != nil)
                     if let m = c.deep { DeepView(module: m).id(m).transition(.deep) }
                 }
-                .opacity(c.booted ? 1 : 0)
+                .opacity(c.booted && !c.greeting ? 1 : 0)
+                if c.greeting { Greeting().transition(.asymmetric(insertion: .opacity, removal: .move(edge: .bottom).combined(with: .opacity))) }
+                if c.touring { Tour().transition(.move(edge: .bottom)) }
+                if c.needsKey(.home) { LockView().transition(.opacity) }
             }
         }
         .background(Color.black)
@@ -127,7 +130,7 @@ struct DeepView: View {
     @State private var pull: CGFloat = 0
     var body: some View {
         Group {
-            switch module {
+            if c.needsKey(module) { LockView() } else { switch module {
             case .mail: MailScreen()
             case .journal: JournalScreen()
             case .memory: MemoryScreen()
@@ -137,7 +140,7 @@ struct DeepView: View {
             case .offline: EmergencyScreen()
             case .voice: TalkScreen()
             default: ConsoleScreen()
-            }
+            } }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .modifier(Stage())

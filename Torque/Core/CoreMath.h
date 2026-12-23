@@ -67,11 +67,16 @@ FN vec4 shapeBolt(float k, float v, float t, float heat, float lv) {
 }
 // Funken fliegen weg, werden langsamer und verglühen.
 // Jeder Faden zieht vier Funken mit kurzem Schweif.
-FN vec4 shapeSpark(float k, float v, float t, float heat, float lv) {
+// inflow: sie kommen von außen und fallen in den Kern, das ist der Abgleich.
+FN vec4 shapeSpark(float k, float v, float t, float heat, float lv, float inflow) {
     float four = floor(v * 4.0); float tail = fract(v * 4.0); float id = k * 4.0 + four;
     float x = t * (0.30 + 0.5 * h1(id) + heat * 0.4) + h2(id) * 5.0 - tail * 0.035;
     float n = floor(x); float f = x - n; float s = id * 0.731 + n * 3.3;
     vec3 d = onSphere(h1(s), h2(s));
+    if (inflow > 0.5) {
+        float g = 1.0 - f; g = g * g;
+        return vec4(rotY(d * (0.12 + 1.9 * g), 2.2 * f), smoothstep(0.0, 0.25, f) * step(f, 0.97) * (1.0 - tail) * 2.2);
+    }
     float far = 0.55 + (0.35 + 0.95 * h3(s) + lv * 0.5) * (1.0 - exp(-f * 3.0));
     vec3 p = d * far + flow(d * far, t * 0.6) * 0.10 * f + vec3(0.0, -0.12 * f * f, 0.0);
     return vec4(p, (1.0 - f) * (1.0 - f) * smoothstep(0.0, 0.05, f) * (1.0 - tail) * step(f, 0.96));
@@ -152,7 +157,7 @@ FN float pulse(float k, float v, float t, float heat) {
 // Ein Punkt auf einem Faden, fertig mit Farbe.
 // w0 = Torque, Tag, Linux, Post   w1 = Gedächtnis, Tagebuch, Fokus, Notfall
 // live = Zeit, Pegel, Aufbau 0..1, Denken   more = jetzt 0..1, Rest Fokus, Funken 0..2, Helligkeit   ev = Termin an dieser Stelle
-FN Bead bead(float id, float k, float v, vec4 w0, vec4 w1, vec4 live, vec4 more, vec2 rot, float ev, vec3 deep, vec3 warm, vec3 cold) {
+FN Bead bead(float id, float k, float v, vec4 w0, vec4 w1, vec4 live, vec4 more, vec3 rot, float ev, vec3 deep, vec3 warm, vec3 cold) {
     float t = live.x; float lv = live.y; float heat = live.w;
     float a = h1(k); float d = h3(k) * 0.75;
     vec4 e = vec4(1.0 + d * 2.2);
@@ -162,18 +167,18 @@ FN Bead bead(float id, float k, float v, vec4 w0, vec4 w1, vec4 live, vec4 more,
     g0 /= sum; g1 /= sum;
     Bead o;
     float kind = h2(k + 0.37);                      // 5 % Blitze, 5 % Funken, Rest Fäden
-    float extra = more.z;
-    float isBolt = step(kind, 0.05 * min(extra, 1.5)); float isSpark = step(0.95, kind) * step(0.01, extra);
+    float extra = max(more.z, rot.z);
+    float isBolt = step(kind, 0.05 * min(extra, 1.5)); float isSpark = step(0.95 - rot.z * 0.13, kind) * step(0.01, extra);
     float un = 1.0 - smoothstep(0.60, 0.99, max(max(max(g0.x, g0.y), max(g0.z, g0.w)), max(g1.x, max(g1.y, g1.z))));
     vec3 p = vec3(0.0);
     float P = pulse(k, v, t, heat);
     float lit = 0.0;
     if ((isBolt > 0.5 || isSpark > 0.5) && g0.x > 0.5) {
-        vec4 q = isBolt > 0.5 ? shapeBolt(floor(kind * 1400.0), v, t, heat, lv) : shapeSpark(k, v, t, heat, lv);
+        vec4 q = isBolt > 0.5 ? shapeBolt(floor(kind * 1400.0), v, t, heat, lv) : shapeSpark(k, v, t, heat, lv, rot.z);
         p = q.xyz; lit = q.w * extra;
         p = rotZ(rotX(rotY(p, rot.x * 0.4), rot.y * 0.4), 0.30);
         o.p = p;
-        o.c = (isBolt > 0.5 ? mix(cold, vec3(1.0), 0.45) * 5.5 : mix(warm, vec3(1.0, 0.95, 0.85), 0.35) * 1.7) * lit * g0.x * more.w * smoothstep(0.6, 1.0, live.z);
+        o.c = (isBolt > 0.5 ? mix(cold, vec3(1.0), 0.45) * 5.5 : mix(mix(warm, vec3(1.0, 0.95, 0.85), 0.35), cold, rot.z * 0.6) * 1.7) * lit * g0.x * more.w * smoothstep(0.6, 1.0, live.z);
         o.size = isBolt > 0.5 ? 1.15 : 1.0;
         return o;
     }

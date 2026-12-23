@@ -58,6 +58,10 @@ targets:
         NSLocalNetworkUsageDescription: Torque verbindet sich mit deinem eigenen KI-Server im Heimnetz.
         UIAppFonts: [Saira.ttf, DepartureMono.otf]
         NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: app.torque.auth
+            CFBundleURLSchemes: [torque]
+        NSFaceIDUsageDescription: Face ID entsperrt Torque, wenn du die Sperre einschaltest.
         NSCameraUsageDescription: Torque scannt Papier zu Dokumenten, wenn du auf Scannen tippst.
         NSContactsUsageDescription: Torque liest Geburtstage aus deinen Kontakten. Sie bleiben auf dem iPhone.
         NSHealthShareUsageDescription: Torque zeigt Schritte, Schlaf und Trainings und zählt Trainings für deine Serien.

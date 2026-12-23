@@ -32,7 +32,7 @@ struct HomeScreen: View {
     private func line(_ d: Date) -> String {
         var s = d.formatted(.dateTime.locale(.de).day().month(.wide))
         if NetGate.shared.offlineMode { s += ", offline" }
-        else if c.rig.weather, let w = c.system.weather { s += ", \(Int(w.temperature.rounded()))° \(w.rainChance > 40 ? "und Regen" : w.text.lowercased())" }
+        else if c.rig.weather, let w = c.system.weather { s += ", \(Int(w.temperature.rounded()))°" + (w.rain == nil ? " " + w.text.lowercased() : "") }
         return s
     }
 
@@ -112,6 +112,7 @@ struct Outlook: View {
     }
     private var hints: [Hint] {
         var out: [Hint] = []
+        if c.rig.weather, let rain = c.system.weather?.rain { out.append(Hint(id: "rain", text: rain, strong: true) { c.submit("Wie wird das Wetter heute?") }) }
         let late = c.agenda.reminders.filter { !$0.done && ($0.due ?? .distantFuture) < now }.count + c.links.todos.filter { ($0.due ?? .distantFuture) < now }.count
         if late > 0 { out.append(Hint(id: "late", text: late == 1 ? "1 Aufgabe überfällig" : "\(late) Aufgaben überfällig", strong: true) { c.open(.day) }) }
         if let h = c.habits.habits.first(where: { isOpen($0) && c.habits.streak($0, now: now) > 1 }), evening {

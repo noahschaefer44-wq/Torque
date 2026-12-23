@@ -126,7 +126,8 @@ import UIKit
         struct Daily: Decodable {
             var temperature_2m_max: [Double?]; var temperature_2m_min: [Double?]; var precipitation_probability_max: [Int?]
         }
-        var current: Current; var daily: Daily
+        struct Soon: Decodable { var precipitation: [Double?] }
+        var current: Current; var daily: Daily; var minutely_15: Soon?
     }
 
     private nonisolated static func forecast(_ spot: CLLocationCoordinate2D, place: String) async throws -> WeatherNow {
@@ -138,6 +139,8 @@ import UIKit
             URLQueryItem(name: "longitude", value: rough(spot.longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day"),
             URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
+            URLQueryItem(name: "minutely_15", value: "precipitation"),
+            URLQueryItem(name: "forecast_minutely_15", value: "5"),
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "forecast_days", value: "1"),
         ]
@@ -149,7 +152,16 @@ import UIKit
         let now = f.current.temperature_2m
         return WeatherNow(temperature: now, high: (f.daily.temperature_2m_max.first ?? nil) ?? now,
                           low: (f.daily.temperature_2m_min.first ?? nil) ?? now, symbol: look.symbol, text: look.text,
-                          rainChance: (f.daily.precipitation_probability_max.first ?? nil) ?? 0, place: place)
+                          rainChance: (f.daily.precipitation_probability_max.first ?? nil) ?? 0, place: place,
+                          rain: rainLine((f.minutely_15?.precipitation ?? []).map { $0 ?? 0 }))
+    }
+    /// Fünf Viertelstunden ab jetzt. Unter 0,1 mm gilt als trocken.
+    private nonisolated static func rainLine(_ mm: [Double]) -> String? {
+        let wet = mm.prefix(5).map { $0 >= 0.1 }
+        guard let first = wet.firstIndex(of: true) else { return nil }
+        if first > 0 { return first >= 4 ? "Regen in einer Stunde" : "Regen in \(first * 15) Minuten" }
+        guard let dry = wet.firstIndex(of: false) else { return "Regen, noch länger als eine Stunde" }
+        return "Regen, trocken in \(dry * 15) Minuten"
     }
 
     /// CLGeocoder ist seit iOS 26 veraltet, MapKit liefert den Ort.

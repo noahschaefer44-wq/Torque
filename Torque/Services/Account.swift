@@ -1,8 +1,11 @@
 import Foundation
+import AuthenticationServices
+import CryptoKit
 import Observation
+import UIKit
 
 enum AccountError: LocalizedError, Equatable {
-    case notConfigured, email, name, shortPassword, weakPassword, samePassword, credentials, code, unconfirmed, signUpFailed, closed, rateLimit, blocked, expired, offline, notSignedIn, deletion
+    case notConfigured, email, name, shortPassword, weakPassword, samePassword, credentials, code, unconfirmed, signUpFailed, closed, rateLimit, blocked, expired, offline, notSignedIn, deletion, secondFactor, google, googleOff
     case server(Int)
     var errorDescription: String? {
         switch self {
@@ -22,6 +25,9 @@ enum AccountError: LocalizedError, Equatable {
         case .expired: "Deine Anmeldung ist abgelaufen. Bitte melde dich neu an."
         case .offline: "Keine Verbindung zum Server. Prüfe dein Internet."
         case .notSignedIn: "Du bist nicht angemeldet."
+        case .secondFactor: "Gib den Code aus deiner Authenticator-App ein."
+        case .google: "Die Anmeldung mit Google hat nicht geklappt. Versuche es noch einmal."
+        case .googleOff: "Die Anmeldung mit Google ist auf dem Server noch nicht eingerichtet."
         case .deletion: "Das Konto konnte nicht gelöscht werden. Versuche es später noch einmal."
         case .server(let code): "Der Server hat mit einem Fehler geantwortet (\(code))."
         }
@@ -35,6 +41,12 @@ enum AccountError: LocalizedError, Equatable {
 
     private struct Session: Codable { var access: String; var refresh: String; var expiry: Date; var user: AccountUser }
 
+    /// Passwort stimmt, aber der zweite Faktor fehlt noch.
+    private(set) var needsSecond = false
+    /// Ist ein zweiter Faktor eingerichtet?
+    private(set) var hasSecond = false
+    @ObservationIgnored private var half: Grant?
+    @ObservationIgnored private var browser: ASWebAuthenticationSession?
     @ObservationIgnored private var session: Session?
     @ObservationIgnored private var refreshing: Task<String, Error>?
     /// Bestätigter Code, falls das neue Passwort abgelehnt wurde und ein zweiter Versuch folgt.
@@ -124,6 +136,92 @@ enum AccountError: LocalizedError, Equatable {
         }
     }
 
+    /// Schickt einen Anmeldecode. Neue Adressen bekommen dabei ein Konto.
+    func sendCode(email: String, name: String) async throws {
+        struct Body: Encodable { var email: String; var create_user = true; var data: [String: String] }
+        _ = try await auth("otp", body: Body(email: try Self.checked(email), data: name.isEmpty ? [:] : ["name": String(name.prefix(80))]))
+    }
+    func enterCode(email: String, code: String) async throws { try adopt(try await verifyCode(type: "email", email: Self.checked(email), code: code)) }
+
+    // MARK: Google
+
+    /// Öffnet das Google-Fenster von iOS. Zurück kommt ein Einmalcode, der nur mit unserem Prüfwert gilt (PKCE).
+    func signInWithGoogle() async throws {
+        guard let base else { throw AccountError.notConfigured }
+        struct Settings: Decodable { var external: [String: Bool] }
+        if let data = try? await send("auth/v1/settings", method: "GET"), let s = try? JSONDecoder().decode(Settings.self, from: data), s.external["google"] != true { throw AccountError.googleOff }
+        func plain(_ d: Data) -> String { d.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
+        let secret = plain(SymmetricKey(size: .init(bitCount: 384)).withUnsafeBytes { Data($0) })
+        var url = base.appending(path: "auth/v1/authorize")
+        url.append(queryItems: [URLQueryItem(name: "provider", value: "google"), URLQueryItem(name: "redirect_to", value: "torque://auth"),
+                                URLQueryItem(name: "code_challenge", value: plain(Data(SHA256.hash(data: Data(secret.utf8))))), URLQueryItem(name: "code_challenge_method", value: "s256"),
+                                URLQueryItem(name: "prompt", value: "select_account")])
+        let back: URL = try await withCheckedThrowingContinuation { k in
+            let s = ASWebAuthenticationSession(url: url, callback: .customScheme("torque")) { found, error in
+                if let found { k.resume(returning: found) }
+                else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin { k.resume(throwing: CancellationError()) }
+                else { k.resume(throwing: AccountError.google) }
+            }
+            s.presentationContextProvider = Anchor.shared
+            browser = s
+            if !s.start() { browser = nil; k.resume(throwing: AccountError.google) }
+        }
+        browser = nil
+        guard back.host() == "auth", let code = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value else { throw AccountError.google }
+        struct Body: Encodable { var auth_code: String; var code_verifier: String }
+        try adopt(try decode(try await auth("token", query: [URLQueryItem(name: "grant_type", value: "pkce")], body: Body(auth_code: code, code_verifier: secret))))
+    }
+    private final class Anchor: NSObject, ASWebAuthenticationPresentationContextProviding {
+        static let shared = Anchor()
+        func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+            MainActor.assumeIsolated { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first ?? ASPresentationAnchor() }
+        }
+    }
+
+    // MARK: Zweiter Faktor
+
+    struct Enrolment: Identifiable, Sendable { var id: String; var secret: String; var uri: String }
+    private struct Challenge: Decodable { var id: String }
+
+    /// Schließt die Anmeldung mit dem Code aus der Authenticator-App ab.
+    func finishSecond(code: String) async throws {
+        guard let half, let factor = half.user.factor else { throw AccountError.notSignedIn }
+        let grant = try await check(factor, code, access: half.access_token)
+        self.half = nil; needsSecond = false
+        try adopt(grant)
+    }
+    func cancelSecond() { half = nil; needsSecond = false }
+
+    func enrolSecond() async throws -> Enrolment {
+        struct Body: Encodable { var factor_type = "totp"; var friendly_name: String; var issuer = "Torque" }
+        struct Reply: Decodable { struct Totp: Decodable { var secret: String; var uri: String }; var id: String; var totp: Totp }
+        let access = try await accessToken()
+        do {
+            let data = try await send("auth/v1/factors", body: JSONEncoder().encode(Body(friendly_name: "iPhone \(Int(Date.now.timeIntervalSince1970))")), access: access)
+            let r = try JSONDecoder().decode(Reply.self, from: data)
+            return Enrolment(id: r.id, secret: r.totp.secret, uri: r.totp.uri)
+        } catch let e as ServerError { throw e.readable }
+    }
+    func confirmSecond(_ e: Enrolment, code: String) async throws { try adopt(try await check(e.id, code, access: try await accessToken())); hasSecond = true }
+    func removeSecond() async throws {
+        guard let id = user?.id else { throw AccountError.notSignedIn }
+        struct Me: Decodable { var factors: [RemoteUser.Factor]? }
+        do {
+            let me = try JSONDecoder().decode(Me.self, from: try await request("auth/v1/user", method: "GET", as: id))
+            for f in me.factors ?? [] { _ = try await request("auth/v1/factors/" + f.id, method: "DELETE", as: id) }
+        } catch let e as ServerError { throw e.readable }
+        hasSecond = false
+    }
+    private func check(_ factor: String, _ code: String, access: String) async throws -> Grant {
+        let digits = code.filter(\.isNumber)
+        guard digits.count == 6, factor.allSatisfy({ $0.isHexDigit || $0 == "-" }) else { throw AccountError.code }
+        struct Body: Encodable { var challenge_id: String; var code: String }
+        do {
+            let c = try JSONDecoder().decode(Challenge.self, from: try await send("auth/v1/factors/\(factor)/challenge", body: Data("{}".utf8), access: access))
+            return try decode(try await send("auth/v1/factors/\(factor)/verify", body: JSONEncoder().encode(Body(challenge_id: c.id, code: digits)), access: access))
+        } catch let e as ServerError { throw e.status == 429 || e.status >= 500 ? e.readable : AccountError.code }
+    }
+
     func sendReset(email: String) async throws {
         struct Body: Encodable { var email: String }
         let email = try Self.checked(email)
@@ -170,9 +268,11 @@ enum AccountError: LocalizedError, Equatable {
     // MARK: Sitzung
 
     private struct RemoteUser: Decodable {
-        struct Meta: Decodable { var name: String? }
-        var id: String; var email: String?; var user_metadata: Meta?
-        var local: AccountUser { AccountUser(id: id, email: email ?? "", name: user_metadata?.name ?? "") }
+        struct Meta: Decodable { var name: String?; var full_name: String? }
+        struct Factor: Decodable { var id: String; var status: String?; var factor_type: String? }
+        var id: String; var email: String?; var user_metadata: Meta?; var factors: [Factor]?
+        var factor: String? { factors?.first { $0.status == "verified" && $0.factor_type == "totp" }?.id }
+        var local: AccountUser { AccountUser(id: id, email: email ?? "", name: user_metadata?.name ?? user_metadata?.full_name ?? "") }
     }
     private struct Grant: Decodable { var access_token: String; var refresh_token: String; var expires_in: Double; var user: RemoteUser }
 
@@ -180,7 +280,19 @@ enum AccountError: LocalizedError, Equatable {
         do { return try JSONDecoder().decode(Grant.self, from: data) } catch { throw AccountError.server(200) }
     }
 
+    /// Sicherheitsstufe aus dem Token. Geprüft wird sie vom Server, hier entscheidet sie nur, ob wir nach dem Code fragen.
+    private static func level(_ token: String) -> String {
+        let parts = token.split(separator: ".")
+        guard parts.count == 3 else { return "" }
+        var b = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        b += String(repeating: "=", count: (4 - b.count % 4) % 4)
+        struct Claims: Decodable { var aal: String? }
+        return Data(base64Encoded: b).flatMap { try? JSONDecoder().decode(Claims.self, from: $0) }?.aal ?? ""
+    }
+
     private func adopt(_ g: Grant) throws {
+        if g.user.factor != nil, Self.level(g.access_token) == "aal1" { half = g; needsSecond = true; throw AccountError.secondFactor }
+        hasSecond = g.user.factor != nil
         let new = Session(access: g.access_token, refresh: g.refresh_token, expiry: .now.addingTimeInterval(g.expires_in), user: g.user.local)
         try Keychain.set(JSONEncoder().encode(new), for: Self.sessionKey)
         session = new

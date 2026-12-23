@@ -1,4 +1,5 @@
 import SwiftUI
+import TorqueCore
 
 /// Watt, der Funker. Eigene Figur, komplett gezeichnet: Tusche, Papier und ein Halbton in der Farbe des Bereichs.
 struct WattFigure: View {
@@ -9,6 +10,8 @@ struct WattFigure: View {
     /// Echter Pegel der Stimme. Ohne ihn bewegt sich der Mund im Takt.
     var level: (() -> Float)?
     var facingLeft = false
+    /// Verkleidung des Tages. Von selbst an Feiertagen, sonst von außen.
+    var costume: Costume? = Festive.today(Date())?.costume
     @State private var since = Date()
     @State private var last: WattPose = .idle
 
@@ -16,11 +19,11 @@ struct WattFigure: View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: calm)) { t in
             let pose = motion(t.date), base = tint ?? accent
             Canvas { g, size in
-                let k = min(size.width / 400, size.height / 520)
+                let k = min(size.width / 400, size.height / (costume == nil && pose.cans > 0.99 ? 520 : 575))
                 g.translateBy(x: (size.width - 400 * k) / 2, y: size.height - 520 * k)
                 g.scaleBy(x: k, y: k)
                 WattDrawing(ink: Color(red: 0.08, green: 0.045, blue: 0.02), paper: base.mix(with: .white, by: 0.38), half: base.mix(with: .black, by: 0.28), linen: base.mix(with: .white, by: 0.78),
-                            m: pose).draw(&g)
+                            m: pose, costume: costume).draw(&g)
             }
         }
         .scaleEffect(x: facingLeft ? -1 : 1)
@@ -42,6 +45,13 @@ struct WattFigure: View {
             let own = level.map { Double($0()) } ?? max(0, 0.35 + 0.35 * sin(t * 17) + 0.25 * sin(t * 29))
             m.open = min(1, own * 1.5); m.tilt += sin(t * 2.3) * 1.6
         }
+        if pose == .suitUp {
+            // Kopfhörer aufsetzen: greifen, aufsetzen, einmal nachfedern
+            let s = now.timeIntervalSince(since), f = min(1, max(0, (s - 0.35) / 0.55))
+            m.cans = f * f * (3 - 2 * f); m.lid = s < 0.9 ? 0.7 : 0.3; m.tilt = s > 0.9 ? sin((s - 0.9) * 14) * exp(-(s - 0.9) * 5) * 6 : 0
+        }
+        if pose == .wave { m.tilt += sin(t * 5) * 1.5 }
+        if pose == .sleepy { m.lid = 0.9 + sin(t * 0.8) * 0.08; m.tilt = 4 + sin(t * 0.8) * 3 }
         if pose == .listen { m.tilt += sin(t * 1.1) * 0.8 }
         if pose == .think { m.tap = max(0, sin(t * 8)) }
         // Im Leerlauf trinkt er ab und zu
@@ -55,9 +65,9 @@ struct WattFigure: View {
 }
 
 struct WattMotion {
-    enum Arm { case mug, key, point }
+    enum Arm { case mug, key, point, none }
     enum Mouth { case flat, smirk, o }
-    var brow = 0.0, lid = 0.5, look = 0.0, tilt = 0.0, open = 0.0, tap = 0.0, sip = 0.0, breath = 0.0, steam = 0.0
+    var brow = 0.0, lid = 0.5, look = 0.0, tilt = 0.0, open = 0.0, tap = 0.0, sip = 0.0, breath = 0.0, steam = 0.0, cover = 0.0, peek = 0.0, cans = 1.0
     var arm = Arm.mug, mouth = Mouth.flat
     static func of(_ p: WattPose) -> WattMotion {
         switch p {
@@ -68,18 +78,24 @@ struct WattMotion {
         case .talk: WattMotion(brow: 0.6, lid: 0.42)
         case .smirk: WattMotion(brow: 1.35, lid: 0.5, tilt: 2, mouth: .smirk)
         case .point: WattMotion(brow: 1.25, lid: 0.46, arm: .point, mouth: .smirk)
+        case .hide: WattMotion(brow: 0.3, lid: 1, tilt: 3, cover: 1, arm: .none)
+        case .peek: WattMotion(brow: 1.3, lid: 0.3, look: 1, tilt: -2, cover: 1, peek: 1, arm: .none, mouth: .smirk)
+        case .suitUp: WattMotion(brow: 0.8, lid: 0.6, cans: 0)
+        case .sleepy: WattMotion(brow: 0, lid: 0.9, tilt: 4)
+        case .wave: WattMotion(brow: 0.9, lid: 0.35, arm: .point, mouth: .smirk)
         case .worry: WattMotion(brow: -0.5, lid: 0.2, tilt: 3, mouth: .o)
         }
     }
     func mixed(_ b: WattMotion, _ f: Double) -> WattMotion {
         func l(_ x: Double, _ y: Double) -> Double { x + (y - x) * f }
-        return WattMotion(brow: l(brow, b.brow), lid: l(lid, b.lid), look: l(look, b.look), tilt: l(tilt, b.tilt), arm: f < 0.5 ? arm : b.arm, mouth: f < 0.5 ? mouth : b.mouth)
+        return WattMotion(brow: l(brow, b.brow), lid: l(lid, b.lid), look: l(look, b.look), tilt: l(tilt, b.tilt), cover: l(cover, b.cover), peek: l(peek, b.peek), cans: l(cans, b.cans), arm: f < 0.5 ? arm : b.arm, mouth: f < 0.5 ? mouth : b.mouth)
     }
 }
 
 private struct WattDrawing {
     var ink, paper, half, linen: Color
     var m: WattMotion
+    var costume: Costume?
 
     func draw(_ g: inout GraphicsContext) {
         // Heller Saum, damit die Tusche auf Schwarz stehen bleibt
@@ -133,7 +149,9 @@ private struct WattDrawing {
         case .mug: mug(p.turned(-17.7 * m.sip, around: CGPoint(x: 320, y: 540), scale: 1 + 0.245 * m.sip, up: m.breath * 0.4))
         case .key: key(p)
         case .point: point(p.turned(sin(m.steam * 3) * 1.5, around: CGPoint(x: 320, y: 520)))
+        case .none: break
         }
+        if m.cover > 0.01 { hands(p) }
     }
 
     private func head(_ p: Pen) {
@@ -160,13 +178,60 @@ private struct WattDrawing {
             }
         }
         p.line("M206 306Q216 310 228 305", ink, 3)
-        p.line("M144 190C128 112 156 60 212 58C264 56 292 92 284 168", ink, 17)
-        if p.outline == nil { p.line("M144 186C130 112 160 63 212 62C260 61 286 92 280 160", half, 6) }
-        p.shape("M124 176C112 178 106 192 107 208C108 226 116 240 130 240L156 238C162 238 164 232 163 222L160 184C159 176 154 173 146 174Z", ink, ink)
-        p.fill("M122 190C117 198 118 220 126 228L142 226L138 188Z", half)
-        p.shape("M276 166L288 168C294 174 295 206 288 216L274 214Z", ink, ink)
+        let on = p.turned(-8 * (1 - m.cans), around: CGPoint(x: 212, y: 180), up: -105 * (1 - m.cans))
+        on.line("M144 190C128 112 156 60 212 58C264 56 292 92 284 168", ink, 17)
+        if on.outline == nil { on.line("M144 186C130 112 160 63 212 62C260 61 286 92 280 160", half, 6) }
+        on.shape("M124 176C112 178 106 192 107 208C108 226 116 240 130 240L156 238C162 238 164 232 163 222L160 184C159 176 154 173 146 174Z", ink, ink)
+        on.fill("M122 190C117 198 118 220 126 228L142 226L138 188Z", half)
+        on.shape("M276 166L288 168C294 174 295 206 288 216L274 214Z", ink, ink)
         let pencil = p.turned(-24, around: CGPoint(x: 150, y: 160))
         pencil.shape("M104 150L166 150L166 160L104 160Z", paper, ink, 4); pencil.shape("M104 150L90 155L104 160Z", ink, ink, 2)
+        if let costume { wear(costume, p) }
+    }
+
+    /// Beide Hände vor den Augen. Beim Spicken rutscht eine zur Seite.
+    private func hands(_ p: Pen) {
+        let low = 330 * (1 - m.cover)
+        let left = p.turned(0, around: .zero, up: low)
+        left.shape("M60 560C66 470 84 380 128 300L182 322C152 390 138 470 140 560Z", linen, ink); left.shape("M130 280C122 250 130 222 142 206C146 190 156 172 166 168C172 164 180 168 180 176C186 164 196 162 200 170C208 164 216 168 216 178C224 176 230 184 226 194L206 250C204 276 200 292 192 306Z", paper, ink); left.line("M180 176L170 208M200 170L190 206M216 178L206 212", ink, 4); left.shape("M118 296L186 324L194 304L128 274Z", linen, ink)
+        var right = p.turned(10 * m.peek, around: CGPoint(x: 280, y: 300), up: low + 34 * m.peek)
+        right.g.translateBy(x: 26 * m.peek, y: 0)
+        right.shape("M372 560C366 470 350 384 312 304L258 322C286 390 296 470 296 560Z", linen, ink); right.shape("M310 282C318 252 308 224 296 208C292 192 284 176 274 170C268 166 260 170 260 178C254 166 244 164 240 172C232 166 226 172 226 182C220 182 216 190 220 198L236 252C238 278 242 294 250 306Z", paper, ink); right.line("M260 178L268 210M240 172L250 208M226 182L236 212", ink, 4); right.shape("M322 298L254 324L246 306L312 276Z", linen, ink)
+    }
+
+    private func ball(_ p: Pen, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ c: Color, _ w: CGFloat = 6) {
+        p.shape("M\(x - r) \(y)C\(x - r) \(y - r * 1.33) \(x + r) \(y - r * 1.33) \(x + r) \(y)C\(x + r) \(y + r * 1.33) \(x - r) \(y + r * 1.33) \(x - r) \(y)Z", c, ink, w)
+    }
+    private func wear(_ c: Costume, _ p: Pen) {
+        let red = Color(red: 0.84, green: 0.2, blue: 0.12), snow = Color(red: 1, green: 0.965, blue: 0.91)
+        switch c {
+        case .santa:
+            p.shape("M138 128C150 70 190 28 250 22C300 22 330 62 340 112C322 92 306 88 292 96L286 134Z", red, ink)
+            p.shape("M128 142C126 122 140 112 160 112L270 104C290 104 298 116 294 132C290 146 280 148 264 146L150 156C138 156 130 152 128 142Z", snow, ink); ball(p, 342, 124, 19, snow)
+        case .party:
+            p.shape("M160 108L222 -6L262 96Q212 118 160 108Z", half, ink)
+            if p.outline == nil { p.line("M178 76L246 58M192 48L236 36M168 96L256 82", linen, 7) }
+            ball(p, 222, -4, 13, linen, 5)
+        case .ears:
+            p.shape("M168 96C142 40 140 -20 160 -34C184 -34 200 30 202 88Z", paper, ink); p.shape("M172 80C158 40 154 0 162 -12C176 -6 186 40 190 78Z", half, ink, 3)
+            p.shape("M226 86C230 30 252 -26 274 -30C292 -12 280 48 258 94Z", paper, ink); p.shape("M236 78C242 40 258 0 270 -8C276 8 266 48 250 82Z", half, ink, 3)
+        case .crown:
+            p.shape("M146 112L138 40L176 74L208 24L242 70L282 32L276 104Q210 122 146 112Z", Color(red: 1, green: 0.71, blue: 0.25), ink)
+            ball(p, 172, 94, 8, red, 4); ball(p, 210, 92, 8, red, 4); ball(p, 250, 88, 8, red, 4)
+        case .nose:
+            ball(p, 238, 240, 21, red); if p.outline == nil { p.fill("M225 233C225 225 237 225 237 233C237 241 225 241 225 233Z", snow) }
+        case .witch:
+            p.shape("M96 128C140 104 290 88 330 110C340 122 300 138 210 142C140 146 90 142 96 128Z", ink, ink)
+            p.shape("M150 116C166 70 176 20 214 -30C228 -20 244 -14 262 -12C250 30 262 70 272 104Q214 124 150 116Z", ink, ink)
+            if p.outline == nil { p.line("M152 106Q212 116 270 96", half, 11) }
+        case .wreath:
+            for (x, y, r) in [(142.0, 136.0, -60.0), (156, 108, -40), (180, 88, -22), (208, 80, 0), (236, 84, 18), (260, 100, 38), (276, 126, 60)] {
+                p.turned(r, around: CGPoint(x: x, y: y)).shape("M\(x - 19) \(y)C\(x - 19) \(y - 12) \(x + 19) \(y - 12) \(x + 19) \(y)C\(x + 19) \(y + 12) \(x - 19) \(y + 12) \(x - 19) \(y)Z", Color(red: 0.5, green: 0.6, blue: 0.23), ink, 4)
+            }
+        case .nightcap:
+            p.shape("M140 132C150 74 190 40 246 46C300 54 336 100 352 176C330 150 304 134 288 132Z", half, ink)
+            p.shape("M128 142C126 124 140 114 160 114L270 106C290 106 298 118 294 134C290 148 280 150 264 148L150 158C138 158 130 152 128 142Z", linen, ink); ball(p, 354, 190, 17, linen)
+        }
     }
 
     private func eye(_ p: Pen, _ x: CGFloat, _ y: CGFloat, _ rx: CGFloat) {

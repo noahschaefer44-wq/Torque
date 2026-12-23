@@ -41,6 +41,7 @@ struct MeetScreen: View {
             }.padding(24)
         }
         .background(Color.black).animation(.torque, value: question).animation(.torque, value: typing).preferredColorScheme(.dark)
+        .onDisappear { Task { await c.writeDossier() }; if !UserDefaults.standard.bool(forKey: "toured") { UserDefaults.standard.set(true, forKey: "toured"); withAnimation(.torque) { c.touring = true } } }
         .onAppear { question = c.meet.next(); if question == nil { more() } }
     }
     private func take(_ text: String) {

@@ -131,6 +131,7 @@ struct WeatherNow: Sendable, Equatable {
     var temperature: Double; var high: Double; var low: Double
     var symbol: String                    // SF-Symbol
     var text: String; var rainChance: Int; var place: String
+    var rain: String?                     // Regen in der nächsten Stunde, fertig als Satz
 }
 @MainActor protocol SystemProtocol: AnyObject {
     var vitals: Vitals { get }
@@ -255,7 +256,7 @@ struct Persona: Codable, Equatable, Sendable {
     var length = 1               // 0 knapp, 1 normal, 2 ausführlich
     var custom = ""              // eigene Vorgabe des Nutzers, höchstens 400 Zeichen
 }
-enum WattPose: String, Codable, Sendable { case idle, listen, think, talk, smirk, point, worry, sip }
+enum WattPose: String, Codable, Sendable { case idle, listen, think, talk, smirk, point, worry, sip, hide, peek, suitUp, sleepy, wave }
 
 // Chat
 struct ChatAttachment: Identifiable, Codable, Hashable, Sendable {

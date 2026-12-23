@@ -43,6 +43,12 @@ enum Module: String, CaseIterable, Identifiable {
     let talk = Talk()
     let meet = KnowMe()
     var meeting = false              // Kennenlernen offen
+    var touring = false              // Führung läuft
+    var greeting = false             // Begrüßung beim Öffnen
+    var unlocked = false
+    var writingDossier = false
+    var dossier: Dossier = Store.load("dossier", Dossier()) { didSet { Store.save("dossier", dossier) } }
+    var isBirthday: Bool { !rig.birthday.isEmpty && DayKey.of(Date()).hasSuffix(rig.birthday) }
     let extensions: Extensions
     @ObservationIgnored let driver = CoreDriver()
     @ObservationIgnored let sounds = Sounds()
@@ -145,11 +151,19 @@ enum Module: String, CaseIterable, Identifiable {
         try? await Task.sleep(for: .milliseconds(250))
         driver.ignite()
         if rig.intro, !driver.reduceMotion {
-            sounds.play(.boot)
-            try? await Task.sleep(for: .milliseconds(1050))
+            sounds.rumble()
+            try? await Task.sleep(for: .milliseconds(welcomed ? 500 : 1050))
             driver.pulse(0.9)
         }
-        withAnimation(.torque) { booted = true }
+        if welcomed, rig.greet {
+            withAnimation(.torque) { greeting = true; booted = true }
+            // Beim ersten Start am Tag länger, sonst eine gute Sekunde
+            let first = UserDefaults.standard.string(forKey: "greeted") != DayKey.of(Date())
+            UserDefaults.standard.set(DayKey.of(Date()), forKey: "greeted")
+            if agenda.access { await agenda.refresh() }
+            try? await Task.sleep(for: .milliseconds(first ? 2600 : 1100))
+            withAnimation(.torque) { greeting = false }
+        } else { withAnimation(.torque) { booted = true } }
         #if targetEnvironment(simulator)
         stage()
         #endif
@@ -178,7 +192,7 @@ enum Module: String, CaseIterable, Identifiable {
 
     func finishWelcome() {
         state = .idle
-        driver.pulse(1.1); sounds.play(.boot)
+        driver.pulse(1.1); sounds.rumble()
         withAnimation(.torque) { page = .home; welcomed = true }
         Task { try? await Task.sleep(for: .milliseconds(1200)); await loadDay() }
     }
@@ -218,6 +232,7 @@ enum Module: String, CaseIterable, Identifiable {
     }
 
     func becameInactive() {
+        unlocked = false
         motion.stopDeviceMotionUpdates(); linux.pause()
         // Aufnahme sichern statt verlieren
         if recording { finishJournal() } else if state == .listening { listener.cancel(); state = .idle }
