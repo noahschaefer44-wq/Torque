@@ -252,9 +252,10 @@ struct AttachSheet: View {
     @State private var files = false
     @State private var linux: [URL] = []
     var body: some View {
+        let sees = c.brain.canSeeImages
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
-                PhotosPicker(selection: $photo, matching: .images) { row("photo.on.rectangle", "Foto", c.brain.canSeeImages ? "Watt schaut es sich an" : "Deine KI kann keine Bilder sehen, nur Text darin") }
+                PhotosPicker(selection: $photo, matching: .images) { row("photo.on.rectangle", "Foto", sees ? "Watt schaut es sich an" : "Deine KI kann keine Bilder sehen, nur Text darin") }
                 Button { files = true } label: { row("folder", "Datei", "PDF, Text oder Code") }
                 Button { dismiss(); c.open(.documents) } label: { row("doc.viewfinder", "Papier scannen", "Landet bei deinen Dokumenten") }
                 if !linux.isEmpty {

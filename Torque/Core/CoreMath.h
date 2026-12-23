@@ -154,7 +154,7 @@ FN float pulse(float k, float v, float t, float heat) {
 // live = Zeit, Pegel, Aufbau 0..1, Denken   more = jetzt 0..1, Rest Fokus, Funken 0..2, Helligkeit   ev = Termin an dieser Stelle
 FN Bead bead(float id, float k, float v, vec4 w0, vec4 w1, vec4 live, vec4 more, vec2 rot, float ev, vec3 deep, vec3 warm, vec3 cold) {
     float t = live.x; float lv = live.y; float heat = live.w;
-    float a = h1(k); float b = h2(k); float d = h3(k) * 0.75;
+    float a = h1(k); float d = h3(k) * 0.75;
     vec4 e = vec4(1.0 + d * 2.2);
     vec4 g0 = pow(max(w0, vec4(0.0)), e);
     vec4 g1 = pow(max(vec4(w1.xyz, 0.0), vec4(0.0)), e);

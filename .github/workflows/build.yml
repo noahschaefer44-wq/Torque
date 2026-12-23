@@ -5,12 +5,6 @@ on:
     branches: [main]
     paths-ignore: ["README.md", "docs/**", ".claude/**"]
   workflow_dispatch:
-    inputs:
-      runner:
-        description: Rechnertyp, falls für den Standard keiner frei ist
-        type: choice
-        default: macos-26
-        options: [macos-26, macos-latest, macos-15]
 
 permissions:
   contents: write
@@ -21,8 +15,13 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 60
+    # Zwei Rechnertypen zugleich, weil oft nur einer frei ist. Der erste fertige veröffentlicht.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
 
@@ -40,7 +39,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: SourcePackages
-          key: spm-${{ hashFiles('project.yml') }}
+          key: spm-${{ runner.arch }}-${{ hashFiles('project.yml') }}
 
       - name: Projekt erzeugen
         run: |
@@ -62,13 +61,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: build-log
+          name: build-log-${{ matrix.runner }}
           path: build.log
 
       - name: Als IPA veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "build-${{ github.run_number }}" >/dev/null 2>&1; then echo "Schon veröffentlicht"; exit 0; fi
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Torque.app Payload/
           zip -qry Torque.ipa Payload
           # Zweite Fassung ohne Erweiterung, falls das Zertifikat nur eine App-ID abdeckt
