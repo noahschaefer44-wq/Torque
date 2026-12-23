@@ -11,23 +11,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  bilder:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-26, macos-15, macos-latest]   # LiteRT hat im Simulator nur arm64
-    runs-on: ${{ matrix.runner }}
+  bauen:
+    # Intel-Rechner sind eher frei. Gebaut wird trotzdem für arm64, LiteRT hat im Simulator nur das.
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
-      - name: Bauen
-        run: |
+      - run: |
           X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
           brew install xcodegen; xcodegen generate
-          set -o pipefail
-          xcodebuild -project Torque.xcodeproj -scheme Torque -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO \
+          xcodebuild -project Torque.xcodeproj -scheme Torque -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             -derivedDataPath build -skipPackagePluginValidation -skipMacroValidation CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual ENABLE_DEBUG_DYLIB=NO build > build.log 2>&1 || { grep -E "error:|fatal" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
+          tar -C build/Build/Products/Debug-iphonesimulator -czf app.tgz Torque.app
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: app.tgz, retention-days: 3 }
+  bilder:
+    needs: bauen
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
+          xcrun simctl list runtimes; mkdir -p build/Build/Products/Debug-iphonesimulator && tar -xzf app.tgz -C build/Build/Products/Debug-iphonesimulator
       - name: Fotografieren
         run: |
           mkdir -p bilder
@@ -54,7 +62,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bilder-${{ matrix.runner }}
-          path: |
-            bilder
-            build.log
+          name: bilder
+          path: bilder
