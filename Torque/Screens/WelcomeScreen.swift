@@ -4,7 +4,7 @@ import TorqueCore
 /// Einstieg als Funkspruch: Watt fragt, man antwortet. Der Kern steht dahinter und wandert danach in die App.
 struct WelcomeScreen: View {
     @Environment(Conductor.self) private var c
-    enum Step: Hashable { case hello, email, password, login, reset, code, renew, second, done, bite, brain, access }
+    enum Step: String, Codable { case hello, email, password, login, reset, code, renew, second, done, bite, brain, access }
     enum Field { case name, email, password, code }
     @State private var step = Step.hello
     @State private var name = ""
@@ -19,7 +19,9 @@ struct WelcomeScreen: View {
     @State private var slow = false
     @State private var again = 0                  // Sekunden bis „Noch einmal senden“
     @FocusState private var field: Field?
-    enum CodeKind { case signUp, login }
+    enum CodeKind: String, Codable { case signUp, login }
+    /// Stand der Anmeldung. Wer für den Code zur Mail wechselt, macht danach an derselben Stelle weiter. Das Passwort ist nie dabei.
+    struct Draft: Codable { var step = Step.hello; var name = ""; var email = ""; var known = false; var kind = CodeKind.signUp; var date = Date() }
     private var working: Bool { job != nil }
 
     var body: some View {
@@ -45,13 +47,43 @@ struct WelcomeScreen: View {
             c.state = working ? .thinking : .idle
             field = switch new { case .email: .email; case .password, .login: .password; case .code, .second: .code; default: nil }
         }
-        .onAppear { name = c.nick }
+        .onAppear { resume() }
+        .onChange(of: step) { _, _ in remember() }.onChange(of: email) { _, _ in remember() }.onChange(of: name) { _, _ in remember() }
+        .onChange(of: c.mailLink, initial: true) { _, new in if let new { c.mailLink = nil; use(link: new) } }
+        .task { await c.account.lookForGoogle() }
         .task(id: step) {
             guard step == .code || step == .renew else { return }
             again = 30
             while again > 0, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); again -= 1 }
         }
     }
+
+    // MARK: Weitermachen
+
+    private func remember() { Store.save("welcome", Draft(step: step, name: name, email: email, known: known, kind: codeKind)) }
+    private func resume() {
+        guard step == .hello else { return }
+        var d: Draft = Store.load("welcome", Draft())
+        name = d.name.isEmpty ? c.nick : d.name; email = d.email; known = d.known; codeKind = d.kind
+        if d.date.timeIntervalSinceNow < -3600, d.step != .bite, d.step != .brain, d.step != .access { d.step = .hello }
+        if d.step == .second { d.step = known ? .login : .email }
+        // Angemeldet, aber noch nicht fertig eingerichtet
+        if c.account.user != nil, ![.bite, .brain, .access].contains(d.step) { d.step = .done }
+        if d.step == .done, c.account.user == nil { d.step = .hello }
+        if d.step != .hello { withAnimation(nil) { step = d.step } }
+    }
+    private func paste() {
+        let board = UIPasteboard.general
+        guard let text = board.string ?? board.url?.absoluteString else { problem = AccountError.link.localizedDescription; return }
+        use(link: text)
+    }
+    private func use(link: String) {
+        resume()
+        if step == .renew { code = link; if password.count >= 8 { renew() } else { field = .password }; return }
+        guard step == .code || step == .login || step == .password else { return }
+        run { try await c.account.enterLink(link, email: email); if first.isEmpty { name = c.account.user?.name ?? "" }; welcomeIn() }
+    }
+    private func renew() { run { try await c.account.setNewPassword(email: email, code: code, password: password); welcomeIn() } }
 
     // MARK: Was Watt sagt und tut
 
@@ -76,7 +108,7 @@ struct WelcomeScreen: View {
         case .password: return visible ? "Ich hab nichts gesehen. Fast nichts." : "Jetzt ein Passwort. Ich schau weg."
         case .login: return visible ? "Das ist es? Mutig." : "Dein Passwort. Ich schau weg."
         case .reset: return "Vergessen. Überrascht mich nicht. Ich schick dir einen Code."
-        case .code: return "Der Code ist raus, an \(email)."
+        case .code: return "Die Mail ist raus, an \(email)."
         case .renew: return "Code eintippen und ein neues Passwort. Diesmal eins zum Merken."
         case .second: return "Noch die sechs Ziffern aus deiner Authenticator-App."
         case .done: return "\(first.isEmpty ? "Da bist du ja" : first). Die Leitung steht."
@@ -99,6 +131,7 @@ struct WelcomeScreen: View {
                 wide("Weiter", filled: true, off: first.isEmpty) { known = false; step = c.account.isConfigured ? .email : .bite; c.nick = first }
                 if c.account.isConfigured {
                     google
+                    trouble
                     HStack { link("Ich hab schon ein Konto") { known = true; step = .email }; Spacer(); link("Ohne Konto") { c.nick = first; step = .bite } }
                 }
             case .email:
@@ -128,10 +161,10 @@ struct WelcomeScreen: View {
                 wide("Bestätigen", filled: true, off: code.count < 6) { confirm() }
                 resend
             case .renew:
-                codeField
+                if !code.contains("://") { codeField }
                 secret("Neues Passwort", new: true) {}
                 trouble
-                wide("Speichern und anmelden", filled: true, off: code.count < 6 || password.count < 8) { run { try await c.account.setNewPassword(email: email, code: code, password: password); welcomeIn() } }
+                wide("Speichern und anmelden", filled: true, off: code.count < 6 || password.count < 8) { renew() }
                 resend
             case .second:
                 codeField
@@ -156,14 +189,19 @@ struct WelcomeScreen: View {
             }
         }
     }
-    private var google: some View {
-        wide("Mit Google anmelden") {
-            run { try await c.account.signInWithGoogle(); if first.isEmpty { name = c.account.user?.name ?? "" }; welcomeIn() }
+    @ViewBuilder private var google: some View {
+        if c.account.google != false {
+            wide("Mit Google anmelden") {
+                run { try await c.account.signInWithGoogle(); if first.isEmpty { name = c.account.user?.name ?? "" }; welcomeIn() }
+            }
         }
     }
     private var resend: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Nichts da? Schau im Spam-Ordner nach „Torque“.").font(.small).foregroundStyle(Ink.secondary)
+            if step == .renew, code.contains("://") { Text("Link übernommen. Jetzt noch das neue Passwort.").font(.read).foregroundStyle(c.accent) }
+            Text("Steht in der Mail nur ein Link? Halte ihn gedrückt, tippe auf Kopieren und komm zurück. Hast du ihn schon geöffnet und die Seite lädt nicht, kopier einfach die Adresse aus dem Browser.").font(.read).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
+            wide("Link einsetzen") { paste() }.padding(.vertical, 10)
+            Text("Nichts da? Schau im Spam-Ordner nach.").font(.small).foregroundStyle(Ink.secondary)
             HStack {
                 Button(again > 0 ? "Noch einmal in \(again) s" : "Noch einmal senden") {
                     run { if step == .renew { try await c.account.sendReset(email: email) } else { try await c.account.sendCode(email: email, name: first); codeKind = .login }; again = 30; c.say("Ist unterwegs.") }
@@ -224,6 +262,7 @@ struct WelcomeScreen: View {
         TextField("", text: $code, prompt: Text("000000").foregroundStyle(Ink.muted.opacity(0.4))).textContentType(.oneTimeCode).keyboardType(.numberPad)
             .focused($field, equals: .code).font(.wide(30)).monospacedDigit().modifier(FieldLook(on: field == .code, plain: false)).accessibilityLabel("Code")
             .onChange(of: code) { _, new in
+                if new.contains("://") { return }
                 let d = String(new.filter(\.isNumber).prefix(8))
                 if d != new { code = d }
                 if d.count == 6, step == .code { confirm() }

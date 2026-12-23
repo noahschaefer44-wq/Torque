@@ -5,11 +5,14 @@ import Observation
 import UIKit
 
 enum AccountError: LocalizedError, Equatable {
-    case notConfigured, email, name, shortPassword, weakPassword, samePassword, credentials, code, unconfirmed, signUpFailed, closed, rateLimit, blocked, expired, offline, notSignedIn, deletion, secondFactor, google, googleOff
+    case notConfigured, link, deadLink, otherPerson, email, name, shortPassword, weakPassword, samePassword, credentials, code, unconfirmed, signUpFailed, closed, rateLimit, blocked, expired, offline, notSignedIn, deletion, secondFactor, google, googleOff
     case server(Int)
     var errorDescription: String? {
         switch self {
         case .notConfigured: "In dieser Version sind keine Konten eingerichtet. Du kannst Torque ohne Konto nutzen."
+        case .link: "In der Zwischenablage liegt kein Link aus der Anmelde-Mail."
+        case .deadLink: "Dieser Link ist abgelaufen oder schon benutzt. Hast du ein Passwort, melde dich damit an. Sonst schick dir eine neue Mail."
+        case .otherPerson: "Der Link gehört zu einer anderen Adresse."
         case .email: "Bitte gib eine gültige E-Mail-Adresse ein."
         case .name: "Bitte gib deinen Namen ein."
         case .shortPassword: "Das Passwort braucht mindestens 8 Zeichen."
@@ -60,6 +63,10 @@ enum AccountError: LocalizedError, Equatable {
         return URLSession(configuration: c)
     }()
     private static let sessionKey = "account.session"
+    /// Wohin ein Link aus der Mail führt, sobald der Server diese Adresse erlaubt.
+    private static let back = [URLQueryItem(name: "redirect_to", value: "torque://auth")]
+    /// Bietet der Server die Anmeldung mit Google an? nil, solange das nicht bekannt ist.
+    private(set) var google: Bool?
 
     init() {
         func info(_ name: String) -> String {
@@ -87,7 +94,7 @@ enum AccountError: LocalizedError, Equatable {
         let email = try Self.checked(email)
         guard password.count >= 8 else { throw AccountError.shortPassword }
         struct Body: Encodable { var email: String; var password: String; var data: [String: String] }
-        let reply = try await auth("signup", body: Body(email: email, password: password, data: ["name": String(name.prefix(80))]))
+        let reply = try await auth("signup", query: Self.back, body: Body(email: email, password: password, data: ["name": String(name.prefix(80))]))
         // Ohne Sitzung muss erst die Mail bestätigt werden. Bei bekannten Adressen antwortet der Server genauso.
         guard let grant = try? JSONDecoder().decode(Grant.self, from: reply) else { return false }
         try adopt(grant)
@@ -109,10 +116,10 @@ enum AccountError: LocalizedError, Equatable {
     func setNewPassword(email: String, code: String, password: String) async throws {
         let email = try Self.checked(email)
         guard password.count >= 8 else { throw AccountError.shortPassword }
-        let digits = code.filter(\.isNumber)
+        let digits = code.contains("://") ? code : code.filter(\.isNumber)
         // Ein Code gilt nur einmal, der zweite Versuch nutzt die schon geprüfte Sitzung.
         if recovery?.email != email || recovery?.code != digits {
-            recovery = (email, digits, try await verifyCode(type: "recovery", email: email, code: digits))
+            recovery = (email, digits, code.contains("://") ? try await grant(link: code, email: email) : try await verifyCode(type: "recovery", email: email, code: digits))
         }
         guard let grant = recovery?.grant else { throw AccountError.code }
         struct Body: Encodable { var password: String }
@@ -139,17 +146,47 @@ enum AccountError: LocalizedError, Equatable {
     /// Schickt einen Anmeldecode. Neue Adressen bekommen dabei ein Konto.
     func sendCode(email: String, name: String) async throws {
         struct Body: Encodable { var email: String; var create_user = true; var data: [String: String] }
-        _ = try await auth("otp", body: Body(email: try Self.checked(email), data: name.isEmpty ? [:] : ["name": String(name.prefix(80))]))
+        _ = try await auth("otp", query: Self.back, body: Body(email: try Self.checked(email), data: name.isEmpty ? [:] : ["name": String(name.prefix(80))]))
     }
     func enterCode(email: String, code: String) async throws { try adopt(try await verifyCode(type: "email", email: Self.checked(email), code: code)) }
 
+    /// Für Mails, in denen ein Link statt eines Codes steht. Er muss zu der Adresse gehören, die gerade angemeldet wird,
+    /// sonst könnte ein fremder Link in ein fremdes Konto führen.
+    func enterLink(_ text: String, email: String) async throws { try adopt(try await grant(link: text, email: Self.checked(email))) }
+
+    private func grant(link text: String, email: String) async throws -> Grant {
+        guard let host = base?.host() else { throw AccountError.notConfigured }
+        let grant: Grant
+        switch SignInLink(text, host: host) {
+        case .hash(let type, let token):
+            struct Body: Encodable { var type: String; var token_hash: String }
+            do { grant = try decode(try await send("auth/v1/verify", body: JSONEncoder().encode(Body(type: type, token_hash: token)))) }
+            catch let e as ServerError { throw e.status == 429 || e.status >= 500 ? e.readable : AccountError.deadLink }
+        case .session(let refresh):
+            do { grant = try await renew(refresh) }
+            catch let e as ServerError { throw e.status == 429 || e.status >= 500 ? e.readable : AccountError.deadLink }
+        case .dead: throw AccountError.deadLink
+        case nil: throw AccountError.link
+        }
+        guard grant.user.email?.lowercased() == email else { throw AccountError.otherPerson }
+        return grant
+    }
+
     // MARK: Google
+
+    /// Fragt den Server, damit kein Knopf dasteht, der ins Leere führt.
+    func lookForGoogle() async {
+        struct Settings: Decodable { var external: [String: Bool] }
+        guard google == nil, let data = try? await send("auth/v1/settings", method: "GET"), let s = try? JSONDecoder().decode(Settings.self, from: data) else { return }
+        google = s.external["google"] == true
+    }
 
     /// Öffnet das Google-Fenster von iOS. Zurück kommt ein Einmalcode, der nur mit unserem Prüfwert gilt (PKCE).
     func signInWithGoogle() async throws {
         guard let base else { throw AccountError.notConfigured }
-        struct Settings: Decodable { var external: [String: Bool] }
-        if let data = try? await send("auth/v1/settings", method: "GET"), let s = try? JSONDecoder().decode(Settings.self, from: data), s.external["google"] != true { throw AccountError.googleOff }
+        google = nil
+        await lookForGoogle()
+        if google == false { throw AccountError.googleOff }
         func plain(_ d: Data) -> String { d.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
         let secret = plain(SymmetricKey(size: .init(bitCount: 384)).withUnsafeBytes { Data($0) })
         var url = base.appending(path: "auth/v1/authorize")
@@ -225,7 +262,7 @@ enum AccountError: LocalizedError, Equatable {
     func sendReset(email: String) async throws {
         struct Body: Encodable { var email: String }
         let email = try Self.checked(email)
-        do { _ = try await auth("recover", body: Body(email: email)) }
+        do { _ = try await auth("recover", query: Self.back, body: Body(email: email)) }
         catch let error as ServerError where error.code == "over_email_send_rate_limit" || error.code == "user_not_found" {
             // Diese Fehler gibt es nur bei bekannten oder unbekannten Adressen, also nicht verraten.
         }

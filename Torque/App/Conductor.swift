@@ -18,6 +18,9 @@ enum Module: String, CaseIterable, Identifiable {
     }
 }
 
+/// Wo man war, als Torque in den Hintergrund ging.
+struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; var date: Date }
+
 /// Hält alles zusammen: Eingabe, KI, Kalender, Stimme und den Zustand des Kerns.
 @Observable @MainActor final class Conductor {
     static let shared = Conductor()
@@ -72,6 +75,8 @@ enum Module: String, CaseIterable, Identifiable {
 
     var learns: Bool { didSet { UserDefaults.standard.set(learns, forKey: "learns") } }
     var nick: String { didSet { UserDefaults.standard.set(nick, forKey: "nick") } }
+    /// Link aus der Anmelde-Mail, der Torque geöffnet hat
+    var mailLink: String?
     var welcomed: Bool { didSet { UserDefaults.standard.set(welcomed, forKey: "welcomed") } }
     var recalled: Set<UUID> = []     // Gedächtnis-Einträge der letzten Antwort
 
@@ -165,6 +170,18 @@ enum Module: String, CaseIterable, Identifiable {
     func boot() async {
         system.start()
         startMotion()
+        // iOS hat Torque eben erst im Hintergrund beendet: ohne Auftritt dorthin, wo man war
+        if let place: Place = Store.load("place", nil), place.date.timeIntervalSinceNow > -1200 {
+            driver.ignite()
+            if welcomed, UserDefaults.standard.string(forKey: "show") == nil {
+                if let m = Module(rawValue: place.page), m.isPage { page = m }
+                if let m = place.deep.flatMap(Module.init(rawValue:)), m != .voice { deep = m }
+                if let old = chats.chats.first(where: { $0.id == place.chat }) { chat = old }
+            }
+            withAnimation(.quick) { booted = true }
+            if welcomed { await loadDay() }
+            return
+        }
         try? await Task.sleep(for: .milliseconds(250))
         driver.ignite()
         if rig.intro, !driver.reduceMotion {
@@ -213,6 +230,7 @@ enum Module: String, CaseIterable, Identifiable {
     func finishWelcome() {
         state = .idle
         driver.pulse(1.1); sounds.rumble()
+        UserDefaults.standard.removeObject(forKey: "welcome")
         withAnimation(.torque) { page = .home; welcomed = true }
         Task { try? await Task.sleep(for: .milliseconds(1200)); await loadDay() }
     }
@@ -253,6 +271,7 @@ enum Module: String, CaseIterable, Identifiable {
 
     func becameInactive() {
         unlocked = false; Rounds.plan()
+        Store.save("place", Place(page: page.rawValue, deep: deep?.rawValue, chat: chat.messages.isEmpty ? nil : chat.id, date: Date()))
         motion.stopDeviceMotionUpdates(); linux.pause()
         // Aufnahme sichern statt verlieren
         if recording { finishJournal() } else if state == .listening { listener.cancel(); state = .idle }
