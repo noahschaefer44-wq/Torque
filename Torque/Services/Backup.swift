@@ -60,7 +60,7 @@ struct RestorePreview: Identifiable, Sendable {
     private nonisolated static let keep = 7
     /// Nur diese Einstellungen. Alles andere, vor allem Zugänge, bleibt draußen.
     private static let settingKeys = [
-        "nick", "theme", "rig", "persona", "dossier", "learns", "morning", "sounds", "island", "speaker.voice", "listener.engine", "brain.automatic",
+        "nick", "theme", "rig", "persona", "dossier", "learns", "morning", "memory.autolink", "sounds", "island", "speaker.voice", "listener.engine", "brain.automatic",
         "nudge.soon", "nudge.postponed", "nudge.evening", "nudge.streak", "nudge.minutes",
     ]
 

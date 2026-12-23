@@ -376,7 +376,10 @@ private final class MicrophoneCapture: @unchecked Sendable {
     func finishAudio() { setSink(nil) }
 
     func start() async throws {
-        try await AudioSession.shared.onQueue { try self.startEngine() }
+        do { try await AudioSession.shared.onQueue { try self.startEngine() } } catch {
+            try await Task.sleep(for: .milliseconds(250))
+            try await AudioSession.shared.onQueue { try self.startEngine() }
+        }
     }
 
     /// Nach einem Wechsel des Audiogeräts. Läuft die Engine noch, war die Meldung schon veraltet.
@@ -396,7 +399,9 @@ private final class MicrophoneCapture: @unchecked Sendable {
         let engine = AVAudioEngine()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw ListenerError.noMicrophone }
+        let hardware = input.inputFormat(forBus: 0)
+        // Direkt nach dem Umschalten von Vorlesen auf Zuhören passen die Formate kurz nicht, ein Tap wäre dann ein Absturz
+        guard format.sampleRate > 0, format.channelCount > 0, hardware.sampleRate == format.sampleRate else { throw ListenerError.noMicrophone }
         let tap: @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void = { [weak self] buffer, _ in self?.receive(buffer) }
         input.installTap(onBus: 0, bufferSize: 1024, format: format, block: tap)
         engine.prepare()

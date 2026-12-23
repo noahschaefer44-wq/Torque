@@ -202,7 +202,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     }
 
     func run(_ request: BrainRequest) -> AsyncThrowingStream<String, Error> {
-        stream(from: route(request), system: request.system, messages: prepared(request), maxTokens: request.maxTokens)
+        stream(from: route(request), system: request.system, messages: prepared(request), maxTokens: request.maxTokens, precise: request.task == .code)
     }
 
     func finish(_ request: BrainRequest) async throws -> String {
@@ -304,6 +304,13 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
         return catalog.filter { isUsable(.local($0.id)) }.min { $0.sizeGB < $1.sizeGB }.map { .local($0.id) } ?? source
     }
 
+    /// Wer auf dem Gerät einspringt, wenn die gewählte KI scheitert oder schweigt. Nie eine Cloud.
+    private var spares: [BrainSource] {
+        guard !room.isHalted else { return [] }
+        let small = catalog.filter { isUsable(.local($0.id)) }.min { $0.sizeGB < $1.sizeGB }.map { [BrainSource.local($0.id)] } ?? []
+        return (isUsable(.apple) ? [.apple] : []) + small
+    }
+
     /// Wie viele Zeichen aus Dateien neben Gespräch und Daten noch in den Prompt passen.
     func materialRoom(personal: Bool) -> Int {
         switch expected(for: .chat, personal: personal) {
@@ -316,19 +323,19 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     // MARK: Antworten
 
     func stream(system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error> {
-        stream(from: Route(tempered(activeSource), missing: deviceProblem(.missing)), system: system, messages: messages, maxTokens: maxTokens)
+        stream(from: Route(tempered(activeSource), spare: spares, missing: deviceProblem(.missing)), system: system, messages: messages, maxTokens: maxTokens)
     }
 
     func complete(system: String, prompt: String, maxTokens: Int) async throws -> String {
-        try await complete(from: Route(tempered(activeSource), missing: deviceProblem(.missing)), system: system, messages: [ChatTurn(role: .user, text: prompt)], maxTokens: maxTokens, precise: true)
+        try await complete(from: Route(tempered(activeSource), spare: spares, missing: deviceProblem(.missing)), system: system, messages: [ChatTurn(role: .user, text: prompt)], maxTokens: maxTokens, precise: true)
     }
 
     func streamPersonal(system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error> {
-        stream(from: Route(tempered(personalSource), missing: deviceProblem(personalProblem), personal: true), system: system, messages: messages, maxTokens: maxTokens)
+        stream(from: Route(tempered(personalSource), spare: spares, missing: deviceProblem(personalProblem), personal: true), system: system, messages: messages, maxTokens: maxTokens)
     }
 
     func completePersonal(system: String, prompt: String, maxTokens: Int) async throws -> String {
-        try await complete(from: Route(tempered(personalSource), missing: deviceProblem(personalProblem), personal: true), system: system, messages: [ChatTurn(role: .user, text: prompt)],
+        try await complete(from: Route(tempered(personalSource), spare: spares, missing: deviceProblem(personalProblem), personal: true), system: system, messages: [ChatTurn(role: .user, text: prompt)],
                            maxTokens: maxTokens, precise: true)
     }
 
@@ -350,15 +357,15 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
         init(sources: [BrainSource], missing: Error, personal: Bool, images: [URL], keeps: Bool = false) {
             self.sources = sources; self.missing = missing; self.personal = personal; self.images = images; self.keeps = keeps
         }
-        init(_ source: BrainSource?, missing: Error, personal: Bool = false) {
-            self.init(sources: source.map { [$0] } ?? [], missing: missing, personal: personal, images: [])
+        init(_ source: BrainSource?, spare: [BrainSource] = [], missing: Error, personal: Bool = false) {
+            self.init(sources: source.map { first in [first] + spare.filter { $0 != first } } ?? [], missing: missing, personal: personal, images: [])
         }
     }
 
-    private func stream(from route: Route, system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error> {
+    private func stream(from route: Route, system: String, messages: [ChatTurn], maxTokens: Int, precise: Bool = false) -> AsyncThrowingStream<String, Error> {
         // Jeder Wert ist der ganze Text, also reicht der neueste
         let (stream, continuation) = AsyncThrowingStream.makeStream(of: String.self, throwing: Error.self, bufferingPolicy: .bufferingNewest(1))
-        let control = start(route, system: system, turns: messages, maxTokens: maxTokens, precise: false,
+        let control = start(route, system: system, turns: messages, maxTokens: maxTokens, precise: precise,
                             onText: { continuation.yield($0) },
                             onEnd: { result in
                                 switch result {
@@ -433,16 +440,42 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
                 continue
             }
             runs[ObjectIdentifier(control)]?.isCloud = isCloud(source)
-            let started = Flag()
+            let started = Flag(), latest = Latest()
+            // Ein eigener Abschnitt je Versuch: Bleibt eine KI stumm, endet nur er, und die nächste kommt dran
+            let leg = control.leg()
+            let link = control.onCancel { leg.cancel(control.reason ?? CancellationError()) }
+            leg.expect(within: Patience.seconds(kind(source), isCloud(source) ? .first : .load, hot: room.thermal >= 2))
+            let watch = Task { @MainActor in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    if !Task.isCancelled, leg.isOverdue { leg.cancel(BrainError.silent); return }
+                }
+            }
+            defer { watch.cancel(); control.clearOnCancel(link) }
             do {
                 let device = !isCloud(source)
                 if device, room.isHalted { throw BrainError.tooHot }
                 if device { room.began() }
                 defer { if device { room.ended() } }
-                let result = try await answer(from: source, system: system, turns: turns, images: route.images, maxTokens: maxTokens, precise: precise,
-                                              keeps: route.keeps && !precise, control: control) { [weak self] text in
+                let show: @Sendable (String) -> Void = { [weak self] text in
+                    // Nach dem Abbruch redet niemand mehr dazwischen
+                    guard leg.reason == nil else { return }
+                    leg.touch()
+                    let clean = precise ? text : AnswerCleaner.clean(text, finished: false)
+                    guard precise || AnswerCleaner.hasContent(clean) else { return }
                     if started.raise(), device { Task { @MainActor in self?.room.writes() } }
-                    onText(text)
+                    latest.text = clean
+                    onText(clean)
+                }
+                let images = route.images, keeps = route.keeps && !precise
+                var result = try await raced(leg) {
+                    try await self.answer(from: source, system: system, turns: turns, images: images, maxTokens: maxTokens, precise: precise, keeps: keeps, control: leg, onText: show)
+                }
+                if !precise {
+                    result.text = AnswerCleaner.clean(result.text)
+                    // Nur Steuerzeichen oder ein leeres Diagramm sind keine Antwort
+                    guard AnswerCleaner.hasContent(result.text) else { throw BrainError.empty }
+                    onText(result.text)
                 }
                 failure = nil
                 lastModelName = name(source)
@@ -455,6 +488,14 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
                     queue = [smaller(than: source) ?? source]
                     continue
                 }
+                // Mitten im Satz verstummt: Was da ist, bleibt stehen, mit einem ehrlichen Schluss
+                if control.reason == nil, !Task.isCancelled, !precise, started.isUp, let stuck = error as? BrainError, [.silent, .memory, .stumbled].contains(stuck) {
+                    lastModelName = name(source)
+                    lastStats = nil
+                    let text = latest.text + "\n\n" + (stuck == .memory ? "Hier ist mir der Speicher ausgegangen." : "Hier ist die KI stehen geblieben.") + " Schreib „weiter“, dann mache ich weiter."
+                    onText(text)
+                    return text
+                }
                 // Halb gesprochene Antworten fängt kein zweites Modell neu an
                 if control.reason != nil || error is CancellationError || Task.isCancelled || started.isUp { throw error }
                 first = first ?? error
@@ -463,8 +504,18 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
         throw first ?? route.missing
     }
 
-    private func answer(from chosen: BrainSource, system: String, turns: [ChatTurn], images: [URL], maxTokens: Int, precise: Bool, keeps: Bool, control: RunControl,
+    private func kind(_ source: BrainSource) -> Patience.Engine {
+        switch source { case .apple: .apple; case .local(let id): isLite(id) ? .lite : .mlx; case .cloud: .cloud }
+    }
+
+    /// Kleine Modelle verlieren in der langen Anleitung den Faden und plappern sie nach.
+    private func isSmall(_ source: BrainSource) -> Bool {
+        switch source { case .apple: true; case .local(let id): catalog.first { $0.id == id }.map { strength($0) < 3 } ?? true; case .cloud: false }
+    }
+
+    private func answer(from chosen: BrainSource, system full: String, turns: [ChatTurn], images: [URL], maxTokens: Int, precise: Bool, keeps: Bool, control: RunControl,
                         onText: @escaping @Sendable (String) -> Void) async throws -> Generated {
+        let system = isSmall(chosen) ? PromptDiet.slim(full, question: turns.last?.text ?? "") : full
         let characters = turns.reduce(system.count) { $0 + $1.text.count }
         switch chosen {
         case .local(let id):
@@ -899,6 +950,16 @@ private final class Throttle: @unchecked Sendable {
         guard Date().timeIntervalSince(last) >= interval else { return false }
         last = Date()
         return true
+    }
+}
+
+/// Der letzte sichtbare Stand einer Antwort
+private final class Latest: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = ""
+    var text: String {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
     }
 }
 

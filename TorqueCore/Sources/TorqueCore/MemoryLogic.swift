@@ -143,6 +143,11 @@ extension MemoryGraph {
                 }
             }
         } else { nodes.append(node) }
+        // Ein neu geschriebener Verweis hebt eine frühere Trennung auf.
+        let before = Set(MemoryText.links(old?.text ?? "").map(MemoryText.key))
+        for name in MemoryText.links(node.text) where !before.contains(MemoryText.key(name)) {
+            if let other = self.node(titled: name) { cuts.remove(MemoryEdge(node.id, other.id)) }
+        }
         connectLinks(of: [node.id])
     }
 
@@ -159,19 +164,23 @@ extension MemoryGraph {
         let byTitle = Dictionary(nodes.map { (MemoryText.key($0.title), $0.id) }, uniquingKeysWith: { a, _ in a })
         for n in nodes where n.text.contains("[[") {
             for target in MemoryText.links(n.text) {
-                if let t = byTitle[MemoryText.key(target)], t != n.id, ids.contains(t) || ids.contains(n.id) { edges.insert(MemoryEdge(n.id, t)) }
+                if let t = byTitle[MemoryText.key(target)], t != n.id, ids.contains(t) || ids.contains(n.id), !cuts.contains(MemoryEdge(n.id, t)) { edges.insert(MemoryEdge(n.id, t)) }
             }
         }
     }
 
     public mutating func link(_ a: UUID, _ b: UUID) {
         guard a != b, index(of: a) != nil, index(of: b) != nil else { return }
+        cuts.remove(MemoryEdge(a, b))
         edges.insert(MemoryEdge(a, b))
     }
 
-    /// Löst die Verbindung. Verweise im Text werden zu normalem Text, sonst käme die Kante beim nächsten Speichern zurück.
+    /// Löst die Verbindung dauerhaft, auch wenn sie aus einer Regel oder von der KI kam. Verweise im Text werden zu normalem Text, sonst käme die Kante beim nächsten Speichern zurück.
     public mutating func unlink(_ a: UUID, _ b: UUID) {
+        guard a != b else { return }
         edges.remove(MemoryEdge(a, b))
+        guesses.removeAll { $0.edge == MemoryEdge(a, b) }
+        cuts.insert(MemoryEdge(a, b))
         guard let i = index(of: a), let j = index(of: b) else { return }
         for (from, to) in [(i, j), (j, i)] {
             nodes[from].text = MemoryText.rewriteLinks(nodes[from].text, to: MemoryText.key(nodes[to].title)) { title, alias in String(alias ?? title) }
@@ -181,6 +190,9 @@ extension MemoryGraph {
     public mutating func delete(_ id: UUID) {
         nodes.removeAll { $0.id == id }
         edges = edges.filter { $0.a != id && $0.b != id }
+        guesses.removeAll { $0.edge.a == id || $0.edge.b == id }
+        cuts = cuts.filter { $0.a != id && $0.b != id }
+        checked.remove(id)
     }
 
     /// Fügt Fakten hinzu, ohne Vorhandenes zu überschreiben. Gibt neue und berührte Knoten zurück.
@@ -208,47 +220,64 @@ extension MemoryGraph {
         for draft in drafts {
             guard let i = byTitle[MemoryText.key(MemoryText.title(draft.title))] else { continue }
             for name in draft.links {
-                if let j = byTitle[MemoryText.key(MemoryText.title(name))], i != j { edges.insert(MemoryEdge(nodes[i].id, nodes[j].id)) }
+                if let j = byTitle[MemoryText.key(MemoryText.title(name))], i != j, !cuts.contains(MemoryEdge(nodes[i].id, nodes[j].id)) { edges.insert(MemoryEdge(nodes[i].id, nodes[j].id)) }
             }
         }
         connectLinks(of: seen)
         return touched
     }
 
-    /// Passende Knoten zu einer Frage, beste zuerst. Leer, wenn nichts passt.
+    /// Passende Knoten zu einer Frage, beste zuerst, samt Nachbarn über alle Arten von Verbindungen. Leer, wenn nichts passt.
     public func relevant(to query: String, limit: Int) -> [MemoryNode] {
-        let wanted = Array(Set(MemoryText.terms(query))).sorted()
-        guard limit > 0, !wanted.isEmpty, !nodes.isEmpty else { return [] }
+        let byID = Dictionary(nodes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return MemoryWeb(graph: self).relevant(to: query, limit: limit).compactMap { byID[$0.id] }
+    }
 
-        var hits = Array(repeating: [Double](repeating: 0, count: wanted.count), count: nodes.count)
-        var frequency = [Double](repeating: 0, count: wanted.count)
-        for (n, node) in nodes.enumerated() {
-            let title = Set(MemoryText.terms(node.title)), text = Set(MemoryText.terms(node.text))
-            for (q, term) in wanted.enumerated() {
-                let inTitle = title.reduce(0) { max($0, MemoryText.similarity(term, $1)) }
-                let inText = text.reduce(0) { max($0, MemoryText.similarity(term, $1)) }
-                hits[n][q] = 3 * inTitle + inText
-                if hits[n][q] > 0 { frequency[q] += 1 }
+    // MARK: Vorschläge der KI
+
+    /// Nimmt Vorschläge an, außer getrennte und schon vorhandene. Gibt die Zahl der neuen zurück.
+    @discardableResult
+    public mutating func suggest(_ new: [MemoryGuess], checked seen: some Sequence<UUID>) -> Int {
+        var known = edges.union(cuts).union(guesses.map(\.edge)), added = 0
+        for g in new where g.edge.a != g.edge.b && known.insert(g.edge).inserted { guesses.append(g); added += 1 }
+        if guesses.count > 800 { guesses.removeFirst(guesses.count - 800) }
+        checked.formUnion(seen)
+        return added
+    }
+    /// Macht eine Trennung rückgängig.
+    public mutating func restore(_ link: WebLink) {
+        cuts.remove(link.edge)
+        switch link.origin {
+        case .hand: self.link(link.edge.a, link.edge.b)
+        case .guess: suggest([MemoryGuess(link.edge, reason: link.reason)], checked: [])
+        case .rule: break
+        }
+    }
+    public mutating func forgetGuesses() { guesses = []; checked = [] }
+
+    /// Nach einem Abgleich: Getrenntes bleibt getrennt.
+    public mutating func enforceCuts() { edges.subtract(cuts) }
+
+    /// Fakt aus dem Kennenlernen. Die neue Antwort ersetzt die alte, alles andere im Eintrag bleibt.
+    @discardableResult
+    public mutating func settle(_ draft: MemoryDraft, source: String, now: Date) -> UUID? {
+        guard let i = nodes.firstIndex(where: { MemoryText.key($0.title) == MemoryText.key(MemoryText.title(draft.title)) }) else {
+            let new = merge([draft], source: source, now: now).first
+            if let i = nodes.firstIndex(where: { $0.id == new }) { nodes[i].text = draft.text }
+            return new
+        }
+        if let end = draft.text.firstIndex(where: { ":?".contains($0) }) {
+            let lead = String(draft.text[...end])
+            // Auch mehrfach angehängte Antworten derselben Frage verschwinden.
+            while let found = nodes[i].text.range(of: lead) {
+                let rest = MemoryText.sentences(String(nodes[i].text[found.upperBound...])).dropFirst().joined(separator: " ")
+                nodes[i].text = (nodes[i].text[..<found.lowerBound] + rest).trimmingCharacters(in: .whitespacesAndNewlines)
             }
         }
-        // Seltene Wörter sagen mehr aus als häufige.
-        let weight = frequency.map { log(1 + Double(nodes.count) / max($0, 1)) }
-        let newest = nodes.map(\.touched).max()!
-        let direct = nodes.indices.map { n -> Double in
-            let base = zip(hits[n], weight).reduce(0) { $0 + $1.0 * $1.1 }
-            let days = newest.timeIntervalSince(nodes[n].touched) / 86_400
-            return base * (1 + 0.25 * exp(-days / 30))
-        }
-        var score = direct
-        let position = Dictionary(nodes.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { a, _ in a })
-        for e in edges {
-            guard let a = position[e.a], let b = position[e.b] else { continue }
-            score[a] = max(score[a], direct[a] + 0.3 * direct[b])
-            score[b] = max(score[b], direct[b] + 0.3 * direct[a])
-        }
-        return nodes.indices.filter { score[$0] > 0 }
-            .sorted { (score[$0], nodes[$0].touched, nodes[$1].title) > (score[$1], nodes[$1].touched, nodes[$0].title) }
-            .prefix(limit).map { nodes[$0] }
+        nodes[i].text += (nodes[i].text.isEmpty ? "" : " ") + draft.text
+        nodes[i].touched = max(nodes[i].touched, now)
+        checked.remove(nodes[i].id)
+        return nodes[i].id
     }
 }
 

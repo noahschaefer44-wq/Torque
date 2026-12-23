@@ -105,6 +105,12 @@ public enum KnowMeLogic {
 
     // MARK: Gedächtnis
 
+    /// Je Frage nur die letzte Antwort, an der Stelle der letzten.
+    public static func latest(_ answers: [KnowMeAnswer]) -> [KnowMeAnswer] {
+        var seen = Set<String>()
+        return answers.reversed().filter { seen.insert(MemoryText.words($0.question.text)).inserted }.reversed()
+    }
+
     /// Merksatz zur Antwort. nil bei leeren oder ausweichenden Antworten.
     public static func fact(from item: KnowMeAnswer) -> MemoryDraft? {
         let answer = PlanPrompt.clean(String(item.answer.prefix(300))).trimmingCharacters(in: CharacterSet(charactersIn: " ."))

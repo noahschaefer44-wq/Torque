@@ -14,7 +14,7 @@ public struct PromptParts: Equatable, Sendable {
 
     /// Anfänge, an denen ein neuer Abschnitt beginnt. Unbekannte Zeilen gehören zum Abschnitt davor und werden mit ihm neu geschickt.
     static let starts = ["Jetzt:", "Name des Nutzers:", "Aus dem Gedächtnis:", "Termine der nächsten", "Offene Aufgaben:", "Kalender:", "Serien:",
-                         "Heute ", "Geburtstag:", "Wetter", "Aus Dokumenten:", "Mails:", "Persönliche Daten"]
+                         "Heute ", "Geburtstag:", "Wetter", "Aus Dokumenten:", "Mails:", "Persönliche Daten", "Nicht beigelegt:"]
     /// Hier ist eine fehlende Zeile keine Änderung, sie passte nur nicht zur neuen Frage.
     static let additive = ["Aus dem Gedächtnis:", "Aus Dokumenten:"]
 

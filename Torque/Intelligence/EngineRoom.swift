@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import TorqueCore
 import UIKit
+import os
 
 /// Maschinenraum: Umschalter, Akku, Hitze und gemessenes Tempo der KI auf dem iPhone.
 @Observable @MainActor
@@ -172,4 +173,20 @@ final class EngineRoom {
     func loaded(_ id: String, seconds: Double) { speeds.loaded(id, seconds: seconds); save() }
     func forget(_ id: String) { speeds.forget(id); save() }
     private func save() { UserDefaults.standard.set(try? JSONEncoder().encode(speeds), forKey: Keys.speeds) }
+}
+
+/// Freier Speicher, wie iOS ihn dieser App noch zugesteht.
+enum FreeMemory {
+    /// Entladenes wird erst nach einem Moment wirklich frei, deshalb bis zu anderthalb Sekunden Geduld.
+    static func settles(above needed: Int) async -> Bool {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        for _ in 0..<15 {
+            if os_proc_available_memory() > needed { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return os_proc_available_memory() > needed
+        #endif
+    }
 }

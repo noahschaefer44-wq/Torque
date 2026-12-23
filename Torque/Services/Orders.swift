@@ -255,7 +255,7 @@ func withLimit<T: Sendable>(seconds: Double, _ work: @escaping @MainActor @Senda
             if let h = c.links.health { data.append("Heute \(h.steps) Schritte") }
         }
         if needs.contains(.memory) {
-            let known = c.memory.graph.relevant(to: o.task, limit: 6)
+            let known = await c.recall(o.task, limit: 6)
             if !known.isEmpty { data.append("Aus dem Gedächtnis:\n" + lines(known.map { "\($0.title): \($0.text.prefix(300))" })) }
         }
         if needs.contains(.news) {

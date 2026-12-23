@@ -364,7 +364,7 @@ private struct DrillScreen: View {
 }
 
 /// Watt mit Sprechtext daneben
-private struct WattSays: View {
+private struct DrillWatt: View {
     var drill: Drill
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
@@ -386,7 +386,7 @@ private struct SwipeDrill: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            WattSays(drill: drill).padding(.top, 8)
+            DrillWatt(drill: drill).padding(.top, 8)
             ZStack {
                 // Darunter liegt, was noch kommt
                 ForEach(0..<min(2, max(0, drill.queue.waiting.count - 1)), id: \.self) { i in

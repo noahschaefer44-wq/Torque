@@ -77,7 +77,7 @@ actor LiteModel {
         try control?.waitForTurn()
         guard let file = store.liteFile(id) else { throw ModelError.noWeights }
         unload()
-        guard os_proc_available_memory() > (vision ? 2_000_000_000 : 1_200_000_000) else { throw ModelError.notEnoughMemory }
+        guard await FreeMemory.settles(above: vision ? 2_000_000_000 : 1_200_000_000) else { throw ModelError.notEnoughMemory }
         try await start(id: id, path: file.path, vision: vision)
         if let reason = control?.reason { throw reason }
     }
@@ -219,8 +219,9 @@ actor LiteModel {
         onRead(SpeedBook.tokens(characters: characters) + images.count * Int(Self.imageTokens))
         try control.waitForTurn()
         // Den Task abzubrechen reicht nicht, das Modell rechnet sonst bis zum Ende weiter
-        control.onCancel { try? talk.cancel() }
-        defer { control.clearOnCancel() }
+        let ticket = control.onCancel { try? talk.cancel() }
+        defer { control.clearOnCancel(ticket) }
+        control.expect(within: Patience.seconds(.lite, .first, reading: SpeedBook.tokens(characters: characters) + images.count * 600))
 
         var raw = "", first: Date?, shown = false, lastUpdate = Date.distantPast
         let start = Date()
@@ -229,7 +230,7 @@ actor LiteModel {
                 if let reason = control.reason { throw reason }
                 let piece = chunk.toString
                 guard !piece.isEmpty else { continue }
-                if first == nil { first = Date() }
+                if first == nil { first = Date(); control.expect(within: Patience.seconds(.lite, .next)) } else { control.touch() }
                 raw += piece
                 guard Date().timeIntervalSince(lastUpdate) > 0.05 else { continue }
                 lastUpdate = Date()

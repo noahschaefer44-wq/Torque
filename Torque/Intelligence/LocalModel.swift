@@ -31,7 +31,10 @@ import os
 /// Das geladene MLX-Modell. Nutzt bewusst MLXLLM statt MLXVLM: Qwen 3.5 lädt dort ohne den Bildteil.
 actor LocalModel {
     static let isSupported = true
-    private static let promptBudget = 8192   // Token, damit der Cache klein und die Wartezeit kurz bleibt
+    /// Höchstens 8192 Token, damit die Wartezeit kurz bleibt. Je Token liegen grob 150 KB Cache im Speicher.
+    private static var promptBudget: Int { min(8192, max(1024, (os_proc_available_memory() - 600_000_000) / 150_000)) }
+    /// Darunter hört er lieber selbst auf, bevor iOS die App ohne Meldung beendet.
+    private static let leastFree = 220_000_000
 
     /// Das laufende Gespräch: was das Modell schon gelesen hat. Wird nur innerhalb von `perform` angefasst.
     private final class Shelf: @unchecked Sendable {
@@ -64,14 +67,16 @@ actor LocalModel {
         try control?.waitForTurn()
         unload()
         // Platz für die Gewichte plus Cache, sonst beendet iOS die App ohne Meldung
-        let needed = Int(Double(store.weightBytes(id)) * 0.85) + 400_000_000
-        guard os_proc_available_memory() > needed else { throw ModelError.notEnoughMemory }
+        let needed = Int(store.weightBytes(id)) + 700_000_000
 
         MLX.Memory.cacheLimit = 64 * 1024 * 1024
         let directory = store.directory(for: id)
+        // `loading` steht vor dem ersten Warten fest, sonst lädt eine zweite Anfrage dasselbe Modell doppelt
         let task = Task<ModelContainer, Error> {
+            guard await FreeMemory.settles(above: needed) else { throw ModelError.notEnoughMemory }
             do {
-                return try await LLMModelFactory.shared.loadContainer(from: directory, using: TokenizerFolderLoader())
+                // Ohne diese Klammer beendet MLX bei einem Fehler die ganze App
+                return try await withError { try await LLMModelFactory.shared.loadContainer(from: directory, using: TokenizerFolderLoader()) }
             } catch ModelFactoryError.unsupportedModelType(let type) {
                 throw ModelError.unsupported(type)
             } catch {
@@ -109,6 +114,8 @@ actor LocalModel {
                   onRead: @escaping @Sendable (Int) -> Void, onText: @escaping @Sendable (String) -> Void) async throws -> Generated {
         guard let container, loadedID == id else { throw BrainError.busy }
         defer { MLX.Memory.clearCache() }
+        // Ein aufgehobenes Gespräch ist weniger wert als Platz für diese Antwort
+        if os_proc_available_memory() < 900_000_000 { self.shelf = Shelf(); MLX.Memory.clearCache() }
         let shelf = shelf
         return try await container.perform { context in
             try Self.run(context, system: system, turns: turns, maxTokens: maxTokens, sampling: sampling, shelf: keeps ? shelf : nil, control: control, onRead: onRead, onText: onText)
@@ -139,11 +146,15 @@ actor LocalModel {
         if old == nil { tokens = try promptTokens(tokenizer, system: system, turns: turns) }
         onRead(tokens.count)
 
+        guard os_proc_available_memory() > leastFree * 2 else { throw BrainError.memory }
+        let hot = ProcessInfo.processInfo.thermalState.rawValue >= 2
         var parameters = GenerateParameters(maxTokens: maxTokens, temperature: sampling.temperature, topP: sampling.topP, topK: sampling.topK,
                                             repetitionPenalty: sampling.repetitionPenalty, repetitionContextSize: 64)
-        parameters.prefill.stepSize = 256   // kurze GPU-Blöcke, damit das Anhalten schnell greift
+        parameters.prefill.stepSize = hot ? 128 : 256   // kurze GPU-Blöcke, damit das Anhalten schnell greift
         let clock = StepClock()
         parameters.prefill.progress = { _, _ in
+            control.touch()
+            if os_proc_available_memory() < leastFree { control.cancel(BrainError.memory) }
             control.rest(after: clock.lap())
             control.waitUntilOpen()
             clock.restart()
@@ -158,6 +169,7 @@ actor LocalModel {
         return try withError { errors in
             defer { MLX.Stream.defaultStream.synchronize() }   // nichts mehr auf der GPU, bevor Speicher frei wird
             try control.waitForTurn()
+            control.expect(within: Patience.seconds(.mlx, .first, hot: hot))
             let start = Date()
             clock.restart()
             let cache = try old?.cache ?? context.model.newCache(parameters: parameters)
@@ -173,7 +185,8 @@ actor LocalModel {
                 guard let token = iterator.next() else { break }
                 // Auch das Endzeichen liegt jetzt schon im Cache
                 spoken.append(token)
-                if first == nil { first = Date() }
+                if first == nil { first = Date(); control.expect(within: Patience.seconds(.mlx, .next, hot: hot)) } else { control.touch() }
+                if spoken.count % 16 == 0, os_proc_available_memory() < leastFree { throw BrainError.memory }
                 if stops.contains(token) { break }
                 detokenizer.append(token: token)
                 if let piece = detokenizer.next() { raw += piece }

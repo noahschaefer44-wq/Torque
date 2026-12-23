@@ -132,6 +132,7 @@ struct WeatherNow: Sendable, Equatable {
     var symbol: String                    // SF-Symbol
     var text: String; var rainChance: Int; var place: String
     var rain: String?                     // Regen in der nächsten Stunde, fertig als Satz
+    var days: [ForecastDay] = []          // zehn Tage, heute zuerst
 }
 @MainActor protocol SystemProtocol: AnyObject {
     var vitals: Vitals { get }

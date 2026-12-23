@@ -34,8 +34,11 @@ final class RunControl: @unchecked Sendable {
     private let pace: Pace
     // Alles darunter geschützt durch gate.condition
     private var stored: Error?
-    private var action: (@Sendable () -> Void)?
+    private var actions: [Int: @Sendable () -> Void] = [:]
+    private var ticket = 0
     private var waited = false
+    private var lastSign = Date()
+    private var patience = 60.0
 
     init(gate: GPUGate, pace: Pace = Pace()) { self.gate = gate; self.pace = pace }
 
@@ -43,26 +46,52 @@ final class RunControl: @unchecked Sendable {
         gate.condition.lock()
         // Ein echter Abbruch gilt auch, wenn gerade nur gewechselt werden sollte
         if stored == nil || stored is Reroute { stored = reason }
-        let run = action
-        action = nil
+        let all = actions.values
+        actions = [:]
         gate.condition.broadcast()
         gate.condition.unlock()
-        run?()
+        for run in all { run() }
     }
 
     /// Für Laufzeiten, die sich nur über einen eigenen Aufruf anhalten lassen. Läuft höchstens einmal, nach einem Abbruch sofort.
-    func onCancel(_ run: @escaping @Sendable () -> Void) {
+    @discardableResult func onCancel(_ run: @escaping @Sendable () -> Void) -> Int {
         gate.condition.lock()
-        let late = stored != nil
-        action = late ? nil : run
+        ticket += 1
+        let mine = ticket, late = stored != nil
+        if !late { actions[mine] = run }
         gate.condition.unlock()
         if late { run() }
+        return mine
     }
 
-    func clearOnCancel() {
+    func clearOnCancel(_ ticket: Int) {
         gate.condition.lock()
-        action = nil
+        actions[ticket] = nil
         gate.condition.unlock()
+    }
+
+    /// Steuerung für einen einzelnen Versuch. Endet er vorzeitig, bleibt diese hier für den nächsten frei.
+    func leg() -> RunControl { RunControl(gate: gate, pace: pace) }
+
+    // MARK: Lebenszeichen
+
+    /// Ab jetzt darf es höchstens so lange still sein.
+    func expect(within seconds: Double) {
+        gate.condition.lock()
+        patience = seconds; lastSign = Date()
+        gate.condition.unlock()
+    }
+    func touch() {
+        gate.condition.lock()
+        lastSign = Date()
+        gate.condition.unlock()
+    }
+    /// Solange die App nicht vorne ist, darf es dauern.
+    var isOverdue: Bool {
+        gate.condition.lock()
+        defer { gate.condition.unlock() }
+        if !gate.isOpen { lastSign = Date() }
+        return stored == nil && Date().timeIntervalSince(lastSign) > patience
     }
 
     /// Nach einem Wechsel des Modells geht es mit derselben Steuerung weiter. false, wenn inzwischen richtig abgebrochen wurde.
@@ -122,7 +151,7 @@ struct Generated: Sendable {
 }
 
 enum BrainError: LocalizedError, Equatable {
-    case missing, background, tooLong, refused, language, busy, noTemplate, appleNotReady, empty, noPrivateModel, noVision, noPrivateVision, badImage, tooHot, saving, stumbled
+    case missing, background, tooLong, refused, language, busy, noTemplate, appleNotReady, empty, noPrivateModel, noVision, noPrivateVision, badImage, tooHot, saving, stumbled, silent, memory
 
     var errorDescription: String? {
         switch self {
@@ -140,8 +169,39 @@ enum BrainError: LocalizedError, Equatable {
         case .tooHot: "Das iPhone ist zu heiß. Ich halte an, bis es abgekühlt ist."
         case .saving: "Unter 40 % Akku ohne Ladekabel lasse ich lange Aufgaben liegen. Steck das iPhone an, dann geht es weiter."
         case .stumbled: "Das Modell ist mittendrin ausgestiegen. Versuch es noch mal."
+        case .silent: "Die KI hat zu lange geschwiegen. Stell die Frage noch mal oder nimm im Menü ein anderes Modell."
+        case .memory: "Der Arbeitsspeicher reicht gerade nicht. Schließ andere Apps oder nimm ein kleineres Modell."
         case .badImage: "Das Bild lässt sich nicht lesen."
         case .empty: "Es kam keine Antwort. Versuch es noch mal."
         }
+    }
+}
+
+/// Wartet auf das Ergebnis oder auf den Abbruch, je nachdem, was zuerst kommt.
+/// Eine Laufzeit, die nicht mehr reagiert, hält so nie die ganze App auf.
+@MainActor
+func raced<T: Sendable>(_ control: RunControl, _ work: @escaping @MainActor @Sendable () async throws -> T) async throws -> T {
+    let once = Once<T>()
+    return try await withCheckedThrowingContinuation { continuation in
+        once.arm(continuation)
+        let task = Task { @MainActor in
+            do { once.finish(.success(try await work())) } catch { once.finish(.failure(control.reason ?? error)) }
+        }
+        let ticket = control.onCancel {
+            task.cancel()
+            // Meist räumt die Laufzeit in dieser Zeit selbst auf und meldet sich
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2.5) { once.finish(.failure(control.reason ?? CancellationError())) }
+        }
+        Task { await task.value; control.clearOnCancel(ticket) }
+    }
+}
+
+private final class Once<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<T, Error>?
+    func arm(_ new: CheckedContinuation<T, Error>) { lock.withLock { continuation = new } }
+    func finish(_ result: Result<T, Error>) {
+        let waiting = lock.withLock { defer { continuation = nil }; return continuation }
+        waiting?.resume(with: result)
     }
 }

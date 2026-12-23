@@ -47,7 +47,7 @@ struct MeetScreen: View {
     private func take(_ text: String) {
         guard let q = question else { return }
         typing = false; own = ""; c.sounds.play(.shift); away.toggle()
-        if let fact = c.meet.answer(q, text) { c.learnAnswer(fact) }
+        if let fact = c.meet.answer(q, text) { c.memory.settle(fact) }
         question = c.meet.next()
         if question == nil { more() }
     }

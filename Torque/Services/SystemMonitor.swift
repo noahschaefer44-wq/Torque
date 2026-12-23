@@ -138,11 +138,11 @@ import UIKit
             URLQueryItem(name: "latitude", value: rough(spot.latitude)),
             URLQueryItem(name: "longitude", value: rough(spot.longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day"),
-            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
+            URLQueryItem(name: "daily", value: TorqueCore.Forecast.fields),
             URLQueryItem(name: "minutely_15", value: "precipitation"),
             URLQueryItem(name: "forecast_minutely_15", value: "5"),
             URLQueryItem(name: "timezone", value: "auto"),
-            URLQueryItem(name: "forecast_days", value: "1"),
+            URLQueryItem(name: "forecast_days", value: "10"),
         ]
         guard let target = url.url else { throw URLError(.badURL) }
         let (data, response) = try await URLSession.shared.data(for: URLRequest(url: target, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
@@ -153,7 +153,7 @@ import UIKit
         return WeatherNow(temperature: now, high: (f.daily.temperature_2m_max.first ?? nil) ?? now,
                           low: (f.daily.temperature_2m_min.first ?? nil) ?? now, symbol: look.symbol, text: look.text,
                           rainChance: (f.daily.precipitation_probability_max.first ?? nil) ?? 0, place: place,
-                          rain: rainLine((f.minutely_15?.precipitation ?? []).map { $0 ?? 0 }))
+                          rain: rainLine((f.minutely_15?.precipitation ?? []).map { $0 ?? 0 }), days: TorqueCore.Forecast.decode(data))
     }
     /// Fünf Viertelstunden ab jetzt. Unter 0,1 mm gilt als trocken.
     private nonisolated static func rainLine(_ mm: [Double]) -> String? {

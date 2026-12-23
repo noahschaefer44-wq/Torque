@@ -80,15 +80,17 @@ final class RadioVoice: @unchecked Sendable {
         let job = waiting.removeFirst()
         rendering = job
         job.lastSign = Date()
+        // Ausdrücklich nicht an den Hauptthread gebunden, iOS ruft auf fremden Threads zurück
+        let receive: @Sendable (AVAudioBuffer) -> Void = { [weak self] buffer in
+            // Sofort umrechnen, der Puffer gehört dem System
+            let pcm = buffer as? AVAudioPCMBuffer
+            let isEnd = pcm?.frameLength == 0
+            let copy = isEnd ? nil : pcm.flatMap(Self.floatCopy)
+            self?.queue.async { self?.received(copy, isEnd: isEnd, job: job) }
+        }
         DispatchQueue.main.async {
             guard self.isLive(job.run) else { self.queue.async { self.skip(job) }; return }
-            self.synthesizer.write(job.utterance) { [weak self] buffer in
-                // Sofort umrechnen, der Puffer gehört dem System
-                let pcm = buffer as? AVAudioPCMBuffer
-                let isEnd = pcm?.frameLength == 0
-                let copy = isEnd ? nil : pcm.flatMap(Self.floatCopy)
-                self?.queue.async { self?.received(copy, isEnd: isEnd, job: job) }
-            }
+            self.synthesizer.write(job.utterance, toBufferCallback: receive)
         }
         watch(job)
     }
@@ -137,7 +139,7 @@ final class RadioVoice: @unchecked Sendable {
 
     /// Je nach Stimme kommen ganze Zahlen oder Fließkomma. Die Engine will Fließkomma.
     private static func floatCopy(_ source: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: source.format.sampleRate, channels: 1),
+        guard source.format.sampleRate > 0, source.format.channelCount > 0, let format = AVAudioFormat(standardFormatWithSampleRate: source.format.sampleRate, channels: 1),
               let target = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: source.frameLength),
               let converter = AVAudioConverter(from: source.format, to: format) else { return nil }
         do { try converter.convert(to: target, from: source) } catch { return nil }
@@ -154,6 +156,9 @@ final class RadioVoice: @unchecked Sendable {
             return
         }
         let engine = AVAudioEngine()
+        // Ohne gültigen Ausgang (Anruf, Sitzung nicht aktiv) wirft AVFoundation beim Verbinden eine NSException, die Swift nicht fangen kann
+        let exit = engine.outputNode.outputFormat(forBus: 0)
+        guard exit.sampleRate > 0, exit.channelCount > 0, wanted.sampleRate > 0 else { throw Failure() }
         voice = AVAudioPlayerNode(); hiss = AVAudioPlayerNode(); blend = AVAudioMixerNode()
         let band = AVAudioUnitEQ(numberOfBands: 3), grit = AVAudioUnitDistortion()
         // Sprechfunk überträgt etwa 300 bis 3400 Hz
@@ -183,9 +188,12 @@ final class RadioVoice: @unchecked Sendable {
         }
         engine.prepare()
         try engine.start()
-        guard let noise = Self.noise(wanted) else { throw Failure() }
+        guard let noise = Self.noise(wanted) else { engine.stop(); throw Failure() }
         hiss.scheduleBuffer(noise, at: nil, options: .loops)
+        // Auch `play` wirft eine NSException, wenn die Engine inzwischen steht
+        guard engine.isRunning else { throw Failure() }
         hiss.play()
+        guard engine.isRunning else { throw Failure() }
         voice.play()
         self.engine = engine
         format = wanted

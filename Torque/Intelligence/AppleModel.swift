@@ -15,8 +15,11 @@ enum AppleModel {
         }
     }
 
-    static func generate(system: String, turns: [ChatTurn], maxTokens: Int, precise: Bool, control: RunControl,
+    static func generate(system: String, turns raw: [ChatTurn], maxTokens: Int, precise: Bool, control: RunControl,
                          onText: @escaping @Sendable (String) -> Void) async throws -> Generated {
+        // Unbeantwortete Fragen stehen sonst als zwei Fragen hintereinander im Verlauf, das ist dort nicht vorgesehen
+        let turns = TextTools.merged(raw)
+        guard turns.last?.role == .user else { throw BrainError.empty }
         // Deutsch braucht grob ein Token je 2,8 Zeichen. Passt es trotzdem nicht, einmal mit der Hälfte versuchen.
         let reply = min(maxTokens, 1500)
         let budget = Int(Double(4096 - reply - 150) * 2.8)
@@ -58,10 +61,11 @@ enum AppleModel {
         do {
             var answer = "", first: Date?
             let start = Date()
+            control.expect(within: Patience.seconds(.apple, .first))
             for try await snapshot in session.streamResponse(to: prompt, options: options) {
                 if let reason = control.reason { throw reason }
                 answer = snapshot.content
-                if first == nil, !answer.isEmpty { first = Date() }
+                if first == nil, !answer.isEmpty { first = Date(); control.expect(within: Patience.seconds(.apple, .next)) } else { control.touch() }
                 if !answer.isEmpty { onText(answer) }
             }
             if let reason = control.reason { throw reason }

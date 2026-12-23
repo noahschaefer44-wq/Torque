@@ -21,7 +21,7 @@ import TorqueCore
         switch LocalFiles.read([KnowMeAnswer].self, at: file) {
         case .locked: return
         case .missing: break
-        case .value(let found): answers = found + answers
+        case .value(let found): answers = KnowMeLogic.latest(found + answers)
         }
         isLoaded = true
     }
@@ -31,10 +31,10 @@ import TorqueCore
         (KnowMeLogic.next(after: answers) ?? extra.first).map { QuizQuestion(text: $0.text, options: $0.options, topic: $0.topic) }
     }
 
-    /// Merkt die Antwort im Verlauf und gibt den Merksatz zurück. Eine leere Antwort überspringt die Frage.
+    /// Merkt die Antwort im Verlauf, je Frage nur die letzte, und gibt den Merksatz zurück. Eine leere Antwort überspringt die Frage.
     func answer(_ q: QuizQuestion, _ text: String) -> MemoryDraft? {
         let item = KnowMeAnswer(question: KnowMeQuestion(text: q.text, options: q.options, topic: q.topic), answer: text)
-        answers.append(item)
+        answers = KnowMeLogic.latest(answers + [item])
         extra.removeAll { $0.text == q.text }
         save()
         return KnowMeLogic.fact(from: item)

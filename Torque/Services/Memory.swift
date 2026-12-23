@@ -16,6 +16,8 @@ import UIKit
     @ObservationIgnored private(set) var loaded = false
     /// Meldet nur Löschungen durch den Nutzer.
     @ObservationIgnored var onDelete: (([UUID]) -> Void)?
+    /// Meldet neue Einträge, damit Watt sie in Ruhe verknüpfen kann.
+    @ObservationIgnored var onGrow: (() -> Void)? = { Task { @MainActor in MemoryLinker.shared.noticed() } }
     @ObservationIgnored private var dirty = false
     @ObservationIgnored private var pending: Task<Void, Never>?
     /// Eine Schlange für alle Schreibvorgänge, damit nie ein alter Stand gewinnt.
@@ -54,6 +56,17 @@ import UIKit
         return ids
     }
 
+    /// Antwort aus dem Kennenlernen. Ersetzt die alte Antwort auf dieselbe Frage.
+    func settle(_ fact: MemoryDraft) { change { $0.settle(fact, source: "Kennenlernen", now: .now) } }
+    /// Vorschläge der KI. Gibt die Zahl der neuen Verbindungen zurück.
+    func suggest(_ guesses: [MemoryGuess], checked: [UUID]) -> Int {
+        var added = 0
+        change { added = $0.suggest(guesses, checked: checked) }
+        return added
+    }
+    func forgetGuesses() { change { $0.forgetGuesses() } }
+    func restore(_ link: WebLink) { change { $0.restore(link) } }
+
     /// Löscht alles, auch beiseitegelegte Dateien.
     func eraseAll() {
         pending?.cancel()
@@ -77,6 +90,7 @@ import UIKit
         var merged: [UUID] = []
         change {
             $0.apply(incoming, deleting: gone)
+            $0.enforceCuts()
             if !incoming.isEmpty { merged = $0.mergeDuplicates() }
         }
         return merged
@@ -89,7 +103,9 @@ import UIKit
         var next = graph
         edit(&next)
         guard next != graph else { return }
+        let grown = next.nodes.count > graph.nodes.count
         graph = next
+        if grown { onGrow?() }
         revision += 1
         dirty = true
         pending?.cancel()
@@ -125,7 +141,7 @@ import UIKit
         let early = graph
         graph = stored
         for node in early.nodes { graph.upsert(node) }
-        for edge in early.edges { graph.link(edge.a, edge.b) }
+        for edge in early.edges where !stored.cuts.contains(edge) { graph.link(edge.a, edge.b) }
         revision += 1
     }
 

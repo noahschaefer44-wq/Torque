@@ -21,7 +21,59 @@ function agent(script, seconds = 130) {
     send1(text + `R ${id}\n`);
   });
 }
+// Helfer im Gast. „los“ startet eine Datei in der Shell des Nutzers und meldet Anfang und Ende über eine Steuerfolge, die xterm nicht zeigt.
+const tools = {
+  los: `#!/bin/bash
+id=$(cat /tmp/los.id 2>/dev/null); rm -f /tmp/los.id
+if [ -n "$id" ] || { [ ! -e "$1" ] && [ -e "/ablage/$1" ]; }; then cd /ablage; fi
+if [ -n "$id" ]; then case "$1" in */*) cd "\${1%/*}"; set -- "\${1##*/}" "\${@:2}" ;; esac; fi
+[ $# -gt 0 ] || { echo "los datei.py startet ein Programm aus /ablage"; exit 1; }
+export PYTHONDONTWRITEBYTECODE=1
+trap : INT
+printf '\\e]777;a;%s\\a' "$id"
+case "$1" in
+  +*) apk add -U "\${@#+}" ;;
+  *.py) python3 "$@" ;;
+  *) bash "$@" ;;
+esac
+c=$?
+printf '\\e]777;e;%s;%s\\a' "$id" "$c"
+exit $c
+`,
+  // Prüft ohne Ausführen: Syntax, fehlende Module, liest es Eingaben? Ohne Importe, weil jeder im Emulator Zeit kostet.
+  "torque-pruefen": `#!/usr/bin/python3
+import sys
+f = sys.argv[1]
+try:
+    s = open(f, encoding="utf-8").read(); t = compile(s, f, "exec", 1024); compile(s, f, "exec")
+except (SyntaxError, ValueError) as e:
+    print("syntax", getattr(e, "lineno", 0) or 0, getattr(e, "msg", None) or e, sep="\\t"); sys.exit(0)
+print("zeilen", s.count("\\n") + 1, sep="\\t")
+names, stack, reads = {}, [(t, False)], False
+while stack:
+    n, soft = stack.pop(); k = type(n).__name__
+    if k == "Import":
+        for a in n.names: names[a.name.split(".")[0]] = names.get(a.name.split(".")[0], True) and soft
+    elif k == "ImportFrom" and not n.level: names[n.module.split(".")[0]] = names.get(n.module.split(".")[0], True) and soft
+    elif k == "Name" and n.id == "input" or k == "Attribute" and n.attr == "stdin": reads = True
+    soft = soft or k == "Try" and bool(n.handlers)
+    for x in getattr(n, "_fields", ()):
+        v = getattr(n, x, None)
+        for c in v if isinstance(v, list) else [v]:
+            if hasattr(c, "_fields"): stack.append((c, soft))
+if reads: print("eingabe")
+where = [f.rpartition("/")[0] or "."] + sys.path[1:]
+for m, soft in names.items():
+    if soft or m in sys.builtin_module_names: continue
+    if m in ("tkinter", "turtle") or not any(getattr(p, "find_spec", None) and p.find_spec(m, where) for p in sys.meta_path): print("fehlt", m, sep="\\t")
+`
+};
 const quote = s => "'" + s.replace(/'/g, `'\\''`) + "'";
+
+// Vordergrund der Shell: g ist die Gruppe der Shell selbst, t die Gruppe, der das Terminal gerade gehört.
+const front = `read -r _ _ _ _ g _ _ t _ < /proc/$(pgrep -o -f 'bash --login')/stat`;
+const plain = s => s.replace(/\x1b\][^\x07]*\x07/g, "").replace(/\x1b\[[0-?]*[ -\/]*[@-~]/g, "").replace(/\x1b./g, "").replace(/\r+\n/g, "\n").replace(/[^\n]*\r/g, "").replace(/[^\n]\x08/g, "").replace(/[\x00-\x08\x0b-\x1f]/g, "");
+let job = null;
 
 const machine = {
   async boot({ files = [], net = "" } = {}) {
@@ -33,8 +85,8 @@ const machine = {
       autostart: true, disable_keyboard: true, disable_mouse: true, disable_speaker: true
     });
     vm.add_listener("serial0-output-byte", b => {
-      out.push(b);
-      if (!flushing) { flushing = true; setTimeout(() => { flushing = false; term.write(Uint8Array.from(out)); out = [] }, 12) }
+      out.push(b); if (job) job.raw.push(b);
+      if (!flushing) { flushing = true; setTimeout(() => { flushing = false; term.write(Uint8Array.from(out)); out = []; if (job) this.watch() }, 12) }
     });
     vm.add_listener("serial1-output-byte", b => {
       if (b === 10) { this.answer(line.trim()); line = "" } else line += String.fromCharCode(b);
@@ -43,6 +95,7 @@ const machine = {
     ready = true;
     send1(`T ${Math.floor(Date.now() / 1000)}\nG 0\n`);
     await this.put(files);
+    await agent(Object.entries(tools).map(([n, t]) => `echo ${b64(enc.encode(t))} | base64 -d > /usr/local/bin/${n}; chmod 755 /usr/local/bin/${n}`).join("\n"));
     this.size();
     await this.save(true);   // nur merken, die Dateien liegen ja schon auf dem iPhone
     send0("\f");
@@ -59,11 +112,62 @@ const machine = {
     if (dirs.length) await agent("mkdir -p " + dirs.map(quote).join(" "));
     for (const f of files) await vm.create_file(f.path, unb64(f.data));
   },
-  /// Skript der KI, läuft neben der Shell des Nutzers
-  async run(tag, script) {
-    try { const r = await agent(script); post({ kind: "done", tag, code: r.code, text: r.text }) }
-    catch (e) { post({ kind: "done", tag, code: 124, text: String(e.message) }) }
+  /// Legt eine Datei ab. Erst daneben, dann umbenannt, damit nie eine halbe liegen bleibt.
+  async store(path, text) {
+    const to = quote("/ablage/" + path), part = quote("/ablage/" + path + ".teil");
+    const r = await agent(`mkdir -p "$(dirname ${to})" && base64 -d > ${part} <<'E' && mv -f ${part} ${to}\n${b64(enc.encode(text)).replace(/.{76}/g, "$&\n")}\nE`);
+    if (r.code) throw new Error(r.text || "Ablegen ging nicht");
     this.save();
+  },
+  /// Kurzer Auftrag ohne Abgleich der Dateien
+  async ask(tag, script) {
+    try { const r = await agent(script, 60); post({ kind: "done", tag, code: r.code, text: r.text }) }
+    catch (e) { post({ kind: "done", tag, code: 124, text: String(e.message) }) }
+  },
+  /// Startet in der sichtbaren Shell, der Nutzer kann also tippen. `what` ist eine Datei in /ablage oder +paket.
+  async launch(tag, what) {
+    const fail = (code, text) => { if (job?.tag === tag) job = null; post({ kind: "done", tag, code, text, refused: true }) };
+    for (let i = 0; job?.stop && i < 60; i++) await new Promise(r => setTimeout(r, 100));   // das vorige Programm endet gerade
+    if (job) return post({ kind: "done", tag, code: 125, refused: true, text: "Es läuft noch ein Programm." });
+    job = { tag, raw: [], started: false, waits: false, quiet: 0, stop: false }; const mine = job;
+    try {
+      const r = await agent(`${front}\nif [ "$g" = "$t" ]; then echo ${tag} > /tmp/los.id; else cat /proc/$t/comm; exit 9; fi`, 30);
+      if (job !== mine) return;
+      if (mine.stop) { job = null; return post({ kind: "done", tag, code: 130, text: "" }) }
+      if (r.code) return fail(126, `Im Terminal läuft noch „${r.text.trim()}“. Beende das zuerst.`);
+      mine.raw = []; term.scrollToBottom();
+      send0("\x05\x15los " + what.map(w => /^[\w.+\/-]+$/.test(w) ? w : quote(w)).join(" ") + "\n");
+      setTimeout(() => { if (job === mine && !mine.started) fail(127, "Das Terminal antwortet nicht.") }, 25000);
+    } catch (e) { fail(124, String(e.message)) }
+  },
+  /// Sucht in der Ausgabe nach Anfang und Ende und merkt, wenn das Programm auf Eingabe wartet.
+  watch() {
+    const j = job; if (!j) return; clearTimeout(j.quiet);
+    let text = utf8.decode(Uint8Array.from(j.raw));
+    if (!j.started) {
+      const a = `\x1b]777;a;${j.tag}\x07`, i = text.indexOf(a); if (i < 0) return;
+      j.started = true; text = text.slice(i + a.length); j.raw = [...enc.encode(text)];
+      post({ kind: "run", tag: j.tag, waits: false });
+      if (j.stop) { j.stop = false; this.stop() }
+    }
+    const m = text.match(/\x1b\]777;e;([^;\x07]*);(\d+)\x07/);
+    if (m && m[1] === j.tag) { job = null; clearInterval(j.kill); post({ kind: "done", tag: j.tag, code: j.stop ? 130 : +m[2], text: plain(text.slice(0, m.index)) }); this.save(); return }
+    if (j.raw.length > 80000) j.raw = j.raw.slice(-40000);
+    if (j.waits) { j.waits = false; post({ kind: "run", tag: j.tag, waits: false }) }
+    j.quiet = setTimeout(() => this.waits(j), 500);
+  },
+  async waits(j) {
+    if (job !== j || j.waits) return;
+    const r = await agent(`${front}\nfor c in $(cat /proc/$t/task/$t/children); do cat /proc/$c/wchan; echo; done`, 30).catch(() => null);
+    if (job !== j || !r) return;
+    if (/wait_woken|n_tty_read|do_select|poll/.test(r.text)) { j.waits = true; post({ kind: "run", tag: j.tag, waits: true, text: plain(utf8.decode(Uint8Array.from(j.raw))).split("\n").pop() }) }
+    else j.quiet = setTimeout(() => this.waits(j), 1500);
+  },
+  /// Erst höflich, dann mit Nachdruck. Trifft nur das Programm, die Shell bleibt.
+  stop() {
+    const j = job; if (!j || j.stop) return; j.stop = true; if (!j.started) return;
+    send0("\x03"); let n = 0;
+    j.kill = setInterval(() => { if (job !== j) return clearInterval(j.kill); agent(`${front}\n[ "$g" = "$t" ] || for c in $(cat /proc/$t/task/$t/children); do kill -${n++ ? 9 : 15} $c; done`, 20).catch(() => { }) }, 1500);
   },
   /// Geänderte Dateien aus /ablage an die App geben
   known: new Map(), saving: false,
@@ -96,7 +200,6 @@ const machine = {
   },
   size() { fit.fit(); if (ready) agent(`stty -F /dev/ttyS0 cols ${term.cols} rows ${term.rows}`).catch(() => { }) },
   type(text) { send0(text) },
-  print(text) { term.write(text.replace(/\x1b/g, "").replace(/\r?\n/g, "\r\n")) },
   tint(color) { term.options.theme = { ...term.options.theme, cursor: color } },
   pause() { vm?.stop() },
   async resume() { if (!vm) return; await vm.run(); send1(`T ${Math.floor(Date.now() / 1000)}\n`) }

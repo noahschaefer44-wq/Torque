@@ -55,6 +55,8 @@ extension Conductor {
             if chat.title.isEmpty { chat.title = String((text.isEmpty ? files.first?.name ?? "Datei" : text).prefix(48)) }
         }
         keep()
+        // Rechnen, Wetter und Fragen zur App selbst beantwortet Torque ohne KI
+        if files.isEmpty, let fixed = fixedAnswer(text) { showChat(); reply(fixed.text, personal: false, aloud: fixed.aloud); return }
         switch intent {
         case .plan: makePlan(from: text)
         case .journal:
@@ -67,6 +69,13 @@ extension Conductor {
         case .mail: showChat(); answer(withMail: true)
         case .chat: showChat(); answer(withMail: false)
         }
+    }
+    private func fixedAnswer(_ text: String) -> QuickFacts.Answer? {
+        let now = AppHelp.State(mailConnected: mail.signedIn, calendar: agenda.access, linux: true, webSearch: WebTool.allCases.contains { extensions.isInstalled($0.rawValue) },
+                                images: brain.canSeeImages, online: NetGate.shared.allowed)
+        if let help = AppHelp.answer(text, now) { return .init(text: help) }
+        if let w = system.weather, let sky = Forecast.answer(text, days: w.days, place: w.place, now: Date()) { return .init(text: sky) }
+        return QuickFacts.answer(text)
     }
     private func showChat() { if deep == .voice { return }; if page != .chat || deep != nil { open(.chat) } }
 
@@ -105,7 +114,7 @@ extension Conductor {
         job = Task {
             do {
                 if withMail, mail.signedIn, mail.threads.isEmpty { try? await mail.refresh() }
-                let known = sees && instead == nil ? memory.graph.relevant(to: asked, limit: 8) : []
+                let known = sees && instead == nil ? await recall(asked, limit: 8) : []
                 recalled = Set(known.map(\.id))
                 let system = systemPrompt(asked: asked, withMail: withMail, known: known, personal: sees)
                 let messages: [ChatTurn]
@@ -133,6 +142,10 @@ extension Conductor {
             } catch {
                 if Task.isCancelled { return }
                 live = ""; step = nil
+                if !(error is CancellationError) {
+                    withAnimation(.torque) { chat.messages.append(ChatMessage(role: .assistant, text: error.localizedDescription, pose: .worry)) }
+                    keep()
+                }
                 fail(error)
             }
         }
@@ -141,6 +154,7 @@ extension Conductor {
 
     private func finish(_ raw: String, withMail: Bool, personal: Bool) {
         var (text, cards) = Blocks.split(raw)
+        if text.isEmpty, cards.isEmpty { text = "Dazu kam keine brauchbare Antwort. Frag noch mal, gern etwas anders." }
         if personal {
             // Karten zu dem, was die Antwort wirklich nennt
             let low = text.lowercased(), now = Date()
@@ -185,6 +199,7 @@ extension Conductor {
         if let h = links.health { s += "\nHeute \(h.steps) Schritte" + (h.sleepHours.map { ", Schlaf \($0.formatted(.number.locale(.de).precision(.fractionLength(1)))) Stunden" } ?? "") }
         if let b = links.birthdays.first, b.next.timeIntervalSince(now) < 14 * 86_400 { s += "\nGeburtstag: \(b.name) am \(b.next.formatted(.dateTime.locale(.de).day().month(.wide)))" }
         if let w = system.weather { s += "\nWetter \(w.place): \(Int(w.temperature.rounded())) Grad, \(w.text), heute \(Int(w.low.rounded())) bis \(Int(w.high.rounded())), Regen \(w.rainChance) %" }
+        if let w = system.weather, !w.days.isEmpty { s += "\n" + Forecast.prompt(w.days, now: now) }
         let found = asked.count > 8 ? documents.passages(for: asked, in: nil, limit: 3) : []
         if !found.isEmpty { s += "\nAus Dokumenten:\n" + found.map { "\($0.document.title): \($0.text.prefix(600))" }.joined(separator: "\n") }
         if withMail {
@@ -253,20 +268,18 @@ extension Conductor {
 
     /// Führt Code aus einer Antwort in Linux aus und schaltet dafür auf die Röhre um.
     func run(_ source: String, language: String, message: UUID) {
-        let script: String
+        let kind: ScriptFile.Language
         switch language.lowercased() {
-        case "python", "py", "python3": script = "cat > /tmp/torque.py <<'TORQUE_ENDE'\n\(source)\nTORQUE_ENDE\npython3 /tmp/torque.py"
-        case "bash", "sh", "shell", "": script = source
+        case "python", "py", "python3": kind = .python
+        case "bash", "sh", "shell", "": kind = .shell
         default: say("Linux hat hier nur Python und Shell."); return
         }
         open(.terminal)
-        runQuietly { [self] in
-            let name = language.lowercased().hasPrefix("py") ? "python3 torque.py" : "sh"
-            let r = try await runInLinux(script, shown: name)
+        guard script?.busy != true else { say("Im Linux läuft noch etwas."); return }
+        runCode(source, language: kind, wish: chat.title) { [self] text in
             if let i = chat.messages.firstIndex(where: { $0.id == message }), let k = chat.messages[i].cards.firstIndex(where: { if case .code(_, let s, _) = $0 { s == source } else { false } }) {
-                chat.messages[i].cards[k] = .code(language: language, source: source, output: r.text); keep()
+                chat.messages[i].cards[k] = .code(language: language, source: source, output: text); keep()
             }
-            try await explain(wish: chat.title, r)
         }
     }
 
@@ -302,7 +315,6 @@ extension Conductor {
     // MARK: Kennenlernen
 
     /// Merkt sich eine Antwort aus dem Quiz ohne Umweg über die KI.
-    func learnAnswer(_ fact: MemoryDraft) { _ = memory.merge([fact], source: "Kennenlernen") }
 }
 
 /// Trennt den lesbaren Text einer Antwort von Code, Diagrammen und Knöpfen.

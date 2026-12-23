@@ -7,7 +7,13 @@ import WebKit
 @Observable @MainActor final class LinuxBox: NSObject {
     enum State: Equatable { case off, starting, ready, failed(String) }
     private(set) var state = State.off
-    struct Output: Sendable { var code: Int; var text: String }
+    struct Output: Sendable { var code: Int; var text: String; var refused = false }
+
+    /// Programm, das gerade in der sichtbaren Shell läuft
+    private(set) var running = false
+    /// Es wartet auf eine Eingabe. `question` ist seine letzte Zeile.
+    private(set) var waits = false
+    private(set) var question = ""
 
     @ObservationIgnored private(set) var web: WKWebView?
     @ObservationIgnored private var waiting: [String: CheckedContinuation<Output, Error>] = [:]
@@ -38,17 +44,52 @@ import WebKit
         if let url = URL(string: "\(LinuxAssets.scheme)://app/index.html") { view.load(URLRequest(url: url)) }
     }
 
-    /// Führt ein Skript neben der Shell des Nutzers aus.
-    func run(_ script: String) async throws -> Output {
+    /// Kurzer Handgriff neben der Shell des Nutzers, ohne Eingabe
+    func ask(_ script: String) async throws -> Output { try await order("machine.ask(tag, script)", ["script": script]) }
+
+    /// Startet eine Datei aus dem Ordner oder installiert („+paket“), sichtbar in der Shell. Der Nutzer kann tippen.
+    func launch(_ what: [String]) async throws -> Output {
+        defer { running = false; waits = false; question = "" }
+        let out = try await withTaskCancellationHandler { try await order("machine.launch(tag, what)", ["what": what]) } onCancel: { Task { @MainActor in self.interrupt() } }
+        if out.refused { throw Problem(out.text) }
+        return out
+    }
+    func interrupt() { call("machine.stop()", [:]) }
+
+    /// Legt eine Textdatei in den Ordner, ohne Umweg über Shell-Text.
+    func store(_ name: String, _ text: String) async throws {
+        try await ready()
+        guard let web else { throw Problem("Linux ist nicht gestartet.") }
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+            web.callAsyncJavaScript("await machine.store(path, text)", arguments: ["path": name, "text": text], in: nil, in: .page) { result in
+                switch result { case .success: c.resume(); case .failure: c.resume(throwing: Problem("\(name) ließ sich nicht ablegen.")) }
+            }
+        }
+    }
+
+    /// Programme im Ordner, neueste zuerst
+    static func scripts() -> [URL] {
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        let all = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: .skipsHiddenFiles)) ?? []
+        func date(_ u: URL) -> Date { (try? u.resourceValues(forKeys: Set(keys)))?.contentModificationDate ?? .distantPast }
+        return all.filter { ["py", "sh"].contains($0.pathExtension.lowercased()) }.sorted { date($0) > date($1) }
+    }
+    static func names() -> [String] { ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []).map(\.lastPathComponent) }
+
+    private func ready() async throws {
         if state != .ready {
             start()
             for _ in 0..<300 where state == .starting { try await Task.sleep(for: .milliseconds(100)) }
         }
         guard state == .ready else { throw Problem("Linux ist nicht gestartet.") }
+    }
+    private func order(_ js: String, _ args: [String: Any]) async throws -> Output {
+        try await ready()
+        try Task.checkCancellation()
         let tag = UUID().uuidString
         return try await withCheckedThrowingContinuation { c in
             waiting[tag] = c
-            call("machine.run(tag, script)", ["tag": tag, "script": script])
+            call(js, args.merging(["tag": tag]) { a, _ in a }) { [weak self] why in self?.waiting.removeValue(forKey: tag)?.resume(throwing: Problem("Linux hat nicht reagiert: \(why)")) }
         }
     }
     func type(_ text: String) { call("machine.type(text)", ["text": text]) }
@@ -66,8 +107,6 @@ import WebKit
         let size = [11, 14.667, 18.333][min(2, max(0, text))]
         call("machine.tube.look(a, b, c, size)", ["a": [tint.x, tint.y, tint.z].map(Double.init), "b": [hot.x, hot.y, hot.z].map(Double.init), "c": curve, "size": size])
     }
-    /// Schreibt auf den Schirm, ohne es der Shell zu geben.
-    func print(_ text: String) { call("machine.print(text)", ["text": text]) }
 
     private func call(_ js: String, _ args: [String: Any], failed: ((String) -> Void)? = nil) {
         web?.callAsyncJavaScript(js, arguments: args, in: nil, in: .page) { result in
@@ -89,7 +128,10 @@ import WebKit
         case "ready": state = .ready
         case "done":
             guard let tag = m["tag"] as? String, let c = waiting.removeValue(forKey: tag) else { return }
-            c.resume(returning: Output(code: m["code"] as? Int ?? 1, text: m["text"] as? String ?? ""))
+            c.resume(returning: Output(code: m["code"] as? Int ?? 1, text: m["text"] as? String ?? "", refused: m["refused"] as? Bool ?? false))
+        case "run":
+            running = true; waits = m["waits"] as? Bool ?? false
+            question = waits ? (m["text"] as? String ?? "").trimmingCharacters(in: .whitespaces) : ""
         case "files":
             let changed = (m["changed"] as? [[String: String]] ?? []).compactMap { f in f["path"].flatMap { p in f["data"].map { (p, $0) } } }
             let gone = m["gone"] as? [String] ?? []
@@ -98,7 +140,7 @@ import WebKit
         }
     }
     private func stopped(_ why: String) {
-        state = .failed(why)
+        state = .failed(why); running = false; waits = false
         let open = waiting; waiting = [:]
         for c in open.values { c.resume(throwing: Problem(why)) }
     }

@@ -13,7 +13,7 @@ public enum Router {
         if has([" merk dir", " merke dir", " merk es dir"]) { return .remember }
         if !asks, has([" tagebuch"]) { return .journal }
         if has([" trag ", " trage ", " eintragen", " plane ", " plan mir", " plan meinen", " einplanen", " erinner mich", " erinnere mich", " leg einen termin", " neuer termin", " termine: "]) { return .plan }
-        if has([" mails ", " mail ", " e mail", " postfach", " gmail"]) { return .mail }
+        if has([" mails ", " mail ", " emails ", " email ", " e mail", " postfach", " gmail"]) { return .mail }
         // „Morgen 9 Uhr Zahnarzt, danach einkaufen“ ohne Befehlswort
         let when = has([" morgen ", " heute ", " übermorgen ", " montag ", " dienstag ", " mittwoch ", " donnerstag ", " freitag ", " samstag ", " sonntag "])
         let clock = t.range(of: " [0-9]{1,2}(:[0-9]{2})?( uhr | )", options: .regularExpression) != nil && has([" uhr ", ":"])

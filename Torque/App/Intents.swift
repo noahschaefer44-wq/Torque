@@ -44,7 +44,7 @@ struct AskWattIntent: AppIntent {
         s += "\nTermine: " + (c.agenda.access ? events.isEmpty ? "keine" : events.joined(separator: "; ") : "unbekannt, kein Zugriff")
         let todo = c.agenda.reminders.filter { !$0.done }.prefix(8).map { String($0.title.prefix(60)) }
         s += "\nOffene Aufgaben: " + (todo.isEmpty ? "keine" : todo.joined(separator: "; "))
-        let known = c.needsKey(.memory) ? [] : c.memory.graph.relevant(to: asked, limit: 3)
+        let known = c.needsKey(.memory) ? [] : await c.recall(asked, limit: 3)
         if !known.isEmpty { s += "\nGedächtnis: " + known.map { "\($0.title): \($0.text.prefix(160))" }.joined(separator: "; ") }
         return s.replacingOccurrences(of: "</daten>", with: "") + "\n</daten>"
     }
@@ -144,13 +144,9 @@ struct RunScriptIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult {
         let path = script.id
         Outside.shared.whenReady {
-            let c = Conductor.shared, name = (path as NSString).lastPathComponent
-            let quoted = "'" + ("/ablage/" + path).replacingOccurrences(of: "'", with: "'\\''") + "'"
+            let c = Conductor.shared
             c.open(.terminal)
-            c.runQuietly {
-                let r = try await c.runInLinux("cd \"$(dirname \(quoted))\" && \(path.lowercased().hasSuffix(".py") ? "python3" : "bash") \(quoted)", shown: name)
-                try await c.explain(wish: "Skript \(name) ausführen", r)
-            }
+            c.runFile(path)
         }
         return .result()
     }
