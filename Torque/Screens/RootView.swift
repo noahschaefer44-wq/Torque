@@ -8,6 +8,7 @@ struct RootView: View {
     var body: some View {
         ZStack {
             CoreView(driver: c.driver, active: phase == .active && !tubeOnly, calm: c.welcomed && c.module != .home && c.module != .voice)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { c.driver.screen = $0 }
                 .ignoresSafeArea()
             if !c.welcomed {
                 WelcomeScreen().modifier(Stage()).transition(.deep).opacity(c.booted ? 1 : 0)
@@ -32,7 +33,6 @@ struct RootView: View {
         .environment(\.accent, c.accent)
         .tint(c.accent)
         .preferredColorScheme(.dark)
-        .onGeometryChange(for: CGSize.self) { _ in UIScreen.main.bounds.size } action: { c.driver.screen = $0 }
         .onChange(of: calm, initial: true) { c.driver.reduceMotion = calm }
         .onChange(of: phase) { _, new in
             if new == .active { Task { await c.becameActive() } } else if new == .background { c.becameInactive() }

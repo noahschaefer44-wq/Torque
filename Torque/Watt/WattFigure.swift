@@ -14,14 +14,13 @@ struct WattFigure: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: calm)) { t in
-            let now = t.date
-            Canvas(rendersAsynchronously: true) { g, size in
+            let pose = motion(t.date), base = tint ?? accent
+            Canvas { g, size in
                 let k = min(size.width / 400, size.height / 520)
                 g.translateBy(x: (size.width - 400 * k) / 2, y: size.height - 520 * k)
                 g.scaleBy(x: k, y: k)
-                let base = tint ?? accent
                 WattDrawing(ink: Color(red: 0.08, green: 0.045, blue: 0.02), paper: base.mix(with: .white, by: 0.38), half: base.mix(with: .black, by: 0.28), linen: base.mix(with: .white, by: 0.78),
-                            m: motion(now)).draw(&g)
+                            m: pose).draw(&g)
             }
         }
         .scaleEffect(x: facingLeft ? -1 : 1)
