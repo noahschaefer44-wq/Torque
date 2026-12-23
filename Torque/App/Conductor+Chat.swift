@@ -124,6 +124,7 @@ extension Conductor {
                     messages = read.turns; readNote = read.note
                 }
                 let images = (last?.attachments ?? []).filter { $0.kind == .image }.map { chats.folder.appending(path: $0.file) }
+                if voiceOn { speaker.warm() }
                 let stream = instead == nil && !hasFiles
                     ? extensions.answer(question: asked, system: system, messages: messages, maxTokens: length, personal: sees, confirm: { [weak self] in await self?.ask($0) ?? false }, onStep: { [weak self] t in withAnimation(.quick) { self?.step = t } }, images: images)
                     : brain.run(BrainRequest(task: images.isEmpty ? .chat : .vision, system: system, messages: messages, images: images, maxTokens: length, personal: true))

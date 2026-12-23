@@ -1,10 +1,10 @@
 import AVFoundation
 import Observation
 
-/// Liest Antworten mit der besten installierten deutschen Stimme vor.
+/// Liest Antworten vor: mit Watts eigener Stimme, und solange die nicht geladen ist, mit der besten Männerstimme von iOS.
 @Observable @MainActor
 final class Speaker: SpeakerProtocol {
-    /// Setzt der Conductor. Steuert hier nur den Funkeffekt, ob überhaupt gesprochen wird, prüft er selbst.
+    /// Setzt der Conductor. Steuert hier nur das Knacken, ob überhaupt gesprochen wird, prüft er selbst.
     var persona = Persona()
     private(set) var level: Float = 0
     private(set) var isSpeaking = false
@@ -26,10 +26,12 @@ final class Speaker: SpeakerProtocol {
 
     // Funk
     @ObservationIgnored private var radioVoice: RadioVoice?
-    @ObservationIgnored private var onRadio = false        // diese Antwort läuft über Funk
+    @ObservationIgnored private var onRadio = false        // diese Antwort läuft über den eigenen Abspieler
+    @ObservationIgnored private var own = false            // und zwar mit Watts eigener Stimme
+    @ObservationIgnored private var ownFailures = 0
     @ObservationIgnored private var signingOff: Date?
     @ObservationIgnored private var reroutes = 0
-    @ObservationIgnored private var radioFailures = 0      // nach zwei Ausfällen bis zum Neustart ohne Funk
+    @ObservationIgnored private var radioFailures = 0      // nach zwei Ausfällen bis zum Neustart direkt über iOS
 
     // Mitsprechen beim Streamen
     @ObservationIgnored private var streamed = ""
@@ -75,6 +77,9 @@ final class Speaker: SpeakerProtocol {
         if finished { endStream() }
     }
 
+    /// Watts Stimme schon laden, während die KI noch nachdenkt.
+    func warm() { if ownFailures < 2, VoiceShelf.shared.usesOwn { VoiceEngine.shared.warm() } }
+
     func stop() {
         // Der Rest einer noch laufenden Antwort bleibt auch stumm
         muted = streamOpen
@@ -106,7 +111,11 @@ final class Speaker: SpeakerProtocol {
     private func say(_ sentences: [String]) {
         let voice = VoiceShelf.shared.voice
         // Der Wechsel gilt ab der nächsten Antwort, nicht mitten im Satz
-        if !isSpeaking { onRadio = persona.radio && radioFailures < 2; reroutes = 0 }
+        if !isSpeaking {
+            onRadio = radioFailures < 2
+            own = onRadio && ownFailures < 2 && VoiceShelf.shared.usesOwn
+            reroutes = 0
+        }
         for sentence in sentences {
             let text = TextTools.speakable(sentence)
             guard !text.isEmpty else { continue }
@@ -134,7 +143,7 @@ final class Speaker: SpeakerProtocol {
     }
 
     private func utter(_ utterance: AVSpeechUtterance) {
-        if onRadio, let radioVoice { radioVoice.play(utterance, run: generation) } else { synthesizer.speak(utterance) }
+        if onRadio, let radioVoice { radioVoice.play(utterance, run: generation, own: own, clicks: persona.radio) } else { synthesizer.speak(utterance) }
     }
 
     /// Spricht alles noch Offene neu, der laufende Satz beginnt von vorn. iOS nimmt dieselbe Äußerung nicht zweimal an.
@@ -194,8 +203,8 @@ final class Speaker: SpeakerProtocol {
         case .signedOff(let run): if run == generation, signingOff != nil, pending.isEmpty { finishSpeaking() }
         case .failed(let run):
             guard run == generation, onRadio else { return }
-            radioFailures += 1
-            replay(onRadio: false)
+            // Erst auf die Stimme von iOS ausweichen, dann ganz auf iOS
+            if own { ownFailures += 1; own = false; replay(onRadio: true) } else { radioFailures += 1; replay(onRadio: false) }
         case .rerouted(let run):
             guard run == generation, onRadio else { return }
             reroutes += 1
@@ -272,8 +281,11 @@ final class VoiceShelf {
     private static let key = "speaker.voice"
     struct Voice: Identifiable, Equatable { var id: String; var name: String; var premium: Bool }
 
-    /// Beste zuerst
-    private(set) var voices: [Voice] = []
+    private var installed: [Voice] = []
+    /// Beste zuerst. Watts eigene steht vorn, sobald sie geladen ist.
+    var voices: [Voice] { (WattVoicePack.shared.isReady ? [Voice(id: WattVoicePack.id, name: "Watt", premium: true)] : []) + installed }
+    /// Die Stimmen von iOS
+    var system: [Voice] { installed }
     /// `nil` nimmt automatisch die beste.
     var chosen: String? { didSet { UserDefaults.standard.set(chosen, forKey: Self.key) } }
 
@@ -288,8 +300,12 @@ final class VoiceShelf {
     /// Die Stimme, die wirklich spricht
     var activeID: String? { voices.contains { $0.id == chosen } ? chosen : voices.first?.id }
 
+    var usesOwn: Bool { activeID == WattVoicePack.id }
+
+    /// Die Stimme von iOS, auch als Ersatz, falls Watts eigene ausfällt
     var voice: AVSpeechSynthesisVoice? {
-        activeID.flatMap { AVSpeechSynthesisVoice(identifier: $0) } ?? AVSpeechSynthesisVoice(language: "de-DE")
+        let id = activeID == WattVoicePack.id ? installed.first?.id : activeID
+        return id.flatMap { AVSpeechSynthesisVoice(identifier: $0) } ?? AVSpeechSynthesisVoice(language: "de-DE")
     }
 
     private func refreshVoices() {
@@ -299,9 +315,10 @@ final class VoiceShelf {
         func rank(_ voice: AVSpeechSynthesisVoice) -> Int {
             // Eloquence klingt blechern und steht deshalb hinten
             let base = voice.identifier.contains("eloquence") ? -10 : voice.quality.rawValue * 10
-            return base + (voice.language == "de-DE" ? 1 : 0)
+            // Watt ist ein Mann. Lieber eine einfache Männerstimme als eine gute Frauenstimme.
+            return base + (voice.language == "de-DE" ? 1 : 0) + (voice.gender == .male ? 100 : 0)
         }
-        voices = german.sorted { (rank($0), $1.name) > (rank($1), $0.name) }.map { voice in
+        installed = german.sorted { (rank($0), $1.name) > (rank($1), $0.name) }.map { voice in
             let label = switch voice.quality {
             case .premium: " (Premium)"
             case .enhanced: " (Erweitert)"

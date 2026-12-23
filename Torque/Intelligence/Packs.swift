@@ -24,6 +24,7 @@ enum PackError: LocalizedError, Equatable {
 @Observable @MainActor
 final class Packs: PacksProtocol {
     private static let dictation = "listen.dictation", transcriber = "listen.transcriber", moreVoices = "voice.more", apple = "apple"
+    private static let ownVoice = "voice." + WattVoicePack.id
     private static let german = Locale.Language(identifier: "de")
 
     @ObservationIgnored private let brain: Brain
@@ -59,7 +60,8 @@ final class Packs: PacksProtocol {
             }
             return list
         case .voice:
-            return VoiceShelf.shared.voices.map { Pack(id: "voice." + $0.id, kind: .voice, name: $0.name, detail: "Deutsche Stimme, installiert", sizeGB: 0, managedByIOS: true) }
+            return [Pack(id: Self.ownVoice, kind: .voice, name: "Watt", detail: "Seine eigene Stimme. Männlich, zügig, rechnet auf dem iPhone. Supertonic 3 von Supertone, Lizenz OpenRAIL-M.", sizeGB: WattVoicePack.sizeGB)]
+                + VoiceShelf.shared.system.map { Pack(id: "voice." + $0.id, kind: .voice, name: $0.name, detail: "Von iOS, installiert", sizeGB: 0, managedByIOS: true) }
                 + [Pack(id: Self.moreVoices, kind: .voice, name: "Weitere Stimmen", detail: "Premium-Stimmen lädt iOS: Einstellungen, Bedienungshilfen, Lesen & Sprechen, Stimmen, Deutsch.", sizeGB: 0, managedByIOS: true)]
         case .translation: return languages
         }
@@ -92,6 +94,7 @@ final class Packs: PacksProtocol {
             let useNew = engine == .transcriber && states[Self.transcriber] == .ready
             return useNew == (pack.id == Self.transcriber) ? .active : .ready
         case .voice:
+            if pack.id == Self.ownVoice, !WattVoicePack.shared.isReady { return WattVoicePack.shared.state }
             if pack.id == Self.moreVoices { return VoiceShelf.shared.voices.contains(where: \.premium) ? .ready : .absent }
             return pack.id == "voice." + (VoiceShelf.shared.activeID ?? "") ? .active : .ready
         case .translation:
@@ -138,6 +141,7 @@ final class Packs: PacksProtocol {
         case .language where pack.id != Self.apple:
             if let option = brain.catalog.first(where: { $0.id == pack.id }) { await brain.download(option) }
         case .listening where pack.id == Self.transcriber: await loadTranscriber()
+        case .voice where pack.id == Self.ownVoice: WattVoicePack.shared.load()
         case .translation: await loadTranslation(pack)
         case .language, .listening, .voice:
             // iOS erlaubt keinen Sprung auf die genaue Seite, der Weg steht in `detail`
@@ -147,6 +151,7 @@ final class Packs: PacksProtocol {
 
     func cancelLoad(_ pack: Pack) {
         if pack.kind == .language, brain.downloadingID == pack.id { brain.cancelDownload() }
+        if pack.id == Self.ownVoice { WattVoicePack.shared.cancel() }
     }
 
     func use(_ pack: Pack) {
@@ -162,6 +167,7 @@ final class Packs: PacksProtocol {
 
     func remove(_ pack: Pack) throws {
         if pack.kind == .language, pack.id != Self.apple { try brain.deleteModel(id: pack.id); return }
+        if pack.id == Self.ownVoice { try WattVoicePack.shared.remove(); return }
         guard pack.id == Self.transcriber else { throw PackError.managedByIOS }
         engine = .dictation
         ListeningEngine.chosen = .dictation

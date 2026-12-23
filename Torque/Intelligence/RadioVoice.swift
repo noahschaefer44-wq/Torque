@@ -1,17 +1,19 @@
 import AVFoundation
+import TorqueCore
 
-/// Funkstimme: iOS rechnet die Sprache in Puffer, die Engine macht daraus Funk.
+/// Spielt Watts Stimme ab. Die Sprache kommt aus `VoiceEngine` oder, solange die nicht geladen ist, von iOS.
+/// Vom Funk bleibt ein Knacken am Anfang und am Ende.
 /// Steuerung vom Hauptthread, alles an der Engine läuft auf der Audio-Warteschlange.
 final class RadioVoice: @unchecked Sendable {
     /// `run` ist die Nummer, die der Aufrufer bei `play` mitgibt. So erkennt er verspätete Meldungen.
     enum Event: Sendable { case ended(ObjectIdentifier, run: Int), signedOff(run: Int), failed(run: Int), rerouted(run: Int) }
 
     private final class Job: @unchecked Sendable {
-        let utterance: AVSpeechUtterance, id: ObjectIdentifier, run: Int
+        let utterance: AVSpeechUtterance, id: ObjectIdentifier, run: Int, own: Bool, clicks: Bool
         var open = 0             // Puffer, die noch nicht zu Ende gespielt sind
         var heard = false, rendered = false
         var lastSign = Date()
-        init(_ utterance: AVSpeechUtterance, run: Int) { self.utterance = utterance; id = ObjectIdentifier(utterance); self.run = run }
+        init(_ utterance: AVSpeechUtterance, run: Int, own: Bool, clicks: Bool) { self.utterance = utterance; id = ObjectIdentifier(utterance); self.run = run; self.own = own; self.clicks = clicks }
     }
 
     private let report: @Sendable (Event) -> Void
@@ -25,8 +27,6 @@ final class RadioVoice: @unchecked Sendable {
     // Ab hier nur auf `queue`
     private var engine: AVAudioEngine?
     private var voice = AVAudioPlayerNode()
-    private var hiss = AVAudioPlayerNode()
-    private var blend = AVAudioMixerNode()
     private var format: AVAudioFormat?
     private var waiting: [Job] = []
     private var rendering: Job?
@@ -39,9 +39,10 @@ final class RadioVoice: @unchecked Sendable {
 
     // MARK: Steuerung
 
-    func play(_ utterance: AVSpeechUtterance, run: Int) {
+    /// `own`: Watts eigene Stimme statt der von iOS.
+    func play(_ utterance: AVSpeechUtterance, run: Int, own: Bool, clicks: Bool) {
         lock.withLock { liveRun = run }
-        let job = Job(utterance, run: run)
+        let job = Job(utterance, run: run, own: own, clicks: clicks)
         queue.async {
             guard self.isLive(run) else { return }
             self.waiting.append(job)
@@ -49,12 +50,12 @@ final class RadioVoice: @unchecked Sendable {
         }
     }
 
-    /// Kurzes Rogerzeichen, danach `signedOff`.
+    /// Das Knacken am Ende, danach `signedOff`.
     func signOff(run: Int) {
         queue.async {
             guard self.isLive(run) else { return }
-            guard let format = self.format, self.engine?.isRunning == true, let beep = Self.roger(format) else { self.report(.signedOff(run: run)); return }
-            self.voice.scheduleBuffer(beep, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            guard let format = self.format, self.engine?.isRunning == true, let click = Self.click(format, opening: false) else { self.report(.signedOff(run: run)); return }
+            self.voice.scheduleBuffer(click, completionCallbackType: .dataPlayedBack) { [weak self] _ in
                 guard let self, self.isLive(run) else { return }
                 self.report(.signedOff(run: run))
             }
@@ -80,6 +81,7 @@ final class RadioVoice: @unchecked Sendable {
         let job = waiting.removeFirst()
         rendering = job
         job.lastSign = Date()
+        if job.own { renderOwn(job); return }
         // Ausdrücklich nicht an den Hauptthread gebunden, iOS ruft auf fremden Threads zurück
         let receive: @Sendable (AVAudioBuffer) -> Void = { [weak self] buffer in
             // Sofort umrechnen, der Puffer gehört dem System
@@ -95,6 +97,25 @@ final class RadioVoice: @unchecked Sendable {
         watch(job)
     }
 
+    private func renderOwn(_ job: Job) {
+        let text = job.utterance.speechString
+        VoiceEngine.shared.queue.async {
+            do {
+                for piece in SpokenGerman.pieces(text) {
+                    guard self.isLive(job.run) else { throw VoiceEngine.Failure.cancelled }
+                    let buffer = try VoiceEngine.shared.render(piece) { self.isLive(job.run) }
+                    self.queue.async { self.received(buffer, isEnd: false, job: job) }
+                }
+                self.queue.async { self.received(nil, isEnd: true, job: job) }
+            } catch VoiceEngine.Failure.cancelled {
+                self.queue.async { self.skip(job) }
+            } catch {
+                self.queue.async { if self.isLive(job.run) { self.report(.failed(run: job.run)) }; self.skip(job) }
+            }
+        }
+        watch(job)
+    }
+
     private func skip(_ job: Job) {
         guard rendering === job else { return }
         rendering = nil
@@ -105,7 +126,7 @@ final class RadioVoice: @unchecked Sendable {
     private func watch(_ job: Job) {
         queue.asyncAfter(deadline: .now() + 1) { [weak self] in
             guard let self, self.rendering === job, self.isLive(job.run) else { return }
-            if Date().timeIntervalSince(job.lastSign) < 3 { self.watch(job); return }
+            if Date().timeIntervalSince(job.lastSign) < (job.own ? 20 : 3) { self.watch(job); return }
             if job.heard { self.received(nil, isEnd: true, job: job) } else { self.report(.failed(run: job.run)) }
         }
     }
@@ -121,7 +142,7 @@ final class RadioVoice: @unchecked Sendable {
             return
         }
         guard let buffer else { report(.failed(run: job.run)); return }
-        do { try prepare(buffer.format, run: job.run) } catch { report(.failed(run: job.run)); return }
+        do { try prepare(buffer.format, run: job.run, clicks: job.clicks) } catch { report(.failed(run: job.run)); return }
         job.heard = true
         job.open += 1
         voice.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
@@ -150,7 +171,7 @@ final class RadioVoice: @unchecked Sendable {
 
     private struct Failure: Error {}
 
-    private func prepare(_ wanted: AVAudioFormat, run: Int) throws {
+    private func prepare(_ wanted: AVAudioFormat, run: Int, clicks: Bool) throws {
         if let engine, let format {
             guard format.sampleRate == wanted.sampleRate, engine.isRunning else { throw Failure() }
             return
@@ -159,44 +180,21 @@ final class RadioVoice: @unchecked Sendable {
         // Ohne gültigen Ausgang (Anruf, Sitzung nicht aktiv) wirft AVFoundation beim Verbinden eine NSException, die Swift nicht fangen kann
         let exit = engine.outputNode.outputFormat(forBus: 0)
         guard exit.sampleRate > 0, exit.channelCount > 0, wanted.sampleRate > 0 else { throw Failure() }
-        voice = AVAudioPlayerNode(); hiss = AVAudioPlayerNode(); blend = AVAudioMixerNode()
-        let band = AVAudioUnitEQ(numberOfBands: 3), grit = AVAudioUnitDistortion()
-        // Sprechfunk überträgt etwa 300 bis 3400 Hz
-        let settings: [(AVAudioUnitEQFilterType, Float, Float)] = [(.highPass, 300, 0), (.lowPass, 3400, 0), (.parametric, 1700, 4)]
-        for (index, setting) in settings.enumerated() {
-            let filter = band.bands[index]
-            filter.filterType = setting.0
-            filter.frequency = setting.1
-            filter.gain = setting.2
-            filter.bandwidth = 1.2
-            filter.bypass = false
-        }
-        band.globalGain = 3
-        grit.loadFactoryPreset(.speechRadioTower)
-        grit.preGain = -8
-        grit.wetDryMix = 12
-        for node in [voice, hiss, blend, band, grit] as [AVAudioNode] { engine.attach(node) }
-        engine.connect(voice, to: blend, format: wanted)
-        engine.connect(hiss, to: blend, format: wanted)
-        engine.connect(blend, to: band, format: wanted)
-        engine.connect(band, to: grit, format: wanted)
-        engine.connect(grit, to: engine.mainMixerNode, format: wanted)
-        hiss.volume = 0.012
+        voice = AVAudioPlayerNode()
+        engine.attach(voice)
+        engine.connect(voice, to: engine.mainMixerNode, format: wanted)
         voice.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
             let value = Loudness.of(buffer)
             self?.lock.withLock { self?.measured = value }
         }
         engine.prepare()
         try engine.start()
-        guard let noise = Self.noise(wanted) else { engine.stop(); throw Failure() }
-        hiss.scheduleBuffer(noise, at: nil, options: .loops)
         // Auch `play` wirft eine NSException, wenn die Engine inzwischen steht
-        guard engine.isRunning else { throw Failure() }
-        hiss.play()
         guard engine.isRunning else { throw Failure() }
         voice.play()
         self.engine = engine
         format = wanted
+        if clicks, let click = Self.click(wanted, opening: true) { voice.scheduleBuffer(click, completionHandler: nil) }
         // Kopfhörer rein oder raus: Die Engine hält an und braucht ein neues Format
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
             self?.queue.async {
@@ -212,7 +210,6 @@ final class RadioVoice: @unchecked Sendable {
         guard let engine else { return }
         voice.removeTap(onBus: 0)
         voice.stop()
-        hiss.stop()
         engine.stop()
         self.engine = nil
         format = nil
@@ -228,20 +225,18 @@ final class RadioVoice: @unchecked Sendable {
         return buffer
     }
 
-    private static func noise(_ format: AVAudioFormat) -> AVAudioPCMBuffer? {
-        fill(format, seconds: 2) { _, _ in Float.random(in: -1...1) }
-    }
-
-    /// Zwei kurze Töne mit weichen Flanken, davor ein Atemzug Pause.
-    private static func roger(_ format: AVAudioFormat) -> AVAudioPCMBuffer? {
-        let rate = format.sampleRate
-        return fill(format, seconds: 0.26) { index, _ in
-            let time = Double(index) / rate - 0.08
-            guard time >= 0 else { return 0 }
-            let second = time >= 0.09, local = second ? time - 0.09 : time
-            guard local < 0.08 else { return 0 }
-            let edge = min(1, min(local, 0.08 - local) / 0.008)
-            return Float(sin(2 * .pi * (second ? 1050 : 1400) * local) * edge * 0.12)
+    /// Das Funkgerät schaltet: vorn ein Klacken mit kurzem Zischen dahinter, am Ende umgekehrt. Dazwischen bleibt die Stimme sauber.
+    private static func click(_ format: AVAudioFormat, opening: Bool) -> AVAudioPCMBuffer? {
+        let rate = format.sampleRate, start = opening ? 0 : 0.085
+        var soft: Float = 0, low: Float = 0
+        return fill(format, seconds: opening ? 0.16 : 0.13) { index, _ in
+            let time = Double(index) / rate, local = time - start
+            soft += 0.38 * (Float.random(in: -1...1) - soft); low += 0.06 * (soft - low)
+            var hiss = 0.0
+            if opening { let t = time - 0.012; if t >= 0, t < 0.075 { hiss = min(1, t / 0.004) * exp(-t / 0.03) } } else if time < 0.085 { hiss = min(1, time / 0.006) * 0.75 }
+            var knock = 0.0
+            if local >= 0 { knock = sin(2 * .pi * 1900 * local) * exp(-local / 0.0022) * 0.5 + sin(2 * .pi * 420 * local) * exp(-local / 0.006) * 0.35 }
+            return Float(knock) + (soft - low) * Float(hiss) * 0.55
         }
     }
 }

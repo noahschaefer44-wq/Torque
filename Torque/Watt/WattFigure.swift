@@ -162,7 +162,7 @@ private struct WattDrawing {
 
     private func parts(_ p: inout Pen) {
         let body = p.turned(0, around: .zero, up: m.breath * 0.5)
-        body.shape("M66 540C64 446 78 392 118 366C142 352 164 346 176 334L246 332C258 346 286 352 306 368C338 394 346 448 344 540Z", paper, ink)
+        body.shape("M66 540C64 446 78 392 118 366C142 352 164 346 176 334L246 332C258 346 286 352 306 368C338 394 346 448 344 540Z", linen, ink)
         body.shape("M112 372C126 362 146 354 160 348L210 442L256 346C272 352 288 358 300 366C312 410 314 470 312 540L98 540C96 466 100 412 112 372Z", half, ink)
         body.dots("M112 372C100 412 96 466 98 540L150 540C138 470 132 410 140 358Z", ink, 0.55)
         for i in 0..<3 { body.line("M170 \(468 + i * 18)l10 8l10 -8l10 8l10 -8l10 8l10 -8l10 8l10 -8", ink, 3) }

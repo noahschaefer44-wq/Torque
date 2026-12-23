@@ -253,7 +253,7 @@ struct ExtensionItem: Identifiable, Codable, Hashable, Sendable {
 struct Persona: Codable, Equatable, Sendable {
     var bite = 4                 // 0 höflich … 10 gnadenlos
     var speaks = true            // Antworten vorlesen
-    var radio = true             // leichtes Funkrauschen auf der Stimme
+    var radio = true             // Knacken am Anfang und Ende
     var length = 1               // 0 knapp, 1 normal, 2 ausführlich
     var custom = ""              // eigene Vorgabe des Nutzers, höchstens 400 Zeichen
 }

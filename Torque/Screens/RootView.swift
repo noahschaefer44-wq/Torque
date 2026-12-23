@@ -51,6 +51,7 @@ struct RootView: View {
         .task { if !c.booted { await c.boot() } }
         .onOpenURL { if $0.scheme == "torque", $0.host() == "auth" { c.mailLink = $0.absoluteString } else { Outside.shared.handle($0) } }
         .modifier(OutsideDoor())
+        .modifier(VoiceDoor())
     }
     /// Über der laufenden Bildröhre ist der Kern unsichtbar und darf ruhen.
     private var tubeOnly: Bool { c.welcomed && c.deep == nil && c.progress > 2.98 && c.linux.state == .ready }

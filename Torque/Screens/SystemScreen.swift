@@ -133,7 +133,8 @@ struct ConsoleSheet: View {
         case .voice:
             Panel(title: "Stimme") {
                 Toggle("Antworten vorlesen", isOn: $c.persona.speaks)
-                Toggle(isOn: $c.persona.radio) { label("Funkrauschen", "Als käme er aus dem Empfänger") }
+                if !WattVoicePack.shared.isReady { VoiceLoad().padding(.vertical, 8) }
+                Toggle(isOn: $c.persona.radio) { label("Funkknacken", "Ein Klacken, bevor er spricht und wenn er fertig ist") }
                 Picker("Stimme", selection: Binding(get: { c.speaker.voiceID ?? "" }, set: { c.speaker.voiceID = $0.isEmpty ? nil : $0; c.speaker.speak("Watt hier. So klinge ich also.") })) {
                     Text("Beste vorhandene").tag("")
                     ForEach(c.speaker.voices, id: \.id) { v in Text(v.name).tag(v.id) }
@@ -250,7 +251,7 @@ struct PackShelf: View {
         switch kind {
         case .language: "Laufen ganz auf dem iPhone. Lass Torque beim Laden offen."
         case .listening: "Wandelt Gesprochenes ohne Netz in Text um."
-        case .voice: "Bessere Stimmen lädt iOS selbst, in den Einstellungen unter Bedienungshilfen."
+        case .voice: "Watts Stimme lädst du hier. Weitere lädt iOS selbst, in den Einstellungen unter Bedienungshilfen."
         case .translation: "Übersetzen ohne Netz."
         }
     }
@@ -269,7 +270,7 @@ struct PackShelf: View {
                     ActionButton(title: p.managedByIOS && p.kind == .voice ? "Öffnen" : "Laden") {
                         if p.managedByIOS, p.kind == .voice { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } else { Task { await c.packs.load(p) } }
                     }
-                case .loading: EmptyView()
+                case .loading: if p.kind == .voice { ActionButton(title: "Anhalten") { c.packs.cancelLoad(p) } }
                 case .ready: ActionButton(title: "Nutzen") { c.packs.use(p) }
                 case .active: Text("Aktiv").font(.small).foregroundStyle(c.accent)
                 }

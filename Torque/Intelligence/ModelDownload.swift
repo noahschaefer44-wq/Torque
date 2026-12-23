@@ -228,6 +228,7 @@ struct ModelDownloader: Sendable {
         var done: Int64 = 0
         for file in manifest.files {
             let target = folder.appendingPathComponent(file.path)
+            if file.path.contains("/") { try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true) }
             if ModelStore.size(of: target) != file.size || !FileManager.default.fileExists(atPath: target.path) {
                 let base = done
                 guard let url = URL(string: "https://huggingface.co/\(manifest.id)/resolve/\(manifest.revision)/\(file.path)")

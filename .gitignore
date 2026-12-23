@@ -13,3 +13,4 @@ linux/work/
 Widgets/Info.plist
 Share/Info.plist
 *.entitlements
+Packages/Onnx/onnxruntime.xcframework/

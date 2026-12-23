@@ -1,3 +1,7 @@
 Saira, Copyright The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
 Departure Mono, Copyright Helena Zhang (https://github.com/rektdeckard/departure-mono)
+Bei Saira ist nur der Zeilenabstand enger gestellt.
 Beide unter der SIL Open Font License 1.1, https://openfontlicense.org
+
+Stimme (wird erst auf Wunsch geladen): Supertonic 3, Copyright Supertone Inc., Modell unter BigScience Open RAIL-M (https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), Ablauf nach dem Beispielcode unter MIT-Lizenz
+ONNX Runtime 1.24.2, Copyright Microsoft Corporation, MIT-Lizenz

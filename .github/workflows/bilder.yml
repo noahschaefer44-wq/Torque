@@ -20,7 +20,7 @@ jobs:
       - run: |
           X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-          brew install xcodegen; xcodegen generate
+          tools/onnx.sh; brew install xcodegen; xcodegen generate
           xcodebuild -project Torque.xcodeproj -scheme Torque -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             -derivedDataPath build -skipPackagePluginValidation -skipMacroValidation CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual ENABLE_DEBUG_DYLIB=NO build > build.log 2>&1 || { grep -E "error:|fatal" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
           tar -C build/Build/Products/Debug-iphonesimulator -czf app.tgz Torque.app
@@ -56,6 +56,7 @@ jobs:
           for m in home day chat terminal mail journal memory focus documents habits offline system voice orders radio recorder cards make; do shot $m 20 -welcomed YES -show $m; done
           shot chatleer 18 -welcomed YES -show chat -empty YES
           for s in profile data look watt packs links; do shot pult_$s 20 -welcomed YES -show system -sheet $s; done
+          for s in bite brain access; do shot willkommen_$s 12 -step $s; done
           shot linux 30 -welcomed YES -show terminal
           shot gruss 5 -welcomed YES -nick Noah
           protokoll

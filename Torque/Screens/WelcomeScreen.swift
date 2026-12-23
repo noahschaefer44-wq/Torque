@@ -30,16 +30,30 @@ struct WelcomeScreen: View {
                 CoreSlot(module: .home, fill: 0.46)
                 WattFigure(pose: pose).frame(maxWidth: .infinity, alignment: .center).padding(.top, 26)
             }
-            .frame(maxWidth: .infinity).frame(maxHeight: field == nil ? 330 : 190)
-            .mask { LinearGradient(stops: [.init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
+            .frame(maxWidth: .infinity).frame(maxHeight: field != nil ? 190 : pinned == nil ? 330 : 236)
+            // Watt läuft aus, bevor sein unterer Rand zu sehen ist
+            .mask { LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .clear, location: 0.95)], startPoint: .top, endPoint: .bottom) }
             .contentShape(Rectangle()).onTapGesture { field = nil }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Emerge(speech, font: .wide(26)).foregroundStyle(Ink.primary).fixedSize(horizontal: false, vertical: true)
+                    ZStack(alignment: .topLeading) {
+                        // Der Platz reicht für den längsten Spruch. Sonst springt der Regler unter dem Finger weg.
+                        if step == .bite { ForEach(0...10, id: \.self) { Text(Watt.sample(bite: $0)).font(speechFont).hidden() } }
+                        Emerge(speech, font: speechFont).foregroundStyle(Ink.primary)
+                    }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .ignore).accessibilityLabel(speech)
                     answer.id(step).transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 20)
             }
             .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively).scrollIndicators(.hidden)
+            // Funken und Bahnen des Kerns enden über dem Text
+            .background { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.07)], startPoint: .top, endPoint: .bottom).padding(.top, -24).ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
+            // Der nächste Schritt bleibt immer ganz sichtbar, egal wie lang der Inhalt ist
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let pinned {
+                    wide(pinned.title, filled: true, pinned.action).padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 8)
+                        .background { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .bottom) }
+                }
+            }
         }
         .animation(.torque, value: step).animation(.torque, value: field)
         .onChange(of: step) { _, new in
@@ -63,6 +77,9 @@ struct WelcomeScreen: View {
     private func remember() { Store.save("welcome", Draft(step: step, name: name, email: email, known: known, kind: codeKind)) }
     private func resume() {
         guard step == .hello else { return }
+        #if DEBUG
+        if let name = UserDefaults.standard.string(forKey: "step") { step = ["bite": .bite, "brain": .brain, "access": .access][name] ?? .hello; return }
+        #endif
         var d: Draft = Store.load("welcome", Draft())
         name = d.name.isEmpty ? c.nick : d.name; email = d.email; known = d.known; codeKind = d.kind
         if d.date.timeIntervalSinceNow < -3600, d.step != .bite, d.step != .brain, d.step != .access { d.step = .hello }
@@ -118,6 +135,20 @@ struct WelcomeScreen: View {
         }
     }
     private var first: String { let n = name.trimmingCharacters(in: .whitespaces); return String(n.split(separator: " ").first ?? "") }
+
+    /// Kurze Sätze groß, lange kleiner, damit darunter Platz bleibt
+    private var speechFont: Font { .wide(step == .bite ? 20 : speech.count > 60 ? 22 : 26) }
+
+    private struct Next { var title: String; var action: () -> Void }
+    private var pinned: Next? {
+        if working { return nil }
+        switch step {
+        case .bite: return Next(title: "Passt") { step = .brain }
+        case .brain: return Next(title: "Weiter") { step = .access }
+        case .access: return Next(title: "Rein da") { c.finishWelcome(); c.meeting = true }
+        default: return nil
+        }
+    }
 
     // MARK: Antworten
 
@@ -177,15 +208,12 @@ struct WelcomeScreen: View {
             case .bite:
                 Text("So rede ich mit dir. Dreh, bis es passt.").font(.read).foregroundStyle(Ink.secondary)
                 Knob(title: "Biss", value: Binding(get: { Double(c.persona.bite) }, set: { c.persona.bite = Int($0) }), range: 0...10, size: 124) { "\(Int($0)), \(ConsoleScreen.bite(Int($0)).lowercased())" }
-                wide("Passt", filled: true) { step = .brain }
             case .brain:
                 BrainChoice()
-                wide("Weiter", filled: true) { step = .access }
             case .access:
                 reason("calendar", "Kalender und Erinnerungen", "um deinen Tag zu zeigen und Lücken zu finden")
                 reason("location", "Ungefährer Ort", "nur für das Wetter")
                 reason("mic", "Mikrofon", "erst, wenn du das erste Mal sprichst")
-                wide("Rein da", filled: true) { c.finishWelcome(); c.meeting = true }
             }
         }
     }

@@ -232,8 +232,16 @@ struct MailSetup: View {
                 Panel(title: "So geht es", note: "Dauert etwa zwei Minuten.") {
                     VStack(alignment: .leading, spacing: 16) {
                         if google {
-                            step(1, "Bestätigung in zwei Schritten einschalten", "Ist sie schon an, überspring das. Ohne sie bietet Google keine App-Passwörter an.", "Bei Google öffnen", "https://myaccount.google.com/signinoptions/twosv")
+                            step(1, "2-Faktor-Authentifizierung einschalten", "Der wichtigste Schritt. Google fragt nach deiner Telefonnummer oder deinem iPhone. Steht oben „Aktiviert“, ist alles gut.", "Bei Google öffnen", "https://myaccount.google.com/signinoptions/twosv")
                             step(2, "App-Passwort erstellen", "Als Namen „Torque“ eintippen, dann auf Erstellen. Google zeigt 16 Buchstaben, kopiere sie.", "App-Passwörter öffnen", "https://myaccount.google.com/apppasswords")
+                            DisclosureGroup {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    reason("Schritt 1 fehlt noch.", "Das ist fast immer der Grund. Schalte die 2-Faktor-Authentifizierung ein und öffne die Seite danach neu.")
+                                    reason("Falsches Konto im Browser.", "Tippe bei Google oben rechts auf dein Bild und prüf, ob dort dieses Postfach steht.")
+                                    reason("Nur ein Sicherheitsschlüssel hinterlegt.", "Füge bei Google eine Telefonnummer oder eine Authenticator-App dazu.")
+                                    reason("Schul- oder Firmenkonto, oder erweiterte Sicherheit.", "Dort sind App-Passwörter gesperrt. Nimm ein anderes Postfach.")
+                                }.padding(.top, 6)
+                            } label: { Text("Google sagt „nicht verfügbar“?").font(.ui(16, .medium)).foregroundStyle(c.accent).frame(minHeight: 44) }
                         } else {
                             step(1, "Beim Apple Account anmelden", "Unter „Anmeldung und Sicherheit“ steht „App-spezifische Passwörter“.", "Apple Account öffnen", "https://account.apple.com/account/manage")
                             step(2, "Passwort erstellen", "Auf Plus tippen, als Namen „Torque“ eingeben und das Passwort kopieren.", nil, "")
@@ -263,6 +271,12 @@ struct MailSetup: View {
         .scrollDismissesKeyboard(.interactively).scrollIndicators(.hidden)
         .onAppear { id = c.mail.clientID; if address.isEmpty { address = c.account.user?.email ?? "" }; if c.mail.needsRenewal { problem = MailError.renew.localizedDescription } }
         .animation(.torque, value: kind)
+    }
+    private func reason(_ what: String, _ then: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(what).font(.ui(16, .medium)).foregroundStyle(Ink.primary)
+            Text(then).font(.small).foregroundStyle(Ink.secondary)
+        }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
     }
     private func step(_ n: Int, _ title: String, _ text: String?, _ button: String?, _ link: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {

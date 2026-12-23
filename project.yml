@@ -19,6 +19,8 @@ packages:
   swift-litert-lm:
     url: https://github.com/john-rocky/swift-litert-lm
     exactVersion: 0.3.0
+  Onnx:
+    path: Packages/Onnx
 targets:
   Torque:
     type: application
@@ -45,6 +47,9 @@ targets:
       # Bringt CLiteRTLM.framework mit (dynamisch). Xcode bettet es über das Paket selbst ein.
       - package: swift-litert-lm
         product: LiteRTLM
+      # Rechnet Watts Stimme. Statisch, deshalb nichts einzubetten.
+      - package: Onnx
+        product: OnnxRuntimeBindings
       - target: TorqueWidgets
       - target: TorqueShare
     info:
