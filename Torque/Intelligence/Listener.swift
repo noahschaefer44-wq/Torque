@@ -17,6 +17,24 @@ enum ListenerError: LocalizedError, Equatable {
     }
 }
 
+/// Womit Torque zuhört. Beides läuft auf dem Gerät.
+enum ListeningEngine: String, Sendable {
+    case dictation       // Diktierfunktion von iOS
+    case transcriber     // neues Sprachmodell ab iOS 26, eigener Download
+
+    private static let key = "listener.engine"
+    static var chosen: ListeningEngine {
+        get { UserDefaults.standard.string(forKey: key).flatMap(ListeningEngine.init) ?? .dictation }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
+    }
+
+    /// `nil`, wenn das Gerät oder Deutsch nicht unterstützt wird.
+    static func germanTranscriber() async -> SpeechTranscriber? {
+        guard SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "de-DE")) else { return nil }
+        return SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+    }
+}
+
 /// Deutsche Spracherkennung, komplett auf dem Gerät.
 @Observable @MainActor
 final class Listener: ListenerProtocol {
@@ -34,6 +52,7 @@ final class Listener: ListenerProtocol {
     @ObservationIgnored private let capture = MicrophoneCapture()
     @ObservationIgnored private var recognizer: SFSpeechRecognizer?
     @ObservationIgnored private var recognition: SFSpeechRecognitionTask?
+    @ObservationIgnored private var analysis: Task<Void, Never>?
     @ObservationIgnored private var assembler = TranscriptAssembler()
     @ObservationIgnored private var onFinish: ((String) -> Void)?
     @ObservationIgnored private var autoStop = false
@@ -65,10 +84,14 @@ final class Listener: ListenerProtocol {
         do {
             guard await Self.microphoneAllowed() else { throw ListenerError.microphoneDenied }
             guard await Self.speechAllowed() else { throw ListenerError.speechDenied }
-            let recognizer = try await germanRecognizer()
+            var feed: TranscriberFeed?
+            if ListeningEngine.chosen == .transcriber { feed = await TranscriberFeed.make() }
+            // Die Diktierfunktion bleibt der Ersatz, falls das neue Modell ausfällt
+            var recognizer = try? await germanRecognizer()
+            if feed == nil, recognizer == nil { recognizer = try await germanRecognizer() }
             guard mine == session else { return }   // inzwischen abgebrochen
             self.recognizer = recognizer
-            beginRun()
+            if let feed { beginAnalysis(feed) } else { beginRun() }
             try await AudioSession.shared.acquire(.listening)
             try await capture.start()
         } catch {
@@ -140,6 +163,8 @@ final class Listener: ListenerProtocol {
         run += 1
         recognition?.cancel()
         recognition = nil
+        analysis?.cancel()
+        analysis = nil
         ticker?.cancel()
         ticker = nil
         phase = .idle
@@ -166,7 +191,11 @@ final class Listener: ListenerProtocol {
     }
 
     private func beginRun() {
-        guard let recognizer else { return }
+        guard let recognizer else {
+            lastError = ListenerError.failed.localizedDescription
+            stop()
+            return
+        }
         run += 1
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
@@ -174,9 +203,18 @@ final class Listener: ListenerProtocol {
         request.addsPunctuation = true
         request.taskHint = .dictation
         request.contextualStrings = ["Torque"] + vocabulary.prefix(90)
-        capture.setRequest(request)
+        capture.setSink(.init(append: { request.append($0) }, end: { request.endAudio() }))
         recognition = Self.recognize(request, with: recognizer, run: run) { [weak self] update in
             self?.handle(update)
+        }
+    }
+
+    private func beginAnalysis(_ feed: TranscriberFeed) {
+        run += 1
+        let mine = run
+        capture.setSink(.init(append: { feed.append($0) }, end: { feed.end() }))
+        analysis = feed.run(words: ["Torque", "Watt"] + vocabulary.prefix(90)) { [weak self] text, ended in
+            self?.handle(Update(run: mine, text: text, endsSegment: false, isFinal: ended, failed: false))
         }
     }
 
@@ -311,9 +349,15 @@ final class Listener: ListenerProtocol {
 /// Mikrofon mit Pegelmessung. Alles hier läuft außerhalb des MainActors.
 private final class MicrophoneCapture: @unchecked Sendable {
     private let lock = NSLock()
-    private var request: SFSpeechAudioBufferRecognitionRequest?   // geschützt durch lock
-    private var measured: Float = 0                               // geschützt durch lock
-    private var engine: AVAudioEngine?                            // nur auf der Audio-Warteschlange
+    /// Wohin der Ton geht
+    struct Sink {
+        var append: (AVAudioPCMBuffer) -> Void
+        var end: () -> Void
+    }
+
+    private var sink: Sink?              // geschützt durch lock
+    private var measured: Float = 0      // geschützt durch lock
+    private var engine: AVAudioEngine?   // nur auf der Audio-Warteschlange
 
     var level: Float {
         lock.lock()
@@ -321,15 +365,15 @@ private final class MicrophoneCapture: @unchecked Sendable {
         return measured
     }
 
-    func setRequest(_ new: SFSpeechAudioBufferRecognitionRequest?) {
+    func setSink(_ new: Sink?) {
         lock.lock()
-        let old = request
-        request = new
+        let old = sink
+        sink = new
         lock.unlock()
-        old?.endAudio()
+        old?.end()
     }
 
-    func finishAudio() { setRequest(nil) }
+    func finishAudio() { setSink(nil) }
 
     func start() async throws {
         try await AudioSession.shared.onQueue { try self.startEngine() }
@@ -375,23 +419,80 @@ private final class MicrophoneCapture: @unchecked Sendable {
 
     /// Audio-Thread
     private func receive(_ buffer: AVAudioPCMBuffer) {
-        let value = Self.loudness(buffer)
+        let value = Loudness.of(buffer)
         lock.lock()
         measured = value
-        let request = request
+        let sink = sink
         lock.unlock()
-        request?.append(buffer)
+        sink?.append(buffer)
+    }
+}
+
+/// Speist SpeechTranscriber mit Mikrofonton und liefert den ganzen bisherigen Text.
+private final class TranscriberFeed: @unchecked Sendable {
+    private let transcriber: SpeechTranscriber
+    private let target: AVAudioFormat
+    private let input: AsyncStream<AnalyzerInput>
+    private let output: AsyncStream<AnalyzerInput>.Continuation
+    private var converter: AVAudioConverter?     // nur auf dem Audio-Thread
+
+    private init(transcriber: SpeechTranscriber, target: AVAudioFormat) {
+        self.transcriber = transcriber
+        self.target = target
+        (input, output) = AsyncStream.makeStream(of: AnalyzerInput.self)
     }
 
-    /// RMS in Dezibel, von -52 dB (still) bis -12 dB (laut) auf 0…1
-    private static func loudness(_ buffer: AVAudioPCMBuffer) -> Float {
-        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
-        var sum: Float = 0
-        for index in 0..<Int(buffer.frameLength) {
-            let sample = samples[index * buffer.stride]
-            sum += sample * sample
-        }
-        let decibels = 10 * log10(max(sum / Float(buffer.frameLength), 1e-10))
-        return min(1, max(0, (decibels + 52) / 40))
+    /// `nil`, wenn das Sprachmodell nicht geladen ist.
+    static func make() async -> TranscriberFeed? {
+        guard let transcriber = await ListeningEngine.germanTranscriber(),
+              await AssetInventory.status(forModules: [transcriber]) == .installed,
+              let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return nil }
+        return TranscriberFeed(transcriber: transcriber, target: format)
     }
+
+    func run(words: [String], report: @escaping @MainActor @Sendable (_ text: String?, _ ended: Bool) -> Void) -> Task<Void, Never> {
+        let transcriber = transcriber, input = input
+        return Task.detached(priority: .userInitiated) {
+            let analyzer = SpeechAnalyzer(modules: [transcriber])
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = words
+            try? await analyzer.setContext(context)
+            await withTaskCancellationHandler {
+                do {
+                    try await analyzer.start(inputSequence: input)
+                    // Wartet, bis der Ton endet, und schließt dann ab
+                    async let closing: Void = analyzer.finalizeAndFinishThroughEndOfInput()
+                    var fixed = ""
+                    for try await result in transcriber.results {
+                        let part = String(result.text.characters)
+                        if result.isFinal { fixed += part }
+                        await report(result.isFinal ? fixed : fixed + part, false)
+                    }
+                    try await closing
+                } catch { await analyzer.cancelAndFinishNow() }
+            } onCancel: {
+                Task { await analyzer.cancelAndFinishNow() }
+            }
+            if !Task.isCancelled { await report(nil, true) }
+        }
+    }
+
+    /// Audio-Thread
+    func append(_ buffer: AVAudioPCMBuffer) {
+        if converter == nil || converter?.inputFormat != buffer.format {
+            converter = AVAudioConverter(from: buffer.format, to: target)
+            converter?.primeMethod = .none
+        }
+        let room = AVAudioFrameCount((Double(buffer.frameLength) * target.sampleRate / buffer.format.sampleRate).rounded(.up)) + 32
+        guard let converter, let result = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: room) else { return }
+        var given = false
+        let status = converter.convert(to: result, error: nil) { _, state in
+            state.pointee = given ? .noDataNow : .haveData
+            defer { given = true }
+            return given ? nil : buffer
+        }
+        if status != .error, result.frameLength > 0 { output.yield(AnalyzerInput(buffer: result)) }
+    }
+
+    func end() { output.finish() }
 }

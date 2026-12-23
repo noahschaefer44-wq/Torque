@@ -3,175 +3,179 @@ import TorqueCore
 
 struct HomeScreen: View {
     @Environment(Conductor.self) private var c
-    @State private var draft = ""
-    @FocusState private var typing: Bool
-
-    private var talking: Bool { !c.turns.isEmpty || !c.live.isEmpty || c.plan != nil }
-    private var today: [DayEvent] { c.agenda.events(on: Date()) }
+    @State private var spun = CGSize.zero
+    @State private var area = CGSize.zero
 
     var body: some View {
-        VStack(spacing: 0) {
-            topLine
-            ZStack {
-                if let end = c.focusEnd, !talking, !typing { FocusRing(end: end, length: c.focusLength).transition(.opacity) }
-                else { DayRing(events: today, shown: c.booted && !talking && !typing).opacity(talking || typing ? 0 : 1).transition(.opacity) }
-                CoreSlot(active: c.module == .home, fill: talking || typing ? 0.36 : 0.30)
-            }
-            .frame(maxWidth: talking || typing ? 190 : .infinity)
-            .aspectRatio(1, contentMode: .fit)
-            .frame(maxHeight: talking || typing ? 150 : .infinity)
-            .contentShape(Rectangle())
-            .onTapGesture { typing = false; if c.state == .speaking || c.state == .thinking { c.stopAll() } else { c.toggleListening() } }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel("Torque")
-            .accessibilityHint("Tippen, um zu sprechen")
-
-            if c.plan != nil { PlanPanel() }
-            else if talking { conversation }
-            else if let end = c.focusEnd { FocusClock(end: end) }
-            else if c.state != .listening { nextUp; quick }
-            Spacer(minLength: 0)
-            if c.plan == nil, let skill = c.extensions.activeSkill {
-                HStack(spacing: 8) {
-                    Label(skill.name, systemImage: skill.symbol).font(.ui(14, .medium)).foregroundStyle(c.accent)
-                    Button { withAnimation(.quick) { c.extensions.activeSkill = nil } } label: { Image(systemName: "xmark").font(.ui(12, .semibold)).foregroundStyle(Ink.muted).frame(width: 44, height: 36) }.accessibilityLabel("\(skill.name) ausschalten")
-                    Spacer()
-                }.padding(.leading, 32)
-            }
-            if c.plan == nil { inputLine }
+        VStack(alignment: .leading, spacing: 0) {
+            top
+            core
+            if c.plan != nil { PlanPanel() } else { TimelineView(.everyMinute) { t in Outlook(now: t.date) }.padding(.horizontal, 24).padding(.bottom, 20) }
         }
-        .animation(.torque, value: talking)
-        .animation(.torque, value: typing)
-        .animation(.torque, value: c.state)
+        .animation(.torque, value: c.plan == nil)
     }
 
-    private var topLine: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 4) {
-                Emerge(Date().formatted(.dateTime.locale(.de).weekday(.wide)), font: .wide(22, .semibold)).foregroundStyle(Ink.primary)
-                Text(Date().formatted(.dateTime.locale(.de).day().month(.wide)) + (NetGate.shared.offlineMode ? ", offline" : "")).font(.small).foregroundStyle(Ink.secondary)
+    private var top: some View {
+        HStack(alignment: .top) {
+            TimelineView(.everyMinute) { t in
+                VStack(alignment: .leading, spacing: 2) {
+                    Emerge(t.date.formatted(.dateTime.locale(.de).weekday(.wide)), font: .wide(34, .bold)).foregroundStyle(Ink.primary)
+                    Text(line(t.date)).font(.read).foregroundStyle(Ink.secondary)
+                }
             }
             Spacer()
-            if talking, c.plan == nil {
-                Button("Merken") { c.rememberConversation() }
-                    .font(.ui(15, .medium)).foregroundStyle(c.accent).frame(minHeight: 44).padding(.trailing, 16).disabled(c.busy)
-                Button("Schließen") { c.stopAll(); withAnimation(.torque) { c.turns = [] } }
-                    .font(.ui(15, .medium)).foregroundStyle(Ink.secondary).frame(minHeight: 44)
-            } else if let w = c.system.weather {
-                VStack(alignment: .trailing, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Image(systemName: w.symbol).font(.ui(18))
-                        Text("\(Int(w.temperature.rounded()))°").font(.wide(22, .semibold)).contentTransition(.numericText())
-                    }.foregroundStyle(Ink.primary)
-                    Text(w.rainChance > 20 ? "\(w.text), Regen \(w.rainChance) %" : w.text).font(.small).foregroundStyle(Ink.secondary)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .padding(.horizontal, 20).padding(.top, 8)
+            Button { c.open(.system) } label: {
+                Image(systemName: "dial.medium").font(.system(size: 20, weight: .medium)).foregroundStyle(Ink.primary).frame(width: 46, height: 46).glassEffect(.regular.interactive(), in: .circle)
+            }.accessibilityLabel("Pult mit allen Bereichen und Einstellungen")
+        }.padding(.horizontal, 24).padding(.top, 10)
+    }
+    private func line(_ d: Date) -> String {
+        var s = d.formatted(.dateTime.locale(.de).day().month(.wide))
+        if NetGate.shared.offlineMode { s += ", offline" }
+        else if c.rig.weather, let w = c.system.weather { s += ", \(Int(w.temperature.rounded()))° \(w.rainChance > 40 ? "und Regen" : w.text.lowercased())" }
+        return s
     }
 
-    @ViewBuilder private var nextUp: some View {
-        let now = Date()
+    /// Ziehen dreht den Kern, Tippen spricht, Halten öffnet das Gespräch.
+    private var core: some View {
+        CoreSlot(module: .home, fill: 0.41)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 }
+            .contentShape(Circle())
+            .gesture(Grab(inside: { p in hypot(p.x - area.width / 2, p.y - area.height / 2) < min(area.width, area.height) * 0.36 }) { change in
+                switch change {
+                case .began: spun = .zero
+                case .moved(_, let t): c.driver.drag(t.width - spun.width, t.height - spun.height); spun = t
+                case .ended: c.driver.release()
+                }
+            })
+            .onTapGesture { if c.state == .speaking || c.state == .thinking { c.stopAll() } else { c.toggleListening() } }
+            .onLongPressGesture(minimumDuration: 0.45) { c.startTalk() }
+            .accessibilityElement().accessibilityLabel("Torque").accessibilityAddTraits(.isButton).accessibilityHint("Tippen, um zu sprechen")
+            .accessibilityAction(named: "Gespräch beginnen") { c.startTalk() }
+    }
+}
+
+/// Was gerade zählt. Voller Tag, mehr Zeilen; leerer Tag, Ruhe.
+struct Outlook: View {
+    @Environment(Conductor.self) private var c
+    @Environment(\.openURL) private var openURL
+    var now: Date
+    struct Hint: Identifiable { var id: String; var text: String; var strong = false; var action: () -> Void }
+
+    var body: some View {
         let next = c.agenda.events.first { !$0.isAllDay && $0.end > now }
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             if !c.agenda.access {
-                Text("Kalender nicht freigegeben").font(.wide(17)).foregroundStyle(Ink.primary)
-                Text("Erlaube den Zugriff in den iOS-Einstellungen").font(.small).foregroundStyle(Ink.secondary)
+                Text("Kalender").font(.wide(19, .medium)).foregroundStyle(c.accent)
+                Text("Noch nicht freigegeben").font(.wide(27)).foregroundStyle(Ink.primary)
+                HStack(spacing: 10) { ActionButton(title: "Einstellungen öffnen", filled: true) { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } }.padding(.top, 18)
             } else if let e = next {
-                Text(e.title).font(.wide(20, .semibold)).foregroundStyle(Ink.primary).lineLimit(2).multilineTextAlignment(.center)
-                Text(e.start <= now ? "läuft bis \(e.end.clock)" : nextLabel(e.start)).font(.read.monospacedDigit()).foregroundStyle(c.accent)
+                Text(when(e)).font(.wide(19, .medium)).foregroundStyle(c.accent).monospacedDigit().contentTransition(.numericText())
+                Text(e.title).font(.wide(27)).foregroundStyle(Ink.primary).lineLimit(2).minimumScaleFactor(0.8)
+                HStack(spacing: 10) {
+                    if !e.location.isEmpty { ActionButton(title: "Route öffnen", filled: true) { route(e.location) } }
+                    ActionButton(title: evening ? "Abendbericht" : "Lagebericht", filled: e.location.isEmpty) { c.briefing() }
+                    FocusMenu()
+                }.padding(.top, 18)
             } else {
-                Text("Nichts geplant").font(.wide(20, .semibold)).foregroundStyle(Ink.primary)
-                Text("in den nächsten 14 Tagen").font(.small).foregroundStyle(Ink.secondary)
+                Text("Zwei Wochen lang").font(.wide(19, .medium)).foregroundStyle(c.accent)
+                Text("Nichts im Kalender").font(.wide(27)).foregroundStyle(Ink.primary)
+                HStack(spacing: 10) { ActionButton(title: "Lagebericht", filled: true) { c.briefing() }; FocusMenu() }.padding(.top, 18)
+            }
+            let list = Array(hints.prefix(c.rig.lines))
+            if !list.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(list) { h in
+                        Button(action: h.action) {
+                            HStack(spacing: 12) { Lamp(on: h.strong); Text(h.text).font(.ui(16)).foregroundStyle(h.strong ? Ink.primary : Ink.secondary).lineLimit(1); Spacer() }.frame(minHeight: 44).contentShape(Rectangle())
+                        }.buttonStyle(PressStyle())
+                    }
+                }.padding(.top, 10)
             }
         }
-        .padding(.horizontal, 32)
-        .transition(.opacity)
-        .onTapGesture { c.open(.day) }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
-    private var quick: some View {
-        HStack(spacing: 12) {
-            ActionButton(title: Calendar.current.component(.hour, from: Date()) >= 18 ? "Abendbericht" : "Lagebericht", icon: "text.alignleft") { c.briefing() }
-            Menu {
-                ForEach([15, 25, 50], id: \.self) { m in Button("\(m) Minuten") { c.startFocus(minutes: m) } }
-            } label: {
-                Label("Fokus", systemImage: "timer").font(.ui(15, .semibold)).foregroundStyle(Ink.primary).padding(.horizontal, 16).frame(minHeight: 44).modifier(ButtonFace(filled: false))
-            }
-        }.padding(.top, 20).rise(6)
+    private var evening: Bool { Calendar.current.component(.hour, from: now) >= 18 }
+    private func when(_ e: DayEvent) -> String {
+        if e.start <= now { return "Läuft bis \(e.end.clock)" }
+        let m = Int((e.start.timeIntervalSince(now) / 60).rounded(.up))
+        if m < 90 { return "In \(m) \(m == 1 ? "Minute" : "Minuten")" }
+        let cal = Calendar.current
+        let day = cal.isDateInToday(e.start) ? "Heute" : cal.isDateInTomorrow(e.start) ? "Morgen" : e.start.formatted(.dateTime.locale(.de).weekday(.wide))
+        return "\(day), \(e.start.clock)"
     }
-    private func nextLabel(_ d: Date) -> String {
-        let day = Calendar.current.isDateInToday(d) ? "heute" : Calendar.current.isDateInTomorrow(d) ? "morgen" : d.formatted(.dateTime.locale(.de).weekday(.wide))
-        return "\(day) um \(d.clock)"
+    private func route(_ place: String) {
+        var u = URLComponents(string: "https://maps.apple.com/")
+        u?.queryItems = [URLQueryItem(name: "daddr", value: place)]
+        if let url = u?.url { openURL(url) }
     }
+    private var hints: [Hint] {
+        var out: [Hint] = []
+        let late = c.agenda.reminders.filter { !$0.done && ($0.due ?? .distantFuture) < now }.count + c.links.todos.filter { ($0.due ?? .distantFuture) < now }.count
+        if late > 0 { out.append(Hint(id: "late", text: late == 1 ? "1 Aufgabe überfällig" : "\(late) Aufgaben überfällig", strong: true) { c.open(.day) }) }
+        if let h = c.habits.habits.first(where: { isOpen($0) && c.habits.streak($0, now: now) > 1 }), evening {
+            out.append(Hint(id: "habit", text: "\(h.title): \(c.habits.streak(h, now: now)) in Folge, heute fehlt noch", strong: true) { c.open(.habits) })
+        }
+        if let b = c.links.birthdays.first, Calendar.current.isDate(b.next, inSameDayAs: now) { out.append(Hint(id: "birthday", text: "\(b.name) hat Geburtstag", strong: true) { c.submit("\(b.name) hat heute Geburtstag. Schreib mir einen kurzen Glückwunsch.") }) }
+        let unread = c.mail.threads.filter(\.unread).count
+        if unread > 0 { out.append(Hint(id: "mail", text: unread == 1 ? "1 neue Mail" : "\(unread) neue Mails") { c.open(.mail) }) }
+        if let f = nextDeadline { out.append(Hint(id: "doc", text: f.0) { c.open(.documents) }) }
+        if evening, !c.journal.entries.contains(where: { Calendar.current.isDate($0.date, inSameDayAs: now) }) { out.append(Hint(id: "journal", text: "Tagebuch für heute ist leer") { c.open(.journal) }) }
+        return out
+    }
+    private func isOpen(_ h: Habit) -> Bool {
+        let day = (Calendar.current.component(.weekday, from: now) + 5) % 7 + 1
+        return h.weekdays.contains(day) && !h.done.contains(DayKey.of(now))
+    }
+    private var nextDeadline: (String, Date)? {
+        c.documents.documents.flatMap { d in d.findings.compactMap { f in f.date.map { ("\(d.title): Frist \($0.formatted(.dateTime.locale(.de).day().month(.wide)))", $0) } } }
+            .filter { $0.1 > now && $0.1.timeIntervalSince(now) < 14 * 86_400 }.min { $0.1 < $1.1 }
+    }
+}
+enum DayKey { static func of(_ d: Date) -> String { HabitLogic.key(d) } }
 
-    private var conversation: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(c.turns) { t in bubble(t.text, mine: t.role == .user).id(t.id) }
-                    if !c.live.isEmpty { bubble(c.live, mine: false) }
-                    if let step = c.step { Label(step, systemImage: "magnifyingglass").font(.small).foregroundStyle(Ink.secondary).transition(.opacity) }
-                    if !c.recalled.isEmpty { recalled }
-                    if c.state != .thinking { ForEach(c.extensions.lastSources, id: \.url) { src in if let u = URL(string: src.url) { Link(destination: u) { Label(src.title, systemImage: "link").font(.small).lineLimit(1).frame(minHeight: 32) } } } }
-                    Color.clear.frame(height: 1).id("end")
-                }
-                .padding(.horizontal, 20).padding(.vertical, 16)
-            }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom) }
-            .onChange(of: c.live) { proxy.scrollTo("end", anchor: .bottom) }
-            .onChange(of: c.turns.count) { withAnimation(.torque) { proxy.scrollTo("end", anchor: .bottom) } }
-        }
+struct FocusMenu: View {
+    @Environment(Conductor.self) private var c
+    var body: some View {
+        Menu {
+            ForEach([15, 25, 50, 90], id: \.self) { m in Button("\(m) Minuten") { c.startFocus(minutes: m) } }
+        } label: { Text("Fokus").font(.ui(15, .semibold)).foregroundStyle(Ink.primary).padding(.horizontal, 20).frame(minHeight: 48).modifier(ButtonFace(filled: false)) }
     }
-    @ViewBuilder private func bubble(_ text: String, mine: Bool) -> some View {
-        if mine {
-            Text(text).font(.read).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity, alignment: .trailing).multilineTextAlignment(.trailing).padding(.leading, 56)
-        } else {
-            Text(text).font(.ui(19)).lineSpacing(4).foregroundStyle(Ink.primary).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-        }
-    }
+}
 
-    /// Welche Einträge des Gedächtnisses in die Antwort eingeflossen sind.
-    private var recalled: some View {
-        let names = c.memory.graph.nodes.filter { c.recalled.contains($0.id) }.map(\.title)
-        return Button { c.open(.memory) } label: {
-            Label(names.joined(separator: ", "), systemImage: Module.memory.icon).font(.small).foregroundStyle(Ink.secondary).multilineTextAlignment(.leading).frame(minHeight: 44)
-        }.accessibilityLabel("Aus dem Gedächtnis: \(names.joined(separator: ", "))")
-    }
+/// Ziehgeste, die nur in einem bestimmten Bereich greift und dort Vorrang vor dem Seitenwischen hat.
+struct Grab: UIGestureRecognizerRepresentable {
+    enum Change { case began(CGPoint), moved(CGPoint, CGSize), ended }
+    var inside: (CGPoint) -> Bool
+    var act: (Change) -> Void
 
-    private var inputLine: some View {
-        HStack(spacing: 12) {
-            Group {
-                if c.state == .listening {
-                    Text(c.listener.transcript.isEmpty ? "Ich höre" : c.listener.transcript)
-                        .font(.read).foregroundStyle(c.listener.transcript.isEmpty ? Ink.secondary : Ink.primary)
-                        .lineLimit(3).truncationMode(.head).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                } else {
-                    TextField("", text: $draft, prompt: Text("Morgen 9 Uhr Zahnarzt").foregroundStyle(Ink.muted), axis: .vertical)
-                        .font(.read).lineLimit(1...4).focused($typing).submitLabel(.send).frame(minHeight: 48)
-                        .onChange(of: draft) { _, new in if new.hasSuffix("\n") { send() } }
-                }
-            }
-            Button { if draft.isEmpty { typing = false; c.busy ? c.stopAll() : c.toggleListening() } else { send() } } label: {
-                Image(systemName: !draft.isEmpty ? "arrow.up" : c.busy || c.state == .listening ? "stop.fill" : "mic.fill")
-                    .font(.ui(18, .semibold))
-                    .contentTransition(.symbolEffect(.replace))
-                    .foregroundStyle(.black).frame(width: 48, height: 48)
-                    .background(Color.white, in: Circle())
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel(!draft.isEmpty ? "Senden" : c.busy || c.state == .listening ? "Stopp" : "Sprechen")
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var inside: (CGPoint) -> Bool = { _ in false }
+        let converter: CoordinateSpaceConverter
+        init(_ c: CoordinateSpaceConverter) { converter = c }
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            // Die Geste hängt an der ganzen Fläche der App, deshalb in den eigenen Raum umrechnen
+            let p = converter.localLocation, t = converter.localTranslation ?? .zero
+            return inside(CGPoint(x: p.x - t.x, y: p.y - t.y))
         }
-        .padding(.leading, 20).padding(6)
-        .glassEffect(.regular, in: .rect(cornerRadius: 30))
-        .padding(.horizontal, 16).padding(.bottom, 12)
+        // Das Seitenwischen wartet, bis klar ist, dass hier nichts gegriffen wurde
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other is UIPanGestureRecognizer }
     }
-    private func send() {
-        let t = draft; draft = ""; typing = false
-        c.submit(t)
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(converter) }
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let g = UIPanGestureRecognizer(); g.maximumNumberOfTouches = 1; g.delegate = context.coordinator; context.coordinator.inside = inside
+        return g
+    }
+    func updateUIGestureRecognizer(_ g: UIPanGestureRecognizer, context: Context) { context.coordinator.inside = inside }
+    func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
+        let p = context.converter.localLocation, t = context.converter.localTranslation ?? .zero
+        switch g.state {
+        case .began: act(.began(CGPoint(x: p.x - t.x, y: p.y - t.y))); act(.moved(p, CGSize(width: t.x, height: t.y)))
+        case .changed: act(.moved(p, CGSize(width: t.x, height: t.y)))
+        case .ended, .cancelled, .failed: act(.ended)
+        default: break
+        }
     }
 }
 

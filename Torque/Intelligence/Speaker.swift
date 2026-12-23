@@ -4,30 +4,32 @@ import Observation
 /// Liest Antworten mit der besten installierten deutschen Stimme vor.
 @Observable @MainActor
 final class Speaker: SpeakerProtocol {
-    private static let voiceKey = "speaker.voice"
-
+    /// Setzt der Conductor. Steuert hier nur den Funkeffekt, ob überhaupt gesprochen wird, prüft er selbst.
+    var persona = Persona()
     private(set) var level: Float = 0
     private(set) var isSpeaking = false
     /// Installierte deutsche Stimmen, beste zuerst
-    private(set) var voices: [(id: String, name: String)] = []
-    private var storedVoiceID: String?
+    var voices: [(id: String, name: String)] { VoiceShelf.shared.voices.map { ($0.id, $0.name) } }
 
     /// `nil` nimmt automatisch die beste Stimme.
     var voiceID: String? {
-        get { storedVoiceID }
-        set {
-            storedVoiceID = newValue
-            UserDefaults.standard.set(newValue, forKey: Self.voiceKey)
-        }
+        get { VoiceShelf.shared.chosen }
+        set { VoiceShelf.shared.chosen = newValue }
     }
 
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
     @ObservationIgnored private let events = SpeechEvents()
-    @ObservationIgnored private var pending: Set<ObjectIdentifier> = []
-    @ObservationIgnored private var utterances: [ObjectIdentifier: AVSpeechUtterance] = [:]
+    @ObservationIgnored private var pending: [AVSpeechUtterance] = []   // in Sprechreihenfolge, die erste läuft
     @ObservationIgnored private var waiting: [AVSpeechUtterance] = []   // bis die Audiositzung steht
     @ObservationIgnored private var sessionReady = false
     @ObservationIgnored private var generation = 0
+
+    // Funk
+    @ObservationIgnored private var radioVoice: RadioVoice?
+    @ObservationIgnored private var onRadio = false        // diese Antwort läuft über Funk
+    @ObservationIgnored private var signingOff: Date?
+    @ObservationIgnored private var reroutes = 0
+    @ObservationIgnored private var radioFailures = 0      // nach zwei Ausfällen bis zum Neustart ohne Funk
 
     // Mitsprechen beim Streamen
     @ObservationIgnored private var streamed = ""
@@ -41,13 +43,10 @@ final class Speaker: SpeakerProtocol {
     @ObservationIgnored private var ticker: Task<Void, Never>?
 
     init() {
-        storedVoiceID = UserDefaults.standard.string(forKey: Self.voiceKey)
         events.report = { [weak self] event in self?.handle(event) }
         synthesizer.delegate = events
-        refreshVoices()
-        NotificationCenter.default.addObserver(forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshVoices() }
-        }
+        radioVoice = RadioVoice { [weak self] event in Task { @MainActor in self?.handle(event) } }
+        observeSystem()
     }
 
     // MARK: Sprechen
@@ -100,22 +99,23 @@ final class Speaker: SpeakerProtocol {
         generation += 1
         guard isSpeaking else { return }
         pending = []
-        utterances = [:]
         synthesizer.stopSpeaking(at: .immediate)
         finishSpeaking()
     }
 
     private func say(_ sentences: [String]) {
-        let voice = currentVoice
+        let voice = VoiceShelf.shared.voice
+        // Der Wechsel gilt ab der nächsten Antwort, nicht mitten im Satz
+        if !isSpeaking { onRadio = persona.radio && radioFailures < 2; reroutes = 0 }
         for sentence in sentences {
             let text = TextTools.speakable(sentence)
             guard !text.isEmpty else { continue }
             let utterance = AVSpeechUtterance(string: text)
             utterance.voice = voice
             utterance.postUtteranceDelay = 0.05
-            pending.insert(ObjectIdentifier(utterance))
-            utterances[ObjectIdentifier(utterance)] = utterance
-            if sessionReady { synthesizer.speak(utterance) } else { waiting.append(utterance) }
+            pending.append(utterance)
+            signingOff = nil
+            if sessionReady { utter(utterance) } else { waiting.append(utterance) }
         }
         guard !pending.isEmpty, !isSpeaking else { return }
         isSpeaking = true
@@ -129,8 +129,29 @@ final class Speaker: SpeakerProtocol {
             sessionReady = true
             let queued = waiting
             waiting = []
-            for utterance in queued { synthesizer.speak(utterance) }
+            for utterance in queued { utter(utterance) }
         }
+    }
+
+    private func utter(_ utterance: AVSpeechUtterance) {
+        if onRadio, let radioVoice { radioVoice.play(utterance, run: generation) } else { synthesizer.speak(utterance) }
+    }
+
+    /// Spricht alles noch Offene neu, der laufende Satz beginnt von vorn. iOS nimmt dieselbe Äußerung nicht zweimal an.
+    private func replay(onRadio radio: Bool) {
+        generation += 1
+        radioVoice?.stop()
+        onRadio = radio
+        signingOff = nil
+        lastActivity = Date()
+        let again = pending.map { old in
+            let new = AVSpeechUtterance(string: old.speechString)
+            new.voice = old.voice
+            new.postUtteranceDelay = old.postUtteranceDelay
+            return new
+        }
+        pending = again
+        again.forEach(utter)
     }
 
     private func finishSpeaking() {
@@ -138,6 +159,8 @@ final class Speaker: SpeakerProtocol {
         sessionReady = false
         waiting = []
         target = 0
+        signingOff = nil
+        if onRadio { radioVoice?.stop() }
         let mine = generation
         Task {
             // Kurz warten: oft folgt gleich der nächste Satz
@@ -150,14 +173,54 @@ final class Speaker: SpeakerProtocol {
     private func handle(_ event: SpeechEvents.Event) {
         switch event {
         case .word(let id, let length):
-            guard pending.contains(id) else { return }
+            guard pending.contains(where: { ObjectIdentifier($0) == id }) else { return }
             // Lange Wörter tragen mehr Betonung als kurze
             target = min(1, 0.42 + 0.055 * Float(length))
             lastActivity = Date()
         case .ended(let id):
-            guard pending.remove(id) != nil else { return }
-            utterances[id] = nil
-            lastActivity = Date()
+            ended(id)
+        }
+    }
+
+    private func ended(_ id: ObjectIdentifier) {
+        guard let index = pending.firstIndex(where: { ObjectIdentifier($0) == id }) else { return }
+        pending.remove(at: index)
+        lastActivity = Date()
+    }
+
+    private func handle(_ event: RadioVoice.Event) {
+        switch event {
+        case .ended(let id, let run): if run == generation { ended(id) }
+        case .signedOff(let run): if run == generation, signingOff != nil, pending.isEmpty { finishSpeaking() }
+        case .failed(let run):
+            guard run == generation, onRadio else { return }
+            radioFailures += 1
+            replay(onRadio: false)
+        case .rerouted(let run):
+            guard run == generation, onRadio else { return }
+            reroutes += 1
+            replay(onRadio: reroutes < 3)
+        }
+    }
+
+    // MARK: Unterbrechungen
+
+    private func observeSystem() {
+        let center = NotificationCenter.default
+        // Nach einem Anruf spricht Watt nicht ungefragt weiter
+        center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            guard raw == AVAudioSession.InterruptionType.began.rawValue else { return }
+            MainActor.assumeIsolated { self?.stop() }
+        }
+        // Kopfhörer abgezogen: still sein, statt laut im Raum weiterzureden
+        center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            guard raw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
+            MainActor.assumeIsolated { self?.stop() }
+        }
+        center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stop() }
         }
     }
 
@@ -176,9 +239,10 @@ final class Speaker: SpeakerProtocol {
 
     /// Springt pro Wort hoch und klingt aus. Liefert `true`, wenn alles still ist.
     private func tick() -> Bool {
+        if onRadio, isSpeaking { target = max(target, radioVoice?.level ?? 0) }
         level += (target - level) * (target > level ? 0.55 : 0.3)
         target *= 0.86
-        if isSpeaking, pending.isEmpty, !streamOpen || Date().timeIntervalSince(lastActivity) > 1.5 { finishSpeaking() }
+        if isSpeaking, pending.isEmpty { wrapUp() }
         if !isSpeaking, level < 0.01 {
             level = 0
             return true
@@ -186,11 +250,46 @@ final class Speaker: SpeakerProtocol {
         return false
     }
 
-    // MARK: Stimmen
+    private func wrapUp() {
+        if let signingOff {
+            // Kommt die Rückmeldung nicht, nicht ewig warten
+            if Date().timeIntervalSince(signingOff) > 1 { finishSpeaking() }
+        } else if streamOpen {
+            if Date().timeIntervalSince(lastActivity) > 1.5 { finishSpeaking() }
+        } else if onRadio, sessionReady {
+            signingOff = Date()
+            radioVoice?.signOff(run: generation)
+        } else {
+            finishSpeaking()
+        }
+    }
+}
 
-    private var currentVoice: AVSpeechSynthesisVoice? {
-        if let storedVoiceID, let voice = AVSpeechSynthesisVoice(identifier: storedVoiceID) { return voice }
-        return voices.first.flatMap { AVSpeechSynthesisVoice(identifier: $0.id) } ?? AVSpeechSynthesisVoice(language: "de-DE")
+/// Deutsche Stimmen und die gewählte. Speaker und Packs teilen sie sich.
+@Observable @MainActor
+final class VoiceShelf {
+    static let shared = VoiceShelf()
+    private static let key = "speaker.voice"
+    struct Voice: Identifiable, Equatable { var id: String; var name: String; var premium: Bool }
+
+    /// Beste zuerst
+    private(set) var voices: [Voice] = []
+    /// `nil` nimmt automatisch die beste.
+    var chosen: String? { didSet { UserDefaults.standard.set(chosen, forKey: Self.key) } }
+
+    private init() {
+        chosen = UserDefaults.standard.string(forKey: Self.key)
+        refreshVoices()
+        NotificationCenter.default.addObserver(forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { VoiceShelf.shared.refreshVoices() }
+        }
+    }
+
+    /// Die Stimme, die wirklich spricht
+    var activeID: String? { voices.contains { $0.id == chosen } ? chosen : voices.first?.id }
+
+    var voice: AVSpeechSynthesisVoice? {
+        activeID.flatMap { AVSpeechSynthesisVoice(identifier: $0) } ?? AVSpeechSynthesisVoice(language: "de-DE")
     }
 
     private func refreshVoices() {
@@ -208,7 +307,7 @@ final class Speaker: SpeakerProtocol {
             case .enhanced: " (Erweitert)"
             default: ""
             }
-            return (voice.identifier, voice.name.contains("(") ? voice.name : voice.name + label)
+            return Voice(id: voice.identifier, name: voice.name.contains("(") ? voice.name : voice.name + label, premium: voice.quality == .premium)
         }
     }
 }

@@ -27,6 +27,7 @@ targets:
       - path: Torque/Linux
         type: folder
         buildPhase: resources
+      - path: Shared
     dependencies:
       - package: TorqueCore
       - package: mlx-swift-lm
@@ -37,11 +38,12 @@ targets:
         product: MLX
       - package: swift-transformers
         product: Tokenizers
+      - target: TorqueWidgets
     info:
       path: Torque/Info.plist
       properties:
         CFBundleDisplayName: Torque
-        CFBundleShortVersionString: "1.0"
+        CFBundleShortVersionString: "2.0"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDevelopmentRegion: de
         CADisableMinimumFrameDurationOnPhone: true
@@ -54,6 +56,11 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Torque verbindet sich mit deinem eigenen KI-Server im Heimnetz.
+        UIAppFonts: [Saira.ttf, DepartureMono.otf]
+        NSSupportsLiveActivities: true
+        NSCameraUsageDescription: Torque scannt Papier zu Dokumenten, wenn du auf Scannen tippst.
+        NSContactsUsageDescription: Torque liest Geburtstage aus deinen Kontakten. Sie bleiben auf dem iPhone.
+        NSHealthShareUsageDescription: Torque zeigt Schritte, Schlaf und Trainings und zählt Trainings für deine Serien.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
@@ -61,7 +68,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Deine Sprache wird auf dem iPhone in Text umgewandelt.
         NSCalendarsFullAccessUsageDescription: Torque zeigt deine Termine und trägt neue ein, wenn du sie bestätigst.
         NSRemindersFullAccessUsageDescription: Torque zeigt deine Erinnerungen und legt neue an, wenn du sie bestätigst.
-        NSLocationWhenInUseUsageDescription: Dein ungefährer Ort wird für das Wetter benutzt.
+        NSLocationWhenInUseUsageDescription: Dein Ort wird für das Wetter und die gespeicherten Karten benutzt.
         NSMotionUsageDescription: Der Kern reagiert auf die Neigung des iPhones.
     settings:
       base:
@@ -73,5 +80,27 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: IconWatt IconRoehre IconBlitz
         MTL_FAST_MATH: YES
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+  TorqueWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Torque
+        CFBundleShortVersionString: "2.0"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSSupportsLiveActivities: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.torque.assistant.widgets
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CURRENT_PROJECT_VERSION: "1"
+        SKIP_INSTALL: YES

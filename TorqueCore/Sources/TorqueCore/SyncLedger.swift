@@ -1,6 +1,6 @@
 import Foundation
 
-public enum SyncKind: String, Codable, Sendable { case journal, memory, settings }
+public enum SyncKind: String, Codable, Sendable { case journal, memory, settings, chat, habit, document }
 
 public struct SyncKey: Hashable, Codable, Comparable, Sendable {
     public var kind: SyncKind; public var id: UUID
@@ -27,6 +27,10 @@ public struct SyncLedger: Codable, Equatable, Sendable {
     public var cursor: Int64 = 0
     /// Einstellungen eines anderen Kontos, die nicht hochgeladen werden, solange sie unverändert sind.
     public var mutedSettings: String?
+    /// Fassung 2 kennt Chats, Serien und Dokumente. Ältere Fassungen haben sie beim Abholen übergangen.
+    public var version: Int?
+    /// Ab hier abholen. Nach dem Update einmal von vorn, sonst fehlten die neuen Arten für immer.
+    public var start: Int64 { version == 2 ? cursor : 0 }
     private var local: [String: SyncMark] = [:]
     private var remote: [String: SyncMark] = [:]
 

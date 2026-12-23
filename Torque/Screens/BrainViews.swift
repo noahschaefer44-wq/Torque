@@ -35,7 +35,7 @@ struct BrainChoice: View {
                     Scale(fraction: p, color: c.accent).frame(height: 12).animation(.quick, value: p)
                     HStack { Text("Lass Torque dabei offen").font(.small).foregroundStyle(Ink.muted); Spacer(); ActionButton(title: "Abbrechen") { c.brain.cancelDownload() } }
                 }.foregroundStyle(Ink.primary).padding(16).plate(strong: true).padding(.vertical, 8)
-            } else if case .failed(let text) = c.brain.status { Text(text).font(.small).foregroundStyle(Color(hex: 0xFFB35C)).padding(.vertical, 8) }
+            } else if case .failed(let text) = c.brain.status { Text(text).font(.small).foregroundStyle(Ink.warn).padding(.vertical, 8) }
             ForEach(c.brain.catalog) { m in model(m) }
             HStack(spacing: 8) {
                 TextField("", text: $custom, prompt: Text("Anderes MLX-Modell: name/modell").foregroundStyle(Ink.muted))
@@ -128,7 +128,7 @@ struct CloudSheet: View {
                 } else {
                     if kind == .custom { TextField("", text: $base, prompt: Text("https://server/v1").foregroundStyle(Ink.muted)).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) } }
                     SecureField("", text: $key, prompt: Text(kind == .custom ? "Schlüssel, falls nötig" : "API-Schlüssel").foregroundStyle(Ink.muted)).padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) }
-                    if let problem { Text(problem).font(.small).foregroundStyle(Color(hex: 0xFFB35C)) }
+                    if let problem { Text(problem).font(.small).foregroundStyle(Ink.warn) }
                     ActionButton(title: working ? "Prüfe" : "Verbinden", filled: true) {
                         working = true; problem = nil
                         Task {

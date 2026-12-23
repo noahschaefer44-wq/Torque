@@ -3,7 +3,7 @@ import SwiftUI
 /// Einstieg für neue Nutzer. Der Kern bleibt derselbe und wandert danach in die App.
 struct WelcomeScreen: View {
     @Environment(Conductor.self) private var c
-    enum Step { case start, signUp, signIn, reset, confirm, renew, name, brain, access }
+    enum Step { case start, signUp, signIn, reset, confirm, renew, name, watt, brain, access }
     @State private var step = Step.start
     @State private var name = ""
     @State private var email = ""
@@ -16,7 +16,7 @@ struct WelcomeScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CoreSlot(active: !c.welcomed, fill: step == .start ? 0.36 : 0.30)
+            CoreSlot(module: .home, fill: step == .start ? 0.43 : 0.38)
                 .frame(maxWidth: step == .start ? .infinity : 200).aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .frame(maxHeight: field != nil ? 110 : (step == .start ? .infinity : 180))
@@ -39,7 +39,7 @@ struct WelcomeScreen: View {
         switch step {
         case .start:
             Emerge("Torque", font: .wide(52, .bold)).foregroundStyle(Ink.primary)
-            Text("Sag, was ansteht. Torque ordnet deinen Tag, schreibt Tagebuch und merkt sich Wichtiges.")
+            Text("Sag, was ansteht. Torque ordnet deinen Tag und merkt sich, was zählt.")
                 .font(.ui(19)).lineSpacing(4).foregroundStyle(Ink.secondary).rise(3)
             VStack(spacing: 12) {
                 if c.account.isConfigured {
@@ -88,9 +88,17 @@ struct WelcomeScreen: View {
         case .name:
             title("Wie soll Torque dich nennen?", nil)
             input("Vorname", $name, .name, .givenName)
-            wide("Weiter", filled: true) { c.nick = name.trimmingCharacters(in: .whitespaces); step = .brain }
+            wide("Weiter", filled: true) { c.nick = name.trimmingCharacters(in: .whitespaces); step = .watt }
+        case .watt:
+            title("Das ist Watt.", "Er kennt deinen Tag und redet, wie du es einstellst.")
+            HStack(alignment: .bottom, spacing: 8) {
+                WattFigure(pose: c.persona.bite >= 8 ? .point : c.persona.bite >= 4 ? .smirk : .idle).frame(width: 140, height: 182)
+                Text(Watt.nudge(kind: "postponed", subject: "Zahnarzt", bite: c.persona.bite)).font(.ui(18)).lineSpacing(4).foregroundStyle(Ink.primary).padding(.bottom, 20)
+            }
+            Knob(title: "Biss", value: Binding(get: { Double(c.persona.bite) }, set: { c.persona.bite = Int($0) }), range: 0...10, size: 120) { "\(Int($0)), \(ConsoleScreen.bite(Int($0)).lowercased())" }
+            wide("Weiter", filled: true) { step = .brain }
         case .brain:
-            title("Wer denkt für dich?", "Das kannst du jederzeit unter System ändern.")
+            title("Wer denkt für dich?", "Das kannst du jederzeit im Pult ändern.")
             BrainChoice()
             wide("Weiter", filled: true) { step = .access }
         case .access:
@@ -98,7 +106,7 @@ struct WelcomeScreen: View {
             reason("calendar", "Kalender und Erinnerungen", "um deinen Tag zu zeigen und Lücken zu finden")
             reason("location", "Ungefährer Ort", "nur für das Wetter")
             reason("mic", "Mikrofon und Spracherkennung", "erst, wenn du das erste Mal sprichst")
-            wide("Torque starten", filled: true) { c.finishWelcome() }
+            wide("Torque starten", filled: true) { c.finishWelcome(); c.meeting = true }
         }
     }
 
@@ -127,13 +135,13 @@ struct WelcomeScreen: View {
             .focused($field, equals: .code).monospacedDigit().modifier(FieldLook(on: field == .code)).accessibilityLabel("Code aus der E-Mail")
             .onChange(of: code) { _, new in let d = String(new.filter(\.isNumber).prefix(8)); if d != new { code = d } }
     }
-    @ViewBuilder private var trouble: some View { if let problem { Text(problem).font(.small).foregroundStyle(Color(hex: 0xFFB35C)) } }
+    @ViewBuilder private var trouble: some View { if let problem { Text(problem).font(.small).foregroundStyle(Ink.warn) } }
     private var back: some View { link("Zurück") { step = .start } }
     private func link(_ t: String, _ action: @escaping () -> Void) -> some View { Button(t, action: action).font(.ui(16, .medium)).foregroundStyle(Ink.secondary).frame(minHeight: 44) }
     private func wide(_ t: String, filled: Bool = false, off: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack { Text(t).opacity(working && filled ? 0 : 1); if working && filled { ProgressView().tint(.black) } }
-                .font(.ui(17, .semibold)).foregroundStyle(filled ? .black : Ink.primary).frame(maxWidth: .infinity, minHeight: 54)
+                .font(.ui(17, .semibold)).foregroundStyle(filled ? Ink.onLight : Ink.primary).frame(maxWidth: .infinity, minHeight: 54)
                 .modifier(ButtonFace(filled: filled))
         }.buttonStyle(PressStyle()).disabled(off || working).opacity(off ? 0.4 : 1)
     }

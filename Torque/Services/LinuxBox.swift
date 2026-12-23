@@ -56,6 +56,19 @@ import WebKit
     func resume() { if state == .ready { call("await machine.resume()", [:]) } }
     func hideKeyboard() { web?.endEditing(true) }
 
+    // MARK: Bildröhre
+
+    /// Schaltet die Röhre ein oder aus, mit Strich und Aufklappen.
+    func show(_ on: Bool) { call("machine.tube.show(on)", ["on": on]) }
+    /// Watt kommt ins Bild und sagt etwas. Ohne Haltung geht er wieder.
+    func watt(_ pose: String, _ text: String = "") { call("machine.tube.watt(pose, text)", ["pose": pose, "text": text]) }
+    func tube(tint: SIMD3<Float>, hot: SIMD3<Float>, curve: Double, text: Int) {
+        let size = [11, 14.667, 18.333][min(2, max(0, text))]
+        call("machine.tube.look(a, b, c, size)", ["a": [tint.x, tint.y, tint.z].map(Double.init), "b": [hot.x, hot.y, hot.z].map(Double.init), "c": curve, "size": size])
+    }
+    /// Schreibt auf den Schirm, ohne es der Shell zu geben.
+    func print(_ text: String) { call("machine.print(text)", ["text": text]) }
+
     private func call(_ js: String, _ args: [String: Any], failed: ((String) -> Void)? = nil) {
         web?.callAsyncJavaScript(js, arguments: args, in: nil, in: .page) { result in
             if case .failure(let error) = result { failed?(error.localizedDescription) }
@@ -68,7 +81,7 @@ import WebKit
         case "page":
             let net = "\(LinuxAssets.scheme)://app/net?u="
             Task {
-                let files = await withCheckedContinuation { c in Self.disk.async { c.resume(returning: Self.load()) } }
+                let files = await withCheckedContinuation { c in Self.disk.async { c.resume(returning: Self.readFolder()) } }
                 call("await machine.boot({files, net})", ["files": files.map { ["path": $0.0, "data": $0.1] }, "net": net]) { [weak self] _ in
                     if self?.state == .starting { self?.stopped("Linux konnte nicht starten.") }
                 }
@@ -103,7 +116,7 @@ import WebKit
     }
     private nonisolated static var root: URL { URL.documentsDirectory.appending(path: "Linux", directoryHint: .isDirectory) }
 
-    private nonisolated static func load() -> [(String, String)] {
+    private nonisolated static func readFolder() -> [(String, String)] {
         let root = Self.root.resolvingSymlinksInPath()
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey], options: [.skipsHiddenFiles]) else { return [] }

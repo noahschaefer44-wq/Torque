@@ -194,11 +194,15 @@ enum TextTools {
         ] {
             text = text.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
         }
-        text = String(String.UnicodeScalarView(text.unicodeScalars.filter { !isEmoji($0) }))
+        text = withoutEmoji(text)
         text = text.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
         text = text.replacingOccurrences(of: #"\s+([.,!?;:])"#, with: "$1", options: .regularExpression)
         text = text.trimmingCharacters(in: CharacterSet(charactersIn: " ,"))
         return text.contains(where: { $0.isLetter || $0.isNumber }) ? text : ""
+    }
+
+    static func withoutEmoji(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { !isEmoji($0) }))
     }
 
     private static func isEmoji(_ scalar: Unicode.Scalar) -> Bool {

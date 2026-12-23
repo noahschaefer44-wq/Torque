@@ -35,14 +35,14 @@ extension Conductor {
     func startFocus(minutes: Int) {
         let end = Date().addingTimeInterval(Double(minutes) * 60)
         driver.pulse(0.7); sounds.play(.shift)
-        withAnimation(.torque) { focusLength = Double(minutes) * 60; focusEnd = end }
+        withAnimation(.torque) { focusLength = Double(minutes) * 60; focusEnd = end; deep = .focus }; applyTheme()
         Task { if await Notifier.allow(), focusEnd == end { await Notifier.focusEnds(at: end) } }
     }
     func stopFocus(done: Bool) {
         if !done { Notifier.cancelFocus() }
         driver.pulse(done ? 1 : 0.3)
         if done { sounds.play(.done) }
-        withAnimation(.torque) { focusEnd = nil }
+        withAnimation(.torque) { focusEnd = nil; if deep == .focus { deep = nil } }; applyTheme()
     }
 
     // MARK: Post sortieren
@@ -83,12 +83,12 @@ extension Conductor {
         }
     }
 
-    /// Wechselt die KI. Geht es zu einer Cloud ohne Freigabe, beginnt ein neues Gespräch, damit nichts Persönliches mitwandert.
+    /// Wechselt die KI. Nachrichten mit persönlichen Daten sind markiert und gehen nie an eine nicht freigegebene Cloud.
     func switchBrain(to source: BrainSource) {
         stopAll()
         withAnimation(.quick) { brain.use(source) }
         guardConversation()
         driver.pulse(0.5); sounds.play(.shift)
     }
-    func guardConversation() { if !brain.mayUsePersonalData { turns = []; recalled = [] } }
+    func guardConversation() { recalled = [] }
 }

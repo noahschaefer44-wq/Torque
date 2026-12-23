@@ -2,7 +2,7 @@ import Foundation
 
 enum ExtensionError: LocalizedError, Equatable {
     case address, insecure, secretInAddress, notFound, redirect, tooBig, notASkill, badKey, limit, noAccess, server(Int), answer, unreachable, timeout
-    case notMCP, noTools, needsInput, sessionLost, unknownItem, keyMissing
+    case notMCP, noTools, privateAddress, notText, needsInput, sessionLost, unknownItem, keyMissing
     case tool(String)
 
     var errorDescription: String? {
@@ -23,6 +23,8 @@ enum ExtensionError: LocalizedError, Equatable {
         case .timeout: "Der Dienst hat zu lange nicht geantwortet."
         case .notMCP: "Dort antwortet kein MCP-Server mit Streamable HTTP."
         case .noTools: "Der Server bietet keine Werkzeuge an, die Torque benutzen kann."
+        case .privateAddress: "Adressen im eigenen Netzwerk liest Torque nicht."
+        case .notText: "Dort liegt keine lesbare Webseite."
         case .needsInput: "Der Server will Rückfragen stellen. Das kann Torque noch nicht."
         case .sessionLost: "Der Server hat die Verbindung beendet."
         case .unknownItem: "Diesen Eintrag kennt der Store nicht."

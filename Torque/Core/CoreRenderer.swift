@@ -9,7 +9,7 @@ import SwiftUI
     private let composite: MTLRenderPipelineState
     private let blur: MPSImageGaussianBlur
     private let shrink: MPSImageBilinearScale
-    private var scene: MTLTexture?, small: MTLTexture?, bloom: MTLTexture?
+    private var scene: MTLTexture?, small: MTLTexture?, bloom: MTLTexture?, tiny: MTLTexture?, wide: MTLTexture?
     private var last = CACurrentMediaTime()
     let driver: CoreDriver
 
@@ -55,6 +55,8 @@ import SwiftUI
         scene = tex(w, h, [.renderTarget, .shaderRead])
         small = tex(w / 4, h / 4, [.shaderRead, .shaderWrite])
         bloom = tex(w / 4, h / 4, [.shaderRead, .shaderWrite])
+        tiny = tex(w / 16, h / 16, [.shaderRead, .shaderWrite])
+        wide = tex(w / 16, h / 16, [.shaderRead, .shaderWrite])
     }
 
     func draw(in view: MTKView) {
@@ -63,10 +65,13 @@ import SwiftUI
         let w = Int(view.drawableSize.width), h = Int(view.drawableSize.height)
         guard w > 0, h > 0 else { return }
         if scene == nil || scene?.width != w || scene?.height != h { makeTextures(w, h) }
-        guard let scene, let small, let bloom, let buffer = queue.makeCommandBuffer() else { return }
+        guard let scene, let small, let bloom, let tiny, let wide, let buffer = queue.makeCommandBuffer() else { return }
 
-        let count = ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= 2 ? 22_000 : 54_000
-        var u = driver.uniforms(aspect: Float(w) / Float(h), count: count, scale: Float(view.contentScaleFactor))
+        let info = ProcessInfo.processInfo
+        let tight = info.isLowPowerModeEnabled || info.thermalState.rawValue >= 2
+        let threads = max(120, Int((tight ? 360 : 900) * driver.look.density)), count = threads * 240
+        var u = driver.uniforms(size: view.drawableSize, points: Float(view.contentScaleFactor), threads: threads)
+        var events = Array(driver.events.prefix(16)); events += Array(repeating: .zero, count: 16 - events.count)
 
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = scene
@@ -76,11 +81,14 @@ import SwiftUI
         if let e = buffer.makeRenderCommandEncoder(descriptor: pass) {
             e.setRenderPipelineState(points)
             e.setVertexBytes(&u, length: MemoryLayout<CoreUniforms>.stride, index: 0)
+            e.setVertexBytes(&events, length: MemoryLayout<SIMD4<Float>>.stride * 16, index: 1)
             e.drawPrimitives(type: .point, vertexStart: 0, vertexCount: count)
             e.endEncoding()
         }
         shrink.encode(commandBuffer: buffer, sourceTexture: scene, destinationTexture: small)
         blur.encode(commandBuffer: buffer, sourceTexture: small, destinationTexture: bloom)
+        shrink.encode(commandBuffer: buffer, sourceTexture: bloom, destinationTexture: tiny)
+        blur.encode(commandBuffer: buffer, sourceTexture: tiny, destinationTexture: wide)
 
         // Drawable erst jetzt holen, damit es möglichst kurz belegt ist
         guard let out = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
@@ -88,6 +96,7 @@ import SwiftUI
         e.setRenderPipelineState(composite)
         e.setFragmentTexture(scene, index: 0)
         e.setFragmentTexture(bloom, index: 1)
+        e.setFragmentTexture(wide, index: 2)
         e.setFragmentBytes(&u, length: MemoryLayout<CoreUniforms>.stride, index: 0)
         e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         e.endEncoding()

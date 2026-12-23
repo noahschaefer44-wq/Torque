@@ -56,7 +56,7 @@ jobs:
             -skipPackagePluginValidation -skipMacroValidation \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build > build.log 2>&1 || { grep -E "error:|fatal" build.log | sort -u | head -80; tail -30 build.log; exit 1; }
+            build > build.log 2>&1 || { grep -E "error:|fatal" build.log | sort -u | head -120; tail -5 build.log; exit 1; }
           tail -2 build.log
 
       - uses: actions/upload-artifact@v4
@@ -71,5 +71,7 @@ jobs:
         run: |
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Torque.app Payload/
           zip -qry Torque.ipa Payload
-          gh release create "build-${{ github.run_number }}" Torque.ipa --title "Torque Build ${{ github.run_number }}" --latest \
-            --notes "Unsignierte IPA. Mit AltStore, SideStore oder Sideloadly installieren."
+          # Zweite Fassung ohne Erweiterung, falls das Zertifikat nur eine App-ID abdeckt
+          rm -rf Payload/Torque.app/PlugIns && zip -qry Torque-ohne-Island.ipa Payload
+          gh release create "build-${{ github.run_number }}" Torque.ipa Torque-ohne-Island.ipa --title "Torque Build ${{ github.run_number }}" --latest \
+            --notes "Unsignierte IPA. Mit ESign, AltStore, SideStore oder Sideloadly signieren. Lässt sich Torque.ipa nicht installieren, nimm Torque-ohne-Island.ipa."

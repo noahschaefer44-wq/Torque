@@ -54,7 +54,7 @@ struct MemoryScreen: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            ModuleHeader(module: .memory, sub: sub)
+            ModuleHeader(module: .memory, sub: sub, core: 104)
             if c.memory.graph.nodes.isEmpty { empty } else {
                 search
                 net
@@ -151,7 +151,7 @@ struct MemoryScreen: View {
     }
 
     private func draw(_ g: GraphicsContext, _ size: CGSize, lit: Set<UUID>?, recalled: Set<UUID>, focus: UUID?, zoom: CGFloat, pan: CGSize, accent: Color) {
-        let gate = CGPoint(x: size.width - 40, y: -60)      // dort sitzt der Kern, von dort kommen die Knoten
+        let gate = CGPoint(x: size.width / 2, y: -80)      // dort sitzt der Kern, von dort kommen die Knoten
         var at: [UUID: CGPoint] = [:]
         for n in scene.nodes {
             guard let p = scene.layout.position(of: n.id) else { continue }
@@ -174,6 +174,15 @@ struct MemoryScreen: View {
         }
         g.stroke(quiet, with: .color(.white.opacity(lit == nil ? 0.20 : 0.08)), lineWidth: 1)
         g.stroke(strong, with: .color(accent.opacity(0.85)), lineWidth: 1.5)
+        // Sternbilder: Thema mit seinen Nachbarn, aus der Ferne mit Namen
+        for n in scene.nodes where n.kind == .topic && (scene.degree[n.id] ?? 0) >= 2 {
+            guard let p = at[n.id], scene.grown(n.id) > 0.95 else { continue }
+            let near = scene.edges.compactMap { $0.a == n.id ? at[$0.b] : $0.b == n.id ? at[$0.a] : nil }, all = near + [p]
+            guard near.count > 1 else { continue }
+            let mid = CGPoint(x: all.map(\.x).reduce(0, +) / CGFloat(all.count), y: all.map(\.y).reduce(0, +) / CGFloat(all.count)), r = (all.map { hypot($0.x - mid.x, $0.y - mid.y) }.max() ?? 0) + 34
+            g.fill(Path(ellipseIn: CGRect(x: mid.x - r, y: mid.y - r, width: r * 2, height: r * 2)), with: .radialGradient(Gradient(colors: [accent.opacity(lit == nil ? 0.13 : 0.04), .clear]), center: mid, startRadius: 0, endRadius: r))
+            if zoom < 0.85, lit == nil { g.draw(Text(n.title).font(.wide(17)).foregroundStyle(Ink.primary.opacity(0.75)), at: CGPoint(x: mid.x, y: mid.y - r + 14)) }
+        }
         // Knoten
         for n in scene.nodes {
             guard let p = at[n.id], p.x > -40, p.x < size.width + 40, p.y > -90, p.y < size.height + 40 else { continue }

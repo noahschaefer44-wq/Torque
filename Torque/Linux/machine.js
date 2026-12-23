@@ -1,6 +1,6 @@
 // Verbindet Emulator, Terminal und App. Kanal 0 ist die Shell des Nutzers, Kanal 1 der Agent für die KI.
 const post = m => { const h = window.webkit?.messageHandlers?.linux; h ? h.postMessage(m) : window.onTorque?.(m) };
-const term = new Terminal({ fontFamily: "ui-monospace, Menlo, monospace", fontSize: 12, lineHeight: 1.15, cursorBlink: false, scrollback: 3000, allowTransparency: true, theme: { background: "#00000000", foreground: "#e8eaed", cursor: "#58c8ff", selectionBackground: "#ffffff33" } });
+const term = new Terminal({ fontFamily: "Dep, ui-monospace, monospace", fontSize: 14.667, lineHeight: 1.25, cursorBlink: false, scrollback: 3000, allowTransparency: true, theme: { background: "#00000000", foreground: "#e8eaed", cursor: "#58c8ff", selectionBackground: "#ffffff33" } });
 const fit = new FitAddon.FitAddon(); term.loadAddon(fit); term.open(document.getElementById("t")); fit.fit();
 const enc = new TextEncoder(), utf8 = new TextDecoder("utf-8");
 const b64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768)); return btoa(s) };
@@ -96,9 +96,10 @@ const machine = {
   },
   size() { fit.fit(); if (ready) agent(`stty -F /dev/ttyS0 cols ${term.cols} rows ${term.rows}`).catch(() => { }) },
   type(text) { send0(text) },
+  print(text) { term.write(text.replace(/\x1b/g, "").replace(/\r?\n/g, "\r\n")) },
   tint(color) { term.options.theme = { ...term.options.theme, cursor: color } },
   pause() { vm?.stop() },
   async resume() { if (!vm) return; await vm.run(); send1(`T ${Math.floor(Date.now() / 1000)}\n`) }
 };
 let resizing; new ResizeObserver(() => { clearTimeout(resizing); resizing = setTimeout(() => machine.size(), 150) }).observe(document.getElementById("t"));
-post({ kind: "page" });
+term.write("Linux startet"); post({ kind: "page" });

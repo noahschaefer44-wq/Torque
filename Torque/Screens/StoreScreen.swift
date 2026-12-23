@@ -78,7 +78,7 @@ struct ExtensionDetail: View {
                     if let u = item.keyURL.flatMap(URL.init(string:)) { Link("Schlüssel holen", destination: u).font(.ui(16, .medium)).frame(minHeight: 44) }
                     SecureField("", text: $key, prompt: Text("API-Schlüssel").foregroundStyle(Ink.muted)).padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) }
                 }
-                if let problem { Text(problem).font(.small).foregroundStyle(Color(hex: 0xFFB35C)) }
+                if let problem { Text(problem).font(.small).foregroundStyle(Ink.warn) }
                 HStack(spacing: 12) {
                     if here {
                         if item.kind == .skill {
@@ -128,7 +128,7 @@ struct ExtensionImport: View {
                 Text(kind == .skill ? "Adresse einer SKILL.md, zum Beispiel von GitHub." : "Adresse eines Servers mit Streamable HTTP.").font(.read).foregroundStyle(Ink.secondary)
                 TextField("", text: $address, prompt: Text("https://").foregroundStyle(Ink.muted)).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) }
                 if kind == .plugin { SecureField("", text: $token, prompt: Text("Zugangstoken, falls nötig").foregroundStyle(Ink.muted)).padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) } }
-                if let problem { Text(problem).font(.small).foregroundStyle(Color(hex: 0xFFB35C)) }
+                if let problem { Text(problem).font(.small).foregroundStyle(Ink.warn) }
                 if let found {
                     Text(found.name).font(.wide(20, .semibold)).foregroundStyle(Ink.primary).padding(.top, 8)
                     Text(found.summary).font(.read).foregroundStyle(Ink.secondary)
@@ -179,7 +179,7 @@ struct OfflineRows: View {
     }
     private func check(_ t: String, _ ok: Bool, _ fix: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: ok ? "checkmark" : "exclamationmark").font(.ui(14, .semibold)).foregroundStyle(ok ? c.accent : Color(hex: 0xFFB35C)).frame(width: 20)
+            Image(systemName: ok ? "checkmark" : "exclamationmark").font(.ui(14, .semibold)).foregroundStyle(ok ? c.accent : Ink.warn).frame(width: 20)
             VStack(alignment: .leading, spacing: 0) { Text(t).font(.ui(16)).foregroundStyle(Ink.primary); if !ok { Text(fix).font(.small).foregroundStyle(Ink.secondary) } }
         }.accessibilityElement(children: .combine)
     }

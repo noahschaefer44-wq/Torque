@@ -6,7 +6,7 @@ struct JournalScreen: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            ModuleHeader(module: .journal, sub: c.recording ? "Aufnahme läuft" : count)
+            ModuleHeader(module: .journal, sub: c.recording ? "Aufnahme läuft" : count, core: c.recording ? 240 : 130)
             if c.recording { recorder.transition(.opacity) } else { list.transition(.opacity) }
         }
         .animation(.torque, value: c.recording)
@@ -19,7 +19,6 @@ struct JournalScreen: View {
 
     private var recorder: some View {
         VStack(alignment: .leading, spacing: 20) {
-            LevelTrace(level: { c.listener.level }).frame(height: 96)
             ScrollView {
                 Text(c.listener.transcript.isEmpty ? (c.question ?? "Erzähl einfach. Pausen sind kein Problem.") : c.listener.transcript)
                     .font(.ui(20)).lineSpacing(6)
@@ -52,8 +51,8 @@ struct JournalScreen: View {
             ActionButton(title: "Frag mich", icon: "questionmark") { c.askAboutDay() }.disabled(c.busy).opacity(c.busy ? 0.5 : 1)
             Button { c.startJournal() } label: {
                 HStack(spacing: 12) { Image(systemName: "mic.fill"); Text("Sprechen") }
-                    .font(.ui(17, .semibold)).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 56)
-                    .background(Color.white, in: Capsule())
+                    .font(.ui(17, .semibold)).foregroundStyle(Ink.onLight).frame(maxWidth: .infinity, minHeight: 56)
+                    .background(Ink.primary, in: Capsule())
             }.buttonStyle(PressStyle())
             }.padding(.horizontal, 16).padding(.bottom, 12)
         }

@@ -52,7 +52,7 @@ final class RunControl: @unchecked Sendable {
 }
 
 enum BrainError: LocalizedError, Equatable {
-    case missing, background, tooLong, refused, language, busy, noTemplate, appleNotReady, empty, noPrivateModel
+    case missing, background, tooLong, refused, language, busy, noTemplate, appleNotReady, empty, noPrivateModel, noVision, noPrivateVision, badImage
 
     var errorDescription: String? {
         switch self {
@@ -65,6 +65,9 @@ enum BrainError: LocalizedError, Equatable {
         case .noTemplate: "Das ist ein Basismodell ohne Chatvorlage. Nimm eine Instruct-Variante."
         case .appleNotReady: "Apple Intelligence wird noch geladen. Versuch es später noch mal."
         case .noPrivateModel: "Termine, Mails und Tagebuch bleiben auf dem iPhone. Lade dafür ein Modell, schalte Apple Intelligence ein oder erlaube in den Einstellungen das Teilen mit der Cloud-KI."
+        case .noVision: "Bilder versteht gerade nur eine Cloud-KI. Verbinde in den Einstellungen Gemini oder Claude und wähl sie aus."
+        case .noPrivateVision: "Auf dem iPhone kann noch kein Modell Bilder ansehen. Erlaube in den Einstellungen das Teilen mit der Cloud-KI, dann geht es."
+        case .badImage: "Das Bild lässt sich nicht lesen."
         case .empty: "Es kam keine Antwort. Versuch es noch mal."
         }
     }

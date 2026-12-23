@@ -6,7 +6,7 @@ struct MailScreen: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            ModuleHeader(module: .mail, sub: sub)
+            ModuleHeader(module: .mail, sub: sub, core: c.mail.signedIn ? 130 : 200)
             if !c.mail.signedIn { MailSetup() }
             else {
                 HStack {

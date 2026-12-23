@@ -35,7 +35,8 @@ enum SyncError: LocalizedError, Equatable {
     }
 }
 
-/// Ende-zu-Ende verschlüsselte Synchronisierung von Tagebuch, Gedächtnis und Einstellungen.
+/// Ende-zu-Ende verschlüsselte Synchronisierung von Tagebuch, Gedächtnis, Chats, Serien, Dokumentliste und Einstellungen.
+/// Nie dabei: Notrufkarte, Tokens, Dateien und der Text der Dokumente.
 ///
 /// Der Schlüssel entsteht auf dem ersten Gerät und verlässt es nur als Wiederherstellungscode, den die Person selbst abschreibt.
 /// Wer den Code verliert und kein angemeldetes Gerät mehr hat, kann die Kopie auf dem Server nicht mehr lesen. Niemand kann sie
@@ -71,6 +72,9 @@ enum SyncError: LocalizedError, Equatable {
     @ObservationIgnored private let account: Account
     @ObservationIgnored private let journal: Journal
     @ObservationIgnored private let memory: Memory
+    @ObservationIgnored private let chats: ChatStore?
+    @ObservationIgnored private let habits: Habits?
+    @ObservationIgnored private let documents: Documents?
     @ObservationIgnored private var ledger = SyncLedger()
     @ObservationIgnored private var ledgerLoaded = false
     @ObservationIgnored private var running: Task<Void, Never>?
@@ -81,22 +85,28 @@ enum SyncError: LocalizedError, Equatable {
     /// Stand, der schon abgeglichen ist. Verhindert, dass eigene Übernahmen einen neuen Durchgang auslösen.
     @ObservationIgnored private var settled: Stamp?
 
-    private struct Stamp: Equatable { var journal: Int; var memory: Int; var settings: SyncSettings }
-    private var stamp: Stamp { Stamp(journal: journal.revision, memory: memory.revision, settings: settings) }
+    private struct Stamp: Equatable { var journal: Int; var memory: Int; var chats: Int; var habits: Int; var documents: Int; var settings: SyncSettings }
+    private var stamp: Stamp { Stamp(journal: journal.revision, memory: memory.revision, chats: chats?.revision ?? 0, habits: habits?.revision ?? 0, documents: documents?.revision ?? 0, settings: settings) }
 
     private static let enabledKey = "sync.enabledFor"
     private static let table = "rest/v1/records"
     private nonisolated static let settingsKey = SyncKey(.settings, UUID(uuidString: "00000000-0000-4000-8000-000000000001")!)
     private nonisolated static let checkKey = SyncKey(.settings, UUID(uuidString: "00000000-0000-4000-8000-000000000002")!)
 
-    init(account: Account, journal: Journal, memory: Memory) {
+    init(account: Account, journal: Journal, memory: Memory, chats: ChatStore? = nil, habits: Habits? = nil, documents: Documents? = nil) {
         self.account = account
         self.journal = journal
         self.memory = memory
+        self.chats = chats
+        self.habits = habits
+        self.documents = documents
         enabledFor = UserDefaults.standard.string(forKey: Self.enabledKey)
         loadLedger()
         journal.onDelete = { [weak self] id in self?.deleted([SyncKey(.journal, id)]) }
         memory.onDelete = { [weak self] ids in self?.deleted(ids.map { SyncKey(.memory, $0) }) }
+        chats?.onDelete = { [weak self] id in self?.deleted([SyncKey(.chat, id)]) }
+        habits?.onDelete = { [weak self] id in self?.deleted([SyncKey(.habit, id)]) }
+        documents?.onDelete = { [weak self] id in self?.deleted([SyncKey(.document, id)]) }
         accountChanged()
         watch()
 
@@ -196,6 +206,9 @@ enum SyncError: LocalizedError, Equatable {
         try saveLedger()
         try journal.apply([], deleting: Set(journal.entries.map(\.id)))
         memory.eraseAll()
+        if let chats { chats.apply([], deleting: Set(chats.chats.map(\.id))) }
+        if let habits { habits.apply([], deleting: Set(habits.habits.map(\.id))) }
+        if let documents { documents.apply([], deleting: Set(documents.documents.map(\.id))) }
         state = .off
         await syncNow()
     }
@@ -207,6 +220,9 @@ enum SyncError: LocalizedError, Equatable {
             _ = account.user?.id
             _ = journal.revision
             _ = memory.revision
+            _ = chats?.revision
+            _ = habits?.revision
+            _ = documents?.revision
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -234,11 +250,15 @@ enum SyncError: LocalizedError, Equatable {
     private func claim(_ id: String) {
         guard ledgerLoaded, ledger.owner != id else { return }
         let first = ledger.owner == nil
-        guard first || (journal.isLoaded && memory.loaded && journal.entries.isEmpty && journal.unreadableCount == 0 && memory.graph.nodes.isEmpty) else { return }
+        guard first || (journal.isLoaded && memory.loaded && journal.entries.isEmpty && journal.unreadableCount == 0 && memory.graph.nodes.isEmpty && othersLoaded && othersEmpty) else { return }
         ledger.reset(owner: id)
         if !first { ledger.mutedSettings = Self.hash(settings) }
         try? saveLedger()
     }
+
+    private var hasOthers: Bool { chats != nil && habits != nil && documents != nil }
+    private var othersLoaded: Bool { (chats?.isLoaded ?? true) && (habits?.isLoaded ?? true) && (documents?.isLoaded ?? true) }
+    private var othersEmpty: Bool { (chats?.chats.isEmpty ?? true) && (habits?.habits.isEmpty ?? true) && (documents?.documents.isEmpty ?? true) }
 
     private func isForeign(_ id: String) -> Bool {
         claim(id)
@@ -280,7 +300,7 @@ enum SyncError: LocalizedError, Equatable {
 
     private func run(as id: String, epoch: Int) async {
         do {
-            guard UIApplication.shared.isProtectedDataAvailable, journal.isLoaded, memory.loaded else { throw SyncError.locked }
+            guard UIApplication.shared.isProtectedDataAvailable, journal.isLoaded, memory.loaded, othersLoaded else { throw SyncError.locked }
             loadLedger()
             guard ledgerLoaded else { throw SyncError.locked }
             guard !isForeign(id) else { state = .foreignData; return }
@@ -365,7 +385,7 @@ enum SyncError: LocalizedError, Equatable {
         // Zweite Runde nur, wenn lokal etwas fehlt und alles neu geholt werden muss.
         for _ in 0..<2 {
             incoming = []
-            var cursor = next.cursor
+            var cursor = hasOthers ? next.start : next.cursor
             while true {
                 let page = try await rows(id, [
                     URLQueryItem(name: "select", value: "id,kind,data,deleted,seq"), URLQueryItem(name: "user_id", value: "eq." + id),
@@ -388,6 +408,7 @@ enum SyncError: LocalizedError, Equatable {
             next = ledger
             let lost = note(snapshot, in: &next)
             next.cursor = lost ? 0 : cursor
+            next.version = hasOthers ? 2 : nil
             // Ab hier ohne await bis zum Sichern, damit keine Eingabe dazwischenkommt.
             if !lost { break }
             ledger = next
@@ -416,11 +437,16 @@ enum SyncError: LocalizedError, Equatable {
     private func apply(_ incoming: [Incoming], to ledger: inout SyncLedger) throws {
         var entries: [JournalEntry] = [], nodes: [(node: SyncedNode, modified: Double)] = [], look: SyncSettings?
         var goneEntries = Set<UUID>(), goneNodes = Set<UUID>()
-        for item in incoming where ledger.receive(item.key, item.mark) {
+        var talks: [Chat] = [], series: [SyncedHabit] = [], papers: [SyncedDocument] = []
+        var goneOthers: [SyncKind: Set<UUID>] = [:]
+        for item in incoming where (hasOthers || Self.wire(item.key.kind) == item.key.kind) && ledger.receive(item.key, item.mark) {
             switch item.key.kind {
             case .journal: if let e = item.payload.entry { entries.append(e) } else { goneEntries.insert(item.key.id) }
             case .memory: if let n = item.payload.node { nodes.append((n, item.mark.modified)) } else { goneNodes.insert(item.key.id) }
             case .settings: look = item.payload.settings
+            case .chat: if let c = item.payload.chat { talks.append(c) } else { goneOthers[.chat, default: []].insert(item.key.id) }
+            case .habit: if let h = item.payload.habit { series.append(h) } else { goneOthers[.habit, default: []].insert(item.key.id) }
+            case .document: if let d = item.payload.document { papers.append(d) } else { goneOthers[.document, default: []].insert(item.key.id) }
             }
         }
         // Erst Inhalte sichern, dann erst gilt die Folgenummer als abgeholt.
@@ -429,6 +455,8 @@ enum SyncError: LocalizedError, Equatable {
             for id in memory.apply(nodes, deleting: goneNodes) { ledger.delete(SyncKey(.memory, id), now: Self.now) }
             guard memory.saveNow() else { throw SyncError.storage }
         }
+        guard chats?.apply(talks, deleting: goneOthers[.chat] ?? []) ?? true, habits?.apply(series, deleting: goneOthers[.habit] ?? []) ?? true,
+              documents?.apply(papers, deleting: goneOthers[.document] ?? []) ?? true else { throw SyncError.storage }
         if let look {
             UserDefaults.standard.set(look.nick, forKey: "nick")
             UserDefaults.standard.set(look.theme, forKey: "theme")
@@ -444,11 +472,15 @@ enum SyncError: LocalizedError, Equatable {
             let sealed = try await Task.detached { () -> [(key: SyncKey, mark: SyncMark, row: Row)] in
                 try part.compactMap { item in
                     var payload = Payload(modified: item.mark.modified)
+                    if Self.wire(item.key.kind) != item.key.kind { payload.sort = item.key.kind }
                     if item.mark.hash == nil { payload.deleted = true } else {
                         // Inzwischen wieder anders: kommt beim nächsten Durchgang.
                         guard s.hashes[item.key] == item.mark.hash else { return nil }
                         payload.entry = s.entries[item.key.id]
                         payload.node = s.nodes[item.key.id]
+                        payload.chat = s.chats[item.key.id]
+                        payload.habit = s.habits[item.key.id]
+                        payload.document = s.documents[item.key.id]
                         if item.key == Self.settingsKey { payload.settings = s.stamp?.settings }
                     }
                     return (item.key, item.mark, try Self.seal(payload, item.key, user: id, key: key))
@@ -484,6 +516,7 @@ enum SyncError: LocalizedError, Equatable {
     private struct Snapshot: Sendable {
         var hashes: [SyncKey: String] = [:], age: [SyncKey: Double] = [:]
         var entries: [UUID: JournalEntry] = [:], nodes: [UUID: SyncedNode] = [:]
+        var chats: [UUID: Chat] = [:], habits: [UUID: SyncedHabit] = [:], documents: [UUID: SyncedDocument] = [:]
         var stamp: Stamp?
     }
 
@@ -491,7 +524,8 @@ enum SyncError: LocalizedError, Equatable {
     private func stableSnapshot(_ id: String, _ epoch: Int) async throws -> Snapshot {
         for _ in 0..<5 {
             let before = stamp, entries = journal.entries, graph = memory.graph
-            var made = await Task.detached { Self.snapshot(entries, graph, before.settings) }.value
+            let talks = chats?.chats ?? [], series = habits?.synced ?? [], papers = documents?.synced ?? []
+            var made = await Task.detached { Self.snapshot(entries, graph, talks, series, papers, before.settings) }.value
             try check(id, epoch)
             if stamp == before { made.stamp = before; return made }
             try await Task.sleep(for: .milliseconds(300))
@@ -500,7 +534,7 @@ enum SyncError: LocalizedError, Equatable {
         throw SyncError.busy
     }
 
-    private nonisolated static func snapshot(_ entries: [JournalEntry], _ graph: MemoryGraph, _ settings: SyncSettings) -> Snapshot {
+    private nonisolated static func snapshot(_ entries: [JournalEntry], _ graph: MemoryGraph, _ chats: [Chat], _ habits: [SyncedHabit], _ documents: [SyncedDocument], _ settings: SyncSettings) -> Snapshot {
         var s = Snapshot()
         for e in entries {
             let k = SyncKey(.journal, e.id)
@@ -509,6 +543,18 @@ enum SyncError: LocalizedError, Equatable {
         for n in graph.synced {
             let k = SyncKey(.memory, n.node.id)
             s.hashes[k] = hash(n); s.age[k] = n.node.touched.timeIntervalSinceReferenceDate; s.nodes[n.node.id] = n
+        }
+        for c in chats {
+            let k = SyncKey(.chat, c.id)
+            s.hashes[k] = hash(c); s.age[k] = c.updated.timeIntervalSinceReferenceDate; s.chats[c.id] = c
+        }
+        for h in habits {
+            let k = SyncKey(.habit, h.id)
+            s.hashes[k] = hash(h); s.age[k] = h.created.timeIntervalSinceReferenceDate; s.habits[h.id] = h
+        }
+        for d in documents {
+            let k = SyncKey(.document, d.id)
+            s.hashes[k] = hash(d); s.age[k] = d.added.timeIntervalSinceReferenceDate; s.documents[d.id] = d
         }
         // Einstellungen ohne bekanntes Alter verlieren gegen die vom Server, leere gar nicht erst melden.
         if settings.nick != "" || settings.theme != "" { s.hashes[settingsKey] = hash(settings); s.age[settingsKey] = 0 }
@@ -533,8 +579,14 @@ enum SyncError: LocalizedError, Equatable {
     private struct Payload: Codable, Sendable {
         var v = 1; var modified: Double; var deleted = false
         var entry: JournalEntry?; var node: SyncedNode?; var settings: SyncSettings?
+        var sort: SyncKind?; var chat: Chat?; var habit: SyncedHabit?; var document: SyncedDocument?
     }
     private struct Incoming: Sendable { var key: SyncKey; var mark: SyncMark; var payload: Payload }
+
+    /// Der Server kennt nur drei Arten. Neuere laufen als „settings“ und tragen ihre Art verschlüsselt in `sort`.
+    private nonisolated static func wire(_ kind: SyncKind) -> SyncKind {
+        switch kind { case .chat, .habit, .document: .settings; default: kind }
+    }
 
     private static func keychainName(_ id: String) -> String { "sync.key." + id }
 
@@ -544,9 +596,9 @@ enum SyncError: LocalizedError, Equatable {
     }
 
     private nonisolated static func seal(_ payload: Payload, _ key: SyncKey, user: String, key secret: Data) throws -> Row {
-        let box = try AES.GCM.seal(JSONEncoder().encode(payload), using: SymmetricKey(data: secret), authenticating: context(user, key.kind.rawValue, key.id))
+        let box = try AES.GCM.seal(JSONEncoder().encode(payload), using: SymmetricKey(data: secret), authenticating: context(user, wire(key.kind).rawValue, key.id))
         guard let combined = box.combined else { throw SyncError.storage }
-        return Row(user_id: user, id: key.id, kind: key.kind.rawValue, data: combined.base64EncodedString(), deleted: payload.deleted, seq: nil)
+        return Row(user_id: user, id: key.id, kind: wire(key.kind).rawValue, data: combined.base64EncodedString(), deleted: payload.deleted, seq: nil)
     }
 
     private nonisolated static func open(_ row: Row, user: String, key: Data) -> Payload? {
@@ -557,14 +609,17 @@ enum SyncError: LocalizedError, Equatable {
 
     /// nil bei allem, was nicht zusammenpasst. So ein Datensatz ändert auf dem Gerät nichts.
     private nonisolated static func read(_ row: Row, user: String, key: Data) -> Incoming? {
-        guard let kind = SyncKind(rawValue: row.kind), let p = open(row, user: user, key: key), p.v == 1, p.modified.isFinite,
-              p.deleted == row.deleted else { return nil }
-        let id = SyncKey(kind, row.id)
+        guard let sent = SyncKind(rawValue: row.kind), let p = open(row, user: user, key: key), p.v == 1, p.modified.isFinite,
+              p.deleted == row.deleted, p.sort.map({ wire($0) == sent }) ?? true else { return nil }
+        let kind = p.sort ?? sent, id = SyncKey(kind, row.id)
         if p.deleted { return Incoming(key: id, mark: SyncMark(hash: nil, modified: p.modified), payload: p) }
         let content: String
         switch kind {
         case .journal: guard let e = p.entry, e.id == row.id else { return nil }; content = hash(e)
         case .memory: guard let n = p.node, n.node.id == row.id else { return nil }; content = hash(n)
+        case .chat: guard let c = p.chat, c.id == row.id else { return nil }; content = hash(c)
+        case .habit: guard let h = p.habit, h.id == row.id else { return nil }; content = hash(h)
+        case .document: guard let d = p.document, d.id == row.id else { return nil }; content = hash(d)
         case .settings: guard let s = p.settings, id == settingsKey else { return nil }; content = hash(s)
         }
         return Incoming(key: id, mark: SyncMark(hash: content, modified: p.modified), payload: p)

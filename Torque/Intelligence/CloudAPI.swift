@@ -141,15 +141,21 @@ struct CloudAccess: Sendable {
         return try request("key")
     }
 
-    func chatRequest(model: String, system: String, turns: [ChatTurn], maxTokens: Int, precise: Bool, tuning: CloudTuning) throws -> URLRequest {
+    /// `images` sind JPEGs und gehören zur letzten Nachricht.
+    func chatRequest(model: String, system: String, turns: [ChatTurn], images: [Data] = [], maxTokens: Int, precise: Bool, tuning: CloudTuning) throws -> URLRequest {
         // Denkende Modelle zählen ihr Nachdenken mit, ohne Reserve käme oft nichts Sichtbares an
         let limit = maxTokens + 4096
+        let pictures = images.map { $0.base64EncodedString() }
+        func isLast(_ index: Int) -> Bool { index == turns.count - 1 && !pictures.isEmpty }
         switch kind {
         case .gemini:
             var config: [String: Any] = ["maxOutputTokens": limit]
             if tuning.limitsThinking { config["thinkingConfig"] = ["thinkingLevel": "LOW"] }
             var body: [String: Any] = [
-                "contents": turns.map { ["role": $0.role == .user ? "user" : "model", "parts": [["text": $0.text]]] as [String: Any] },
+                "contents": turns.enumerated().map { index, turn -> [String: Any] in
+                    let shown: [[String: Any]] = isLast(index) ? pictures.map { ["inlineData": ["mimeType": "image/jpeg", "data": $0]] } : []
+                    return ["role": turn.role == .user ? "user" : "model", "parts": shown + [["text": turn.text]]]
+                },
                 "generationConfig": config,
             ]
             if !system.isEmpty { body["systemInstruction"] = ["parts": [["text": system]]] }
@@ -159,13 +165,21 @@ struct CloudAccess: Sendable {
             // temperature und top_p nimmt diese API-Version nicht mehr an
             var body: [String: Any] = [
                 "model": model, "max_tokens": limit, "stream": true,
-                "messages": turns.map { ["role": $0.role.rawValue, "content": $0.text] },
+                "messages": turns.enumerated().map { index, turn -> [String: Any] in
+                    guard isLast(index) else { return ["role": turn.role.rawValue, "content": turn.text] }
+                    let shown: [[String: Any]] = pictures.map { ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": $0]] }
+                    return ["role": turn.role.rawValue, "content": shown + [["type": "text", "text": turn.text]]]
+                },
             ]
             if !system.isEmpty { body["system"] = system }
             if tuning.limitsThinking { body["thinking"] = ["type": "disabled"] }
             return try request("messages", body: body)
         case .custom:
-            var messages = turns.map { ["role": $0.role.rawValue, "content": $0.text] }
+            var messages = turns.enumerated().map { index, turn -> [String: Any] in
+                guard isLast(index) else { return ["role": turn.role.rawValue, "content": turn.text] }
+                let shown: [[String: Any]] = pictures.map { ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + $0]] }
+                return ["role": turn.role.rawValue, "content": [["type": "text", "text": turn.text]] + shown]
+            }
             if !system.isEmpty { messages.insert(["role": "system", "content": system], at: 0) }
             var body: [String: Any] = ["model": model, "stream": true, "messages": messages]
             body[tuning.usesNewTokenField ? "max_completion_tokens" : "max_tokens"] = limit
@@ -333,6 +347,28 @@ enum CloudReader {
         ids = ids.filter { isText($0) && seen.insert($0).inserted }
         guard !ids.isEmpty else { throw CloudError.noModels }
         return ids
+    }
+
+    /// Welche Modelle Bilder annehmen. Manche Anbieter schreiben es in die Liste, sonst zählt die Baureihe.
+    static func vision(_ kind: CloudKind, _ data: Data, ids: [String]) -> [String] {
+        let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        var stated: [String: Bool] = [:]
+        for model in root?["data"] as? [[String: Any]] ?? [] {
+            guard let id = model["id"] as? String, let input = (model["architecture"] as? [String: Any])?["input_modalities"] as? [String] else { continue }
+            stated[id] = input.contains("image")
+        }
+        return ids.filter { stated[$0] ?? seesImages(kind, $0) }
+    }
+
+    static func seesImages(_ kind: CloudKind, _ id: String) -> Bool {
+        let low = id.lowercased()
+        switch kind {
+        case .gemini: return low.hasPrefix("gemini")
+        case .claude: return low.hasPrefix("claude")
+        case .custom:
+            return ["gpt-4o", "gpt-4.1", "gpt-5", "claude", "gemini", "gemma-3", "gemma3", "gemma-4", "gemma4", "llava", "pixtral", "vision", "qwen3.5"].contains(where: low.contains)
+                || words(id).contains { $0 == "vl" || $0 == "o3" || $0 == "o4" }
+        }
     }
 
     private static let otherUses: Set<String> = [

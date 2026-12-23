@@ -5,7 +5,7 @@ import TorqueCore
 import UIKit
 
 enum AgendaError: LocalizedError {
-    case noCalendarAccess, noReminderAccess, noCalendar, noReminderList, notFound
+    case noCalendarAccess, noReminderAccess, noCalendar, noReminderList, notFound, eventGone, readOnly(String), badTime
     var errorDescription: String? {
         switch self {
         case .noCalendarAccess: "Torque darf nicht auf den Kalender zugreifen. Erlaube den vollen Zugriff in den iOS-Einstellungen."
@@ -13,11 +13,14 @@ enum AgendaError: LocalizedError {
         case .noCalendar: "Es gibt keinen Standardkalender, in den geschrieben werden kann."
         case .noReminderList: "Es gibt keine Standardliste für Erinnerungen."
         case .notFound: "Diese Erinnerung gibt es nicht mehr."
+        case .eventGone: "Diesen Termin gibt es nicht mehr."
+        case .readOnly(let name): "Der Kalender „\(name)“ ist schreibgeschützt. Ändere den Termin dort, wo er herkommt."
+        case .badTime: "Das Ende muss nach dem Beginn liegen."
         }
     }
 }
 
-/// Kalender und Erinnerungen über EventKit. Neue Einträge entstehen nur in `commit`.
+/// Kalender und Erinnerungen über EventKit. Geschrieben wird nur nach Bestätigung durch den Nutzer: `commit`, `move`, `addEvent`, `addReminder`, `toggle`.
 @Observable @MainActor final class Agenda: AgendaProtocol {
     private(set) var events: [DayEvent] = []
     private(set) var reminders: [DayReminder] = []
@@ -139,6 +142,61 @@ enum AgendaError: LocalizedError {
         item.isCompleted = !reminder.done
         do { try store.save(item, commit: true) } catch { store.reset(); throw error }
         await refresh()
+    }
+
+    /// Verschiebt genau diesen Termin, die Dauer bleibt. Bei Serien ändert sich nur das eine Vorkommen.
+    func move(_ event: DayEvent, to start: Date) async throws {
+        updateAccess()
+        guard access else { throw AgendaError.noCalendarAccess }
+        // Über den Zeitraum suchen: Die Kennung allein liefert bei Serien immer das erste Vorkommen.
+        let range = store.predicateForEvents(withStart: event.start.addingTimeInterval(-1), end: max(event.end, event.start).addingTimeInterval(1), calendars: nil)
+        guard let item = store.events(matching: range).first(where: { Self.map($0).id == event.id }) else { throw AgendaError.eventGone }
+        guard item.calendar?.allowsContentModifications == true else { throw AgendaError.readOnly(item.calendar?.title ?? "") }
+        let length = event.end.timeIntervalSince(event.start)
+        item.startDate = start
+        item.endDate = start.addingTimeInterval(length)
+        do { try store.save(item, span: .thisEvent, commit: true) } catch { store.reset(); throw error }
+        await refresh()
+    }
+
+    /// Gibt die id zurück, unter der der Termin in `events` steht.
+    func addEvent(title: String, start: Date, end: Date) async throws -> String {
+        updateAccess()
+        guard access else { throw AgendaError.noCalendarAccess }
+        guard end > start else { throw AgendaError.badTime }
+        guard let calendar = store.defaultCalendarForNewEvents else { throw AgendaError.noCalendar }
+        let event = EKEvent(eventStore: store)
+        event.calendar = calendar
+        event.title = title
+        event.startDate = start
+        event.endDate = end
+        do { try store.save(event, span: .thisEvent, commit: true) } catch { store.reset(); throw error }
+        let id = Self.map(event).id
+        await refresh()
+        return id
+    }
+
+    /// Gibt die id zurück, unter der die Erinnerung in `reminders` steht.
+    func addReminder(title: String, due: Date?, hasTime: Bool) async throws -> String {
+        updateAccess()
+        guard remindersAccess else { throw AgendaError.noReminderAccess }
+        guard let list = store.defaultCalendarForNewReminders() else { throw AgendaError.noReminderList }
+        let reminder = EKReminder(eventStore: store)
+        reminder.calendar = list
+        reminder.title = title
+        if let due {
+            var parts = Calendar.current.dateComponents(hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day], from: due)
+            parts.calendar = .current
+            if hasTime {
+                parts.timeZone = .current
+                reminder.addAlarm(EKAlarm(absoluteDate: due))
+            }
+            reminder.dueDateComponents = parts
+        }
+        do { try store.save(reminder, commit: true) } catch { store.reset(); throw error }
+        let id = reminder.calendarItemIdentifier
+        await refresh()
+        return id
     }
 
     // MARK: Intern

@@ -1,72 +1,103 @@
 import SwiftUI
+import UIKit
 import simd
 
+/// Drei Lichter je Frequenz: Glut, Faden, kalte Spitze.
 struct Palette: Equatable {
-    var main: SIMD3<Float>      // Kern
-    var second: SIMD3<Float>    // Ringe und Zuhören
-    var hot: SIMD3<Float>       // Denken
-
-    /// Jeder Zustand hat seine eigene Farbe innerhalb des Themas.
-    func colors(for state: CoreState) -> (SIMD3<Float>, SIMD3<Float>) {
-        switch state {
-        case .idle, .speaking: (main, second)
-        case .listening: (second, main)
-        case .thinking: (hot, second)
-        case .alert: ([1, 0.16, 0.12], [1, 0.5, 0.3])
-        }
-    }
+    var deep, warm, cold: SIMD3<Float>
+    /// Farbe für Schrift und Marken. Aufgehellt, damit sie auf Schwarz lesbar bleibt.
     func accent(for state: CoreState) -> Color {
-        let c = colors(for: state).0
-        // Für Text aufhellen, damit er auf Schwarz lesbar bleibt
-        let m = simd_mix(c, [1, 1, 1], [0.22, 0.22, 0.22])
-        return Color(red: Double(m.x), green: Double(m.y), blue: Double(m.z))
+        if state == .alert { return Color(red: 1, green: 0.42, blue: 0.34) }
+        let c = simd_mix(warm, [1, 1, 1], [0.08, 0.08, 0.08])
+        return Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z))
     }
+    static let night = Palette(deep: [0.72, 0.10, 0.03], warm: [0.92, 0.36, 0.16], cold: [1, 0.70, 0.52])
+    static let focus = Palette(deep: [0.50, 0.56, 0.64], warm: [0.88, 0.92, 0.97], cold: [1, 1, 1])
+    static let alarm = Palette(deep: [0.95, 0.07, 0.04], warm: [1, 0.36, 0.26], cold: [1, 0.80, 0.74])
 }
 
 enum Theme: String, CaseIterable, Identifiable {
-    case auto, eis, esse, polar, rubin, titan
+    case bernstein, eis, moos, rubin, titan
     var id: String { rawValue }
-    var name: String {
-        switch self {
-        case .auto: "Tageszeit"; case .eis: "Eis"; case .esse: "Esse"
-        case .polar: "Polar"; case .rubin: "Rubin"; case .titan: "Titan"
-        }
-    }
+    var name: String { switch self { case .bernstein: "Bernstein"; case .eis: "Eis"; case .moos: "Moos"; case .rubin: "Rubin"; case .titan: "Titan" } }
     var palette: Palette {
         switch self {
-        case .auto: Theme.now().palette
-        case .eis: Palette(main: [0.16, 0.72, 1.0], second: [0.62, 0.93, 1.0], hot: [1.0, 0.52, 0.14])
-        case .esse: Palette(main: [1.0, 0.42, 0.10], second: [1.0, 0.80, 0.45], hot: [0.35, 0.80, 1.0])
-        case .polar: Palette(main: [0.14, 0.92, 0.62], second: [0.72, 1.0, 0.86], hot: [0.98, 0.86, 0.25])
-        case .rubin: Palette(main: [1.0, 0.18, 0.26], second: [1.0, 0.62, 0.55], hot: [1.0, 0.74, 0.30])
-        case .titan: Palette(main: [0.72, 0.78, 0.86], second: [1.0, 1.0, 1.0], hot: [0.35, 0.72, 1.0])
+        case .bernstein: Palette(deep: [1, 0.42, 0.07], warm: [1, 0.70, 0.32], cold: [0.74, 0.88, 1])
+        case .eis: Palette(deep: [0.06, 0.40, 1], warm: [0.38, 0.78, 1], cold: [0.92, 0.97, 1])
+        case .moos: Palette(deep: [0.12, 0.70, 0.16], warm: [0.56, 0.96, 0.44], cold: [0.88, 1, 0.90])
+        case .rubin: Palette(deep: [1, 0.12, 0.14], warm: [1, 0.50, 0.40], cold: [1, 0.88, 0.84])
+        case .titan: Palette(deep: [0.36, 0.44, 0.58], warm: [0.76, 0.83, 0.93], cold: [1, 1, 1])
         }
     }
-    /// Morgens Polar, tags Eis, abends Esse, nachts gedämpftes Rubin.
-    static func now(_ date: Date = Date()) -> Theme {
-        switch Calendar.current.component(.hour, from: date) {
-        case 5..<10: .polar; case 10..<17: .eis; case 17..<23: .esse; default: .rubin
-        }
+}
+
+/// Alles, was man an Torque einstellen kann, ohne dass es andere Dienste betrifft.
+struct Rig: Codable, Equatable {
+    var look = Look()
+    var nightRed = true, focusWhite = true, emergencyRed = true
+    var clicks = 0.6                  // Stärke der Haptik, 0 = aus
+    var intro = true                  // Startsequenz
+    var watt = true                   // Figur im Chat und im Linux
+    var lines = 3                     // Hinweise auf der Startseite
+    var weather = true
+    var startPage = "home"
+    var tubeCurve = 1.0, tubeText = 1 // Wölbung, Schriftgröße 0…2
+    var icon = "AppIcon"
+    /// Was Watt ohne Nachfrage darf. Mails senden und Löschen gibt es bewusst nicht.
+    var mayRemind = true, mayPlan = true, mayScript = true
+    init() {}
+    /// Fehlende Felder aus älteren Fassungen behalten ihren Standard.
+    init(from decoder: Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func get<T: Decodable>(_ k: CodingKeys, _ into: inout T) { if let v = try? c.decodeIfPresent(T.self, forKey: k) { into = v } }
+        get(.look, &look); get(.nightRed, &nightRed); get(.focusWhite, &focusWhite); get(.emergencyRed, &emergencyRed)
+        get(.clicks, &clicks); get(.intro, &intro); get(.watt, &watt); get(.lines, &lines); get(.weather, &weather); get(.startPage, &startPage)
+        get(.tubeCurve, &tubeCurve); get(.tubeText, &tubeText); get(.icon, &icon)
+        get(.mayRemind, &mayRemind); get(.mayPlan, &mayPlan); get(.mayScript, &mayScript)
     }
+}
+enum Store {
+    static func load<T: Decodable>(_ key: String, _ fallback: T) -> T {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } ?? fallback
+    }
+    static func save<T: Encodable>(_ key: String, _ value: T) { if let d = try? JSONEncoder().encode(value) { UserDefaults.standard.set(d, forKey: key) } }
 }
 
 enum Ink {
-    static let primary = Color.white.opacity(0.94)
-    static let secondary = Color.white.opacity(0.66)
-    static let muted = Color.white.opacity(0.52)
+    static let primary = Color(red: 0.965, green: 0.95, blue: 0.925)
+    static let secondary = primary.opacity(0.68)
+    static let muted = primary.opacity(0.54)
     static let line = Color.white.opacity(0.10)
-    static let plate = Color(white: 0.09).opacity(0.92)
+    static let plate = Color(red: 0.075, green: 0.063, blue: 0.05).opacity(0.94)
+    static let field = Color.white.opacity(0.07)
+    static let onLight = Color(red: 0.07, green: 0.047, blue: 0.02)
+    static let warn = Color(red: 1, green: 0.55, blue: 0.42)
 }
 
+/// Saira für alles, breit gestellt für Titel und Zahlen. Departure Mono nur für Linux und Code.
+enum Face {
+    private static func tag(_ s: String) -> Int { s.unicodeScalars.reduce(0) { $0 << 8 | Int($1.value) } }
+    private static var cache: [String: Font] = [:]
+    static func saira(_ size: CGFloat, _ weight: Font.Weight, width: CGFloat) -> Font {
+        let w: CGFloat = switch weight { case .medium: 520; case .semibold: 600; case .bold: 660; default: 400 }
+        let key = "\(size)-\(w)-\(width)"
+        if let hit = cache[key] { return hit }
+        let axes: [NSNumber: NSNumber] = [NSNumber(value: tag("wght")): NSNumber(value: Double(w)), NSNumber(value: tag("wdth")): NSNumber(value: Double(width))]
+        let d = UIFontDescriptor(fontAttributes: [.name: "Saira-Thin", UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): axes])
+        let f = Font(UIFont(descriptor: d, size: size))
+        if cache.count > 200 { cache = [:] }
+        cache[key] = f
+        return f
+    }
+}
 extension Font {
     /// Folgt der in iOS eingestellten Textgröße, bis zu einer Grenze, die das Layout noch trägt.
-    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: scaled(size), weight: weight) }
-    /// Breite Schrift nur für Seitentitel und große Zahlen. Kleiner als 26 bleibt sie normal.
-    static func wide(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        size >= 26 ? .system(size: scaled(size), weight: weight).width(.expanded) : .system(size: scaled(size), weight: weight)
-    }
+    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { Face.saira(scaled(size), weight, width: 100) }
+    static func wide(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font { Face.saira(scaled(size), weight, width: size >= 20 ? 125 : 112) }
+    static func pixel(_ size: CGFloat) -> Font { .custom("DepartureMono-Regular", fixedSize: scaled(size)) }
     static var read: Font { ui(17) }
-    static var small: Font { ui(14) }
+    static var small: Font { ui(15) }
     private static func scaled(_ size: CGFloat) -> CGFloat { min(size * 1.35, UIFontMetrics.default.scaledValue(for: size)) }
 }
 
@@ -74,12 +105,8 @@ extension Animation {
     static let torque = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.55)
     static let quick = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.22)
 }
-
 extension Color {
-    init(hex: UInt32) {
-        self.init(red: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)
-    }
+    init(hex: UInt32) { self.init(red: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255) }
 }
-
-private struct AccentKey: EnvironmentKey { static let defaultValue = Color.cyan }
+private struct AccentKey: EnvironmentKey { static let defaultValue = Color(red: 1, green: 0.71, blue: 0.36) }
 extension EnvironmentValues { var accent: Color { get { self[AccentKey.self] } set { self[AccentKey.self] = newValue } } }

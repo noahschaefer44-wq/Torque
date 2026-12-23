@@ -4,7 +4,7 @@ import UIKit
 
 /// Die KI von Torque. Antwortet über Apple Intelligence, ein geladenes Modell oder einen Cloud-Anbieter mit eigenem Schlüssel.
 @Observable @MainActor
-final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
+final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, ExtensionBrain {
 
     static let builtIn: [ModelOption] = {
         let options = [
@@ -16,6 +16,10 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
                         detail: "Von Google, ab 8 GB Speicher.", sizeGB: 3.6),
             ModelOption(id: "mlx-community/Ministral-3-3B-Instruct-2512-4bit", name: "Ministral 3 3B",
                         detail: "Von Mistral, auf Deutsch ausgelegt.", sizeGB: 2.8),
+            ModelOption(id: "mlx-community/gemma-4-e4b-it-4bit", name: "Gemma 4 E4B",
+                        detail: "Der größere Bruder von E2B. Nur für iPhones mit 12 GB Speicher.", sizeGB: 5.2),
+            ModelOption(id: "mlx-community/LFM3-1.7B-OptiQ-4bit", name: "LFM 3 1.7B",
+                        detail: "Von Liquid AI, Oktober 2026. Schnell, auch auf Deutsch trainiert.", sizeGB: 1.4),
             ModelOption(id: "mlx-community/LFM2.5-1.2B-Instruct-4bit", name: "LFM 2.5 1.2B",
                         detail: "Für ältere iPhones. Reicht für kurze Antworten, Fakten bitte prüfen.", sizeGB: 0.7),
             ModelOption(id: "mlx-community/Huihui-Qwen3.5-4B-Claude-4.6-Opus-abliterated-4bit", name: "Qwen 3.5 4B abliterated",
@@ -39,9 +43,12 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
         }
     }
 
+    /// Bei Gemma stecken Bild- und Tonteil mit in der Datei, die Größe täuscht dort über das Können.
+    private static let textWeight = ["mlx-community/gemma-4-e2b-it-4bit": 2.9, "mlx-community/gemma-4-e4b-it-4bit": 4.4]
+
     private enum Keys {
         static let source = "brain.source", custom = "brain.customModels", cloud = "brain.cloud"
-        static let share = "brain.shareWithCloud", lastLocal = "brain.lastLocalModel"
+        static let share = "brain.shareWithCloud", lastLocal = "brain.lastLocalModel", automatic = "brain.automatic"
         static let oldSelection = "brain.selectedModel"
     }
 
@@ -50,6 +57,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
         var models: [String]
         var model: String?
         var baseURL: String?
+        var vision: [String]?     // Modelle, die Bilder annehmen
     }
 
     // MARK: Zustand für die Oberfläche
@@ -59,6 +67,12 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
     private(set) var catalog: [ModelOption]
     /// Zustand der eingebauten Apple-KI, z. B. für einen Hinweis in den Einstellungen
     private(set) var appleState: AppleModel.State = .unsupported
+    /// Modell, das zuletzt geantwortet hat
+    private(set) var lastModelName = ""
+    /// Welches Modell gerade lädt und woran der letzte Versuch gescheitert ist
+    private(set) var downloadingID: String?
+    private(set) var downloadProblem: (id: String, text: String)?
+    private var choosesItself: Bool
     private var downloaded: Set<String> = []
     private var cloud: [String: CloudSettings]
     private var sharing: Bool
@@ -81,6 +95,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
         catalog = Self.builtIn + (stored([ModelOption].self, Keys.custom) ?? []).filter { option in !Self.builtIn.contains { $0.id == option.id } }
         cloud = stored([String: CloudSettings].self, Keys.cloud) ?? [:]
         sharing = defaults.bool(forKey: Keys.share)
+        choosesItself = defaults.object(forKey: Keys.automatic) as? Bool ?? true
         source = stored(BrainSource.self, Keys.source) ?? defaults.string(forKey: Keys.oldSelection).map(BrainSource.local) ?? .apple
         downloaded = Set(catalog.map(\.id).filter(store.isComplete))
         appleState = AppleModel.state
@@ -134,30 +149,119 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
     }
 
     var activeModelName: String {
-        switch activeSource {
-        case nil: return "Keine KI"
-        case .apple: return "Apple Intelligence"
-        case .local(let id): return catalog.first { $0.id == id }?.name ?? id
-        case .cloud(let kind): return cloudModel(kind) ?? kind.providerName
+        activeSource.map { name($0) } ?? "Keine KI"
+    }
+
+    private func name(_ source: BrainSource) -> String {
+        switch source {
+        case .apple: "Apple Intelligence"
+        case .local(let id): catalog.first { $0.id == id }?.name ?? id
+        case .cloud(let kind): cloudModel(kind) ?? kind.providerName
         }
     }
+
+    // MARK: Wahl je Aufgabe
+
+    var automatic: Bool {
+        get { choosesItself }
+        set {
+            choosesItself = newValue
+            UserDefaults.standard.set(newValue, forKey: Keys.automatic)
+        }
+    }
+
+    var canSeeImages: Bool { !candidates(for: .vision, images: true, personal: false).isEmpty }
+
+    /// Wer voraussichtlich antwortet, etwa um die Länge des Prompts darauf abzustimmen.
+    func expected(for task: BrainTask, personal: Bool) -> BrainSource? {
+        candidates(for: task, images: false, personal: personal).first
+    }
+
+    func run(_ request: BrainRequest) -> AsyncThrowingStream<String, Error> {
+        stream(from: route(request), system: request.system, messages: prepared(request), maxTokens: request.maxTokens)
+    }
+
+    func finish(_ request: BrainRequest) async throws -> String {
+        try await complete(from: route(request), system: request.system, messages: prepared(request), maxTokens: request.maxTokens, precise: request.task != .chat)
+    }
+
+    private func route(_ request: BrainRequest) -> Route {
+        let images = !request.images.isEmpty || request.task == .vision
+        var missing: Error = BrainError.missing
+        if images, !NetGate.shared.allowed {
+            missing = NetGate.shared.offlineMode ? NetError.offlineMode : NetError.noNetwork
+        } else if images {
+            missing = request.personal && !sharing && !candidates(for: .vision, images: true, personal: false).isEmpty ? BrainError.noPrivateVision : BrainError.noVision
+        } else if request.personal, !candidates(for: request.task, images: false, personal: false).isEmpty {
+            missing = BrainError.noPrivateModel
+        }
+        return Route(sources: candidates(for: request.task, images: images, personal: request.personal), missing: missing,
+                     personal: request.personal, images: request.images)
+    }
+
+    private func prepared(_ request: BrainRequest) -> [ChatTurn] {
+        guard !request.images.isEmpty, request.messages.last.map({ $0.role == .assistant || $0.text.allSatisfy(\.isWhitespace) }) ?? true else { return request.messages }
+        return request.messages + [ChatTurn(role: .user, text: "Was ist auf dem Bild zu sehen?")]
+    }
+
+    /// Alle erlaubten Quellen, beste zuerst. Scheitert eine, kommt die nächste dran.
+    private func candidates(for task: BrainTask, images: Bool, personal: Bool) -> [BrainSource] {
+        let clouds = allowedClouds(personal: personal)
+        // Auf dem Gerät kann hier noch kein Modell Bilder ansehen
+        if images { return clouds.filter { seesImages($0) } }
+
+        let locals = catalog.filter { isUsable(.local($0.id)) }.sorted { strength($0) > strength($1) }.map { BrainSource.local($0.id) }
+        let apple: [BrainSource] = isUsable(.apple) ? [.apple] : []
+        var order: [BrainSource]
+        switch task {
+        case .quick, .summary: order = apple + locals.reversed() + clouds
+        case .chat, .plan, .code, .vision: order = clouds + locals + apple
+        }
+        if !choosesItself {
+            // Feste Wahl des Nutzers zuerst. Ersatz kommt nur vom Gerät, nie von selbst aus der Cloud.
+            order.removeAll { if case .cloud = $0 { true } else { false } }
+            if isUsable(source), !isCloud(source) || clouds.contains(source) {
+                order.removeAll { $0 == source }
+                order.insert(source, at: 0)
+            }
+        }
+        return order
+    }
+
+    /// Freigegeben heißt: Der Nutzer hat diese Cloud gewählt oder das Teilen erlaubt. Persönliches geht nur mit Teilen raus.
+    private func allowedClouds(personal: Bool) -> [BrainSource] {
+        guard NetGate.shared.allowed, sharing || !personal else { return [] }
+        let all = CloudKind.allCases.map(BrainSource.cloud).filter { isUsable($0) }
+        let chosen = all.filter { $0 == source }
+        return sharing && choosesItself ? chosen + all.filter { $0 != source } : chosen
+    }
+
+    private func isCloud(_ source: BrainSource) -> Bool { if case .cloud = source { true } else { false } }
+
+    private func seesImages(_ source: BrainSource) -> Bool {
+        guard case .cloud(let kind) = source, let model = cloudModel(kind) else { return false }
+        return cloud[kind.rawValue]?.vision?.contains(model) ?? CloudReader.seesImages(kind, model)
+    }
+
+    private func strength(_ option: ModelOption) -> Double { Self.textWeight[option.id] ?? option.sizeGB }
 
     // MARK: Antworten
 
     func stream(system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error> {
-        stream(from: activeSource, missing: .missing, system: system, messages: messages, maxTokens: maxTokens)
+        stream(from: Route(activeSource, missing: BrainError.missing), system: system, messages: messages, maxTokens: maxTokens)
     }
 
     func complete(system: String, prompt: String, maxTokens: Int) async throws -> String {
-        try await complete(from: activeSource, missing: .missing, system: system, prompt: prompt, maxTokens: maxTokens)
+        try await complete(from: Route(activeSource, missing: BrainError.missing), system: system, messages: [ChatTurn(role: .user, text: prompt)], maxTokens: maxTokens, precise: true)
     }
 
     func streamPersonal(system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error> {
-        stream(from: personalSource, missing: personalProblem, system: system, messages: messages, maxTokens: maxTokens)
+        stream(from: Route(personalSource, missing: personalProblem, personal: true), system: system, messages: messages, maxTokens: maxTokens)
     }
 
     func completePersonal(system: String, prompt: String, maxTokens: Int) async throws -> String {
-        try await complete(from: personalSource, missing: personalProblem, system: system, prompt: prompt, maxTokens: maxTokens)
+        try await complete(from: Route(personalSource, missing: personalProblem, personal: true), system: system, messages: [ChatTurn(role: .user, text: prompt)],
+                           maxTokens: maxTokens, precise: true)
     }
 
     /// Wer Persönliches sehen darf: die aktive Quelle, sonst ein geladenes Modell, sonst Apple. Nie eine nicht freigegebene Cloud.
@@ -165,11 +269,25 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
 
     private var personalProblem: BrainError { mayUsePersonalData ? .missing : .noPrivateModel }
 
-    // Die Quelle steht ab hier fest. Ein späterer Wechsel kann eine laufende Anfrage nicht umleiten.
-    private func stream(from chosen: BrainSource?, missing: BrainError, system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error> {
+    /// Wer eine Anfrage beantworten darf, in dieser Reihenfolge. Steht vor dem Start fest, ein späterer Wechsel leitet nichts um.
+    private struct Route {
+        var sources: [BrainSource]
+        var missing: Error
+        var personal = false
+        var images: [URL] = []
+
+        init(sources: [BrainSource], missing: Error, personal: Bool, images: [URL]) {
+            self.sources = sources; self.missing = missing; self.personal = personal; self.images = images
+        }
+        init(_ source: BrainSource?, missing: Error, personal: Bool = false) {
+            self.init(sources: source.map { [$0] } ?? [], missing: missing, personal: personal, images: [])
+        }
+    }
+
+    private func stream(from route: Route, system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error> {
         // Jeder Wert ist der ganze Text, also reicht der neueste
         let (stream, continuation) = AsyncThrowingStream.makeStream(of: String.self, throwing: Error.self, bufferingPolicy: .bufferingNewest(1))
-        let control = start(chosen, missing: missing, system: system, turns: messages, maxTokens: maxTokens, precise: false,
+        let control = start(route, system: system, turns: messages, maxTokens: maxTokens, precise: false,
                             onText: { continuation.yield($0) },
                             onEnd: { result in
                                 switch result {
@@ -184,11 +302,11 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
         return stream
     }
 
-    private func complete(from chosen: BrainSource?, missing: BrainError, system: String, prompt: String, maxTokens: Int) async throws -> String {
+    private func complete(from route: Route, system: String, messages: [ChatTurn], maxTokens: Int, precise: Bool) async throws -> String {
         let box = ControlBox()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                box.control = start(chosen, missing: missing, system: system, turns: [ChatTurn(role: .user, text: prompt)], maxTokens: maxTokens, precise: true,
+                box.control = start(route, system: system, turns: messages, maxTokens: maxTokens, precise: precise,
                                     onText: { _ in },
                                     onEnd: { continuation.resume(with: $0) })
                 if Task.isCancelled, let control = box.control { cancel(control, reason: CancellationError()) }
@@ -204,11 +322,11 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
 
     /// Lädt das Modell schon vor der ersten Frage, etwa sobald das Mikrofon aufgeht.
     func warmUp() async {
-        guard case .local(let id) = activeSource, UIApplication.shared.applicationState == .active else { return }
+        guard case .local(let id) = expected(for: .chat, personal: true), UIApplication.shared.applicationState == .active else { return }
         try? await loadLocal(id, control: nil)
     }
 
-    private func start(_ chosen: BrainSource?, missing: BrainError, system: String, turns: [ChatTurn], maxTokens: Int, precise: Bool,
+    private func start(_ route: Route, system: String, turns: [ChatTurn], maxTokens: Int, precise: Bool,
                        onText: @escaping @Sendable (String) -> Void,
                        onEnd: @escaping @Sendable (Result<String, Error>) -> Void) -> RunControl {
         let control = RunControl(gate: gate)
@@ -217,39 +335,65 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
             let result: Result<String, Error>
             do {
                 guard let self else { throw CancellationError() }
-                guard let chosen else { throw missing }
-                result = .success(try await self.answer(from: chosen, system: system, turns: turns, maxTokens: maxTokens, precise: precise, control: control, onText: onText))
+                result = .success(try await self.answer(route, system: system, turns: turns, maxTokens: maxTokens, precise: precise, control: control, onText: onText))
             } catch {
                 result = .failure(control.reason ?? error)
             }
             self?.finished(key)
             onEnd(result)
         }
-        var isCloud = false
-        if case .cloud = chosen { isCloud = true }
-        runs[key] = (control, task, isCloud)
+        runs[key] = (control, task, route.sources.first.map { isCloud($0) } ?? false)
         return control
     }
 
-    private func answer(from chosen: BrainSource, system: String, turns: [ChatTurn], maxTokens: Int, precise: Bool, control: RunControl,
+    /// Probiert die Quellen der Reihe nach. Gemeldet wird der erste Fehler, er betrifft die beste Quelle.
+    private func answer(_ route: Route, system: String, turns: [ChatTurn], maxTokens: Int, precise: Bool, control: RunControl,
                         onText: @escaping @Sendable (String) -> Void) async throws -> String {
         guard !turns.isEmpty else { throw BrainError.empty }
-        let answer: String
+        var first: Error?
+        for source in route.sources {
+            // Freigabe und Netz können sich geändert haben, während das vorige Modell scheiterte
+            if isCloud(source), route.personal && !sharing || !NetGate.shared.allowed {
+                first = first ?? (NetGate.shared.allowed ? BrainError.noPrivateModel : NetError.noNetwork)
+                continue
+            }
+            runs[ObjectIdentifier(control)]?.isCloud = isCloud(source)
+            let started = Flag()
+            do {
+                let text = try await answer(from: source, system: system, turns: turns, images: route.images, maxTokens: maxTokens, precise: precise, control: control) {
+                    started.raise()
+                    onText($0)
+                }
+                failure = nil
+                lastModelName = name(source)
+                return text
+            } catch {
+                // Halb gesprochene Antworten fängt kein zweites Modell neu an
+                if control.reason != nil || error is CancellationError || Task.isCancelled || started.isUp { throw error }
+                first = first ?? error
+            }
+        }
+        throw first ?? route.missing
+    }
+
+    private func answer(from chosen: BrainSource, system: String, turns: [ChatTurn], images: [URL], maxTokens: Int, precise: Bool, control: RunControl,
+                        onText: @escaping @Sendable (String) -> Void) async throws -> String {
         switch chosen {
         case .local(let id):
             try await loadLocal(id, control: control)
-            answer = try await local.generate(id: id, system: system, turns: turns, maxTokens: maxTokens,
-                                              sampling: precise ? .precise : .chat, control: control, onText: onText)
+            return try await local.generate(id: id, system: system, turns: turns, maxTokens: maxTokens,
+                                            sampling: precise ? .precise : .chat, control: control, onText: onText)
         case .apple:
-            answer = try await AppleModel.generate(system: system, turns: turns, maxTokens: maxTokens, precise: precise, control: control, onText: onText)
+            return try await AppleModel.generate(system: system, turns: turns, maxTokens: maxTokens, precise: precise, control: control, onText: onText)
         case .cloud(let kind):
-            try NetGate.shared.check()
             guard let model = cloudModel(kind) else { throw CloudError.noModels }
-            answer = try await CloudModel.generate(access: try access(kind), model: model, system: system, turns: turns, maxTokens: maxTokens, precise: precise,
-                                                   isCancelled: { control.reason != nil }, onText: onText)
+            let access = try access(kind)
+            let pictures = try await ImageInput.jpegs(images)
+            if let reason = control.reason { throw reason }
+            try NetGate.shared.check()
+            return try await CloudModel.generate(access: access, model: model, system: system, turns: turns, images: pictures, maxTokens: maxTokens, precise: precise,
+                                                 isCancelled: { control.reason != nil }, onText: onText)
         }
-        failure = nil
-        return answer
     }
 
     private func loadLocal(_ id: String, control: RunControl?) async throws {
@@ -339,7 +483,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
             sharing = newValue
             UserDefaults.standard.set(newValue, forKey: Keys.share)
             // Widerrufen gilt sofort, auch für laufende Anfragen
-            if !newValue, case .cloud = source { cancel() }
+            if !newValue { for run in runs.values where run.isCloud { cancel(run.control, reason: CancellationError()) } }
         }
     }
 
@@ -362,7 +506,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
         // Erst nach der Prüfung speichern, ein Tippfehler überschreibt so keinen gültigen Zugang
         try Keychain.set(Data(access.key.utf8), for: Self.keychainName(kind))
         remember(models, kind, baseURL: kind == .custom ? access.base.absoluteString : nil)
-        return models
+        return models.all
     }
 
     /// Lädt die Modellliste mit dem gespeicherten Schlüssel neu.
@@ -371,11 +515,11 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
         let models = try await CloudModel.models(try access(kind))
         guard isConnected(kind) else { return [] }
         remember(models, kind, baseURL: cloudBaseURL(kind))
-        return models
+        return models.all
     }
 
     func disconnect(_ kind: CloudKind) {
-        if source == .cloud(kind) { cancel() }
+        for run in runs.values where run.isCloud { cancel(run.control, reason: CancellationError()) }
         Keychain.delete(Self.keychainName(kind))
         cloud[kind.rawValue] = nil
         save(cloud, Keys.cloud)
@@ -388,9 +532,9 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
         save(cloud, Keys.cloud)
     }
 
-    private func remember(_ models: [String], _ kind: CloudKind, baseURL: String?) {
-        let kept = cloudModel(kind).flatMap { models.contains($0) ? $0 : nil }
-        cloud[kind.rawValue] = CloudSettings(models: models, model: kept ?? CloudReader.preferred(kind, from: models), baseURL: baseURL)
+    private func remember(_ models: (all: [String], vision: [String]), _ kind: CloudKind, baseURL: String?) {
+        let kept = cloudModel(kind).flatMap { models.all.contains($0) ? $0 : nil }
+        cloud[kind.rawValue] = CloudSettings(models: models.all, model: kept ?? CloudReader.preferred(kind, from: models.all), baseURL: baseURL, vision: models.vision)
         save(cloud, Keys.cloud)
     }
 
@@ -418,10 +562,13 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
 
     private func runDownload(_ option: ModelOption) async {
         failure = nil
+        downloadProblem = nil
+        downloadingID = option.id
         downloadProgress = (0, "Prüfe Modell")
         KeepAwake.set("download", true)
         defer {
             downloadProgress = nil
+            downloadingID = nil
             KeepAwake.set("download", false)
         }
         do {
@@ -446,6 +593,7 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
             // Teildateien bleiben, der nächste Versuch macht dort weiter
         } catch {
             failure = error.localizedDescription
+            downloadProblem = (option.id, error.localizedDescription)
         }
     }
 
@@ -466,10 +614,9 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, ExtensionBrain {
     }
 
     func deleteModel(id: String) throws {
-        if fallbackLocalID == id {
-            cancel()
-            unload()
-        }
+        // Mit der automatischen Wahl kann jedes geladene Modell gerade arbeiten
+        cancel()
+        unload()
         try store.delete(id)
         downloaded.remove(id)
         if !Self.builtIn.contains(where: { $0.id == id }) {
@@ -528,6 +675,14 @@ private final class Throttle: @unchecked Sendable {
         last = Date()
         return true
     }
+}
+
+/// Merkt sich über Threads hinweg, ob schon Text ankam.
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var up = false
+    var isUp: Bool { lock.withLock { up } }
+    func raise() { lock.withLock { up = true } }
 }
 
 @MainActor private final class ControlBox {

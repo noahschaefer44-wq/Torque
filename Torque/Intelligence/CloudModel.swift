@@ -10,9 +10,11 @@ enum CloudModel {
     // MARK: Modelle
 
     /// Prüft den Schlüssel, indem die Modellliste geladen wird.
-    static func models(_ access: CloudAccess) async throws -> [String] {
+    static func models(_ access: CloudAccess) async throws -> (all: [String], vision: [String]) {
         if let check = try access.keyCheckRequest() { _ = try await load(check, access: access) }
-        return try CloudReader.models(access.kind, try await load(access.modelsRequest(), access: access))
+        let data = try await load(access.modelsRequest(), access: access)
+        let ids = try CloudReader.models(access.kind, data)
+        return (ids, CloudReader.vision(access.kind, data, ids: ids))
     }
 
     private static func load(_ request: URLRequest, access: CloudAccess) async throws -> Data {
@@ -31,14 +33,14 @@ enum CloudModel {
     // MARK: Antworten
 
     /// `control` ist beim Abbruch schon gesetzt, bevor der Task endet.
-    static func generate(access: CloudAccess, model: String, system: String, turns: [ChatTurn], maxTokens: Int, precise: Bool,
+    static func generate(access: CloudAccess, model: String, system: String, turns: [ChatTurn], images: [Data] = [], maxTokens: Int, precise: Bool,
                          isCancelled: @escaping @Sendable () -> Bool, onText: @escaping @Sendable (String) -> Void) async throws -> String {
         let prepared = try prepare(system: system, turns: turns)
         var tuning = CloudTuning(access: access)
         var retried = false
         do {
             while true {
-                let request = try access.chatRequest(model: model, system: system, turns: prepared, maxTokens: maxTokens, precise: precise, tuning: tuning)
+                let request = try access.chatRequest(model: model, system: system, turns: prepared, images: images, maxTokens: maxTokens, precise: precise, tuning: tuning)
                 let (status, chunks) = try await HTTPTransfer().start(request)
                 if status == 200 {
                     return try await read(chunks, kind: access.kind, isCancelled: isCancelled, onText: onText)

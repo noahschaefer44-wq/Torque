@@ -1,21 +1,18 @@
 import SwiftUI
 
-/// Platzhalter, zu dem der Partikelkern fliegt. Es gibt nur einen Kern, er zieht zwischen den Screens um.
+/// Platz des Kerns auf einer Seite. Es gibt nur einen Kern, er zieht zwischen den Plätzen um und verwandelt sich dabei.
 struct CoreSlot: View {
     @Environment(Conductor.self) private var c
-    var active: Bool
-    var fill: CGFloat = 0.40      // Radius im Verhältnis zur Slotbreite
-    @State private var frame = CGRect.zero
-
+    var module: Module
+    var fill: CGFloat = 0.42      // Radius im Verhältnis zur kürzeren Seite
     var body: some View {
         Color.clear
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0; report() }
-            .onChange(of: active) { report() }
+            // Im Raum der eigenen Seite gemessen, damit der Kern beim Wischen nicht seitlich wegläuft
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("page")) } action: { f in
+                guard f.width > 0 else { return }
+                c.driver.slots[module] = CoreDriver.Slot(center: CGPoint(x: f.midX, y: f.midY + c.pageTop), radius: min(f.width, f.height) * fill)
+            }
             .accessibilityHidden(true)
-    }
-    private func report() {
-        guard active, frame.width > 0 else { return }
-        c.driver.place(center: CGPoint(x: frame.midX, y: frame.midY), radius: frame.width * fill, in: UIScreen.main.bounds.size)
     }
 }
 
@@ -117,8 +114,8 @@ struct ActionButton: View {
                 if let icon { Image(systemName: icon).font(.ui(15, .medium)) }
                 Text(title).font(.ui(15, .semibold))
             }
-            .padding(.horizontal, 16).frame(minHeight: 44)
-            .foregroundStyle(filled ? Color.black : Ink.primary)
+            .padding(.horizontal, 20).frame(minHeight: 48)
+            .foregroundStyle(filled ? Ink.onLight : Ink.primary)
             .modifier(ButtonFace(filled: filled))
             .contentShape(Capsule())
         }
@@ -128,124 +125,10 @@ struct ActionButton: View {
 struct ButtonFace: ViewModifier {
     var filled: Bool
     func body(content: Content) -> some View {
-        if filled { content.background(Color.white, in: Capsule()) } else { content.glassEffect(.regular.interactive(), in: .capsule) }
+        if filled { content.background(Ink.primary, in: Capsule()) } else { content.glassEffect(.regular.interactive(), in: .capsule) }
     }
 }
 
-/// Der Tag als Ring um den Kern: 24 Stunden, Termine als Bögen, Zeiger auf jetzt.
-struct DayRing: View {
-    @Environment(\.accent) private var accent
-    var events: [DayEvent]
-    var shown: Bool
-    @State private var sweep = 0.0
-
-    var body: some View {
-        TimelineView(.everyMinute) { tl in
-            RingCanvas(events: events, now: tl.date, sweep: sweep, accent: accent)
-        }
-        .onAppear { update() }
-        .onChange(of: shown) { update() }
-        .accessibilityElement()
-        .accessibilityLabel(events.isEmpty ? "Heute keine Termine" : "Heute \(events.count) Termine")
-    }
-    private func update() { withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: shown ? 1.4 : 0.35)) { sweep = shown ? 1 : 0 } }
-}
-
-private struct RingCanvas: View, Animatable {
-    var events: [DayEvent]
-    var now: Date
-    var sweep: Double
-    var accent: Color
-    var animatableData: Double { get { sweep } set { sweep = newValue } }
-
-    private func fraction(_ d: Date) -> Double {
-        let start = Calendar.current.startOfDay(for: now)
-        return min(1, max(0, d.timeIntervalSince(start) / 86_400))
-    }
-    var body: some View {
-        Canvas { g, size in
-            let mid = CGPoint(x: size.width / 2, y: size.height / 2)
-            let r = min(size.width, size.height) / 2 - 18
-            func at(_ f: Double, _ radius: CGFloat) -> CGPoint {
-                let a = f * 2 * .pi - .pi / 2
-                return CGPoint(x: mid.x + cos(a) * radius, y: mid.y + sin(a) * radius)
-            }
-            let nowF = fraction(now)
-            var past = Path(), ahead = Path()
-            for i in 0..<96 {
-                let f = Double(i) / 96
-                guard f <= sweep else { break }
-                let len: CGFloat = i % 24 == 0 ? 12 : (i % 4 == 0 ? 8 : 4)
-                var line = Path()
-                line.move(to: at(f, r)); line.addLine(to: at(f, r - len))
-                if f < nowF { past.addPath(line) } else { ahead.addPath(line) }
-            }
-            g.stroke(past, with: .color(.white.opacity(0.22)), lineWidth: 1)
-            g.stroke(ahead, with: .color(.white.opacity(0.62)), lineWidth: 1)
-            for h in [0, 6, 12, 18] where Double(h) / 24 <= sweep {
-                g.draw(Text("\(h)").font(.wide(11)).foregroundStyle(Ink.secondary), at: at(Double(h) / 24, r + 11))
-            }
-            for e in events where !e.isAllDay {
-                let from = fraction(e.start), to = min(max(fraction(e.end), from + 0.006), sweep)
-                guard to > from else { continue }
-                var arc = Path()
-                arc.addArc(center: mid, radius: r - 18, startAngle: .degrees(from * 360 - 90), endAngle: .degrees(to * 360 - 90), clockwise: false)
-                g.stroke(arc, with: .color(e.end < now ? .white.opacity(0.28) : accent), style: StrokeStyle(lineWidth: 5, lineCap: .butt))
-            }
-            let f = min(nowF, sweep)
-            var hand = Path()
-            hand.move(to: at(f, r - 26)); hand.addLine(to: at(f, r + 3))
-            g.stroke(hand, with: .color(.white), lineWidth: 2)
-        }
-    }
-}
-
-/// Echte Pegelkurve der Aufnahme.
-struct LevelTrace: View {
-    @Environment(\.accent) private var accent
-    var level: () -> Float
-    @State private var history: [CGFloat] = Array(repeating: 0, count: 64)
-    var body: some View {
-        Canvas { g, size in
-            let step = size.width / CGFloat(history.count)
-            var p = Path()
-            for (i, v) in history.enumerated() {
-                let h = max(2, v * size.height)
-                p.addRect(CGRect(x: CGFloat(i) * step, y: (size.height - h) / 2, width: max(1.5, step * 0.45), height: h))
-            }
-            g.fill(p, with: .color(accent))
-        }
-        .task {
-            while !Task.isCancelled {
-                history.removeFirst(); history.append(CGFloat(level()))
-                try? await Task.sleep(for: .milliseconds(50))
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// Fokuszeit als aufgezogene Feder: Der Bogen läuft mit der echten Restzeit ab.
-struct FocusRing: View {
-    @Environment(\.accent) private var accent
-    var end: Date
-    var length: TimeInterval
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { t in
-            let left = min(1, max(0, end.timeIntervalSince(t.date) / length))
-            Canvas { g, size in
-                let mid = CGPoint(x: size.width / 2, y: size.height / 2), r = min(size.width, size.height) / 2 - 26
-                for i in 0..<120 {
-                    let f = Double(i) / 120, a = f * 2 * .pi - .pi / 2, on = f < left
-                    var p = Path()
-                    p.move(to: CGPoint(x: mid.x + cos(a) * r, y: mid.y + sin(a) * r))
-                    p.addLine(to: CGPoint(x: mid.x + cos(a) * (r - (on ? 16 : 5)), y: mid.y + sin(a) * (r - (on ? 16 : 5))))
-                    g.stroke(p, with: .color(on ? accent : .white.opacity(0.2)), lineWidth: on ? 2 : 1)
-                }
-            }
-        }.accessibilityHidden(true)
-    }
-}
 struct FocusClock: View {
     @Environment(Conductor.self) private var c
     var end: Date

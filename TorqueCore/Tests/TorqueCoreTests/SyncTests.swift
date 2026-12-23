@@ -47,6 +47,11 @@ final class SyncTests: XCTestCase {
         var l = SyncLedger(); l.owner = "x"; _ = l.note([k: "a"], age: [k: 0.1 + 0.2], now: 1); l.delete(k, now: 1.7)
         XCTAssertEqual(try JSONDecoder().decode(SyncLedger.self, from: JSONEncoder().encode(l)), l)
     }
+    func testOldLedgerFetchesFromStartOnce() throws {
+        var l = SyncLedger(); l.cursor = 9; XCTAssertEqual(l.start, 0)
+        let old = try JSONDecoder().decode(SyncLedger.self, from: JSONEncoder().encode(l)); XCTAssertNil(old.version); XCTAssertEqual(old.start, 0)
+        l.version = 2; XCTAssertEqual(l.start, 9); l.reset(owner: "x"); XCTAssertEqual(l.start, 0)
+    }
     func testRecoveryCode() {
         for i in 0..<60 {
             let d = Data((0..<32).map { _ in i == 0 ? 0 : i == 1 ? 255 : UInt8.random(in: 0...255) }), t = RecoveryCode.text(for: d)

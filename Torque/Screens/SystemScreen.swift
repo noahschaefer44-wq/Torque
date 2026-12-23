@@ -1,166 +1,315 @@
 import SwiftUI
 
-/// Unterseiten von „Mehr“. Immer nur eine offen, deshalb ein Enum statt vieler Schalter.
-enum MorePage: String, Identifiable {
-    case store, brain, voice, look, morning, account, offline, device
+/// Seiten des Pults. Immer nur eine offen, deshalb ein Enum statt vieler Schalter.
+enum ConsolePage: String, Identifiable, CaseIterable {
+    case brain, packs, store, watt, voice, look, home, tube, rights, nudges, links, account, device
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .store: "Store"; case .brain: "KI"; case .voice: "Stimme und Töne"; case .look: "Aussehen"
-        case .morning: "Morgenüberblick"; case .account: "Konto"; case .offline: "Notfall"; case .device: "Gerät"
-        }
-    }
-    var icon: String {
-        switch self {
-        case .store: "bag"; case .brain: "cpu"; case .voice: "speaker.wave.2"; case .look: "paintpalette"
-        case .morning: "sunrise"; case .account: "person.crop.circle"; case .offline: "wifi.slash"; case .device: "iphone"
+        case .brain: "KI"; case .packs: "Downloads"; case .store: "Store"; case .watt: "Watt"; case .voice: "Stimme und Töne"; case .look: "Kern und Farbe"
+        case .home: "Startseite"; case .tube: "Bildröhre"; case .rights: "Was Watt darf"; case .nudges: "Mitteilungen"; case .links: "Verbindungen"; case .account: "Konto und Abgleich"; case .device: "Gerät"
         }
     }
 }
 
-struct SystemScreen: View {
+/// Das Pult: alle Bereiche und jede Einstellung.
+struct ConsoleScreen: View {
     @Environment(Conductor.self) private var c
-    @State private var page: MorePage?
-
+    @State private var page: ConsolePage?
     var body: some View {
-        VStack(spacing: 20) {
-            ModuleHeader(module: .system, sub: c.nick.isEmpty ? "Werkzeuge und Einstellungen" : c.nick)
+        VStack(spacing: 0) {
+            ModuleHeader(module: .system, sub: c.nick.isEmpty ? "Alle Bereiche und Einstellungen" : c.nick, core: 84)
             ScrollView {
-                VStack(spacing: 28) {
-                    HStack(spacing: 12) {
-                        tile("Gedächtnis", Module.memory.icon, memoryNote) { c.open(.memory) }
-                        tile("Linux", Module.terminal.icon, "Terminal mit Python") { c.open(.terminal) }
+                VStack(spacing: 14) {
+                    Panel(title: "Bereiche") {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            area(.mail, mailNote); area(.journal, note(c.journal.entries.count, "Eintrag", "Einträge"))
+                            area(.memory, note(c.memory.graph.nodes.count, "Eintrag", "Einträge")); area(.documents, note(c.documents.documents.count, "Dokument", "Dokumente"))
+                            area(.habits, note(c.habits.habits.count, "Serie", "Serien")); area(.offline, NetGate.shared.offlineMode ? "Alles offline" : "Karten, Wissen, 112")
+                        }
                     }
-                    group {
-                        row(.store, c.extensions.activeSkill?.name ?? "")
-                        row(.brain, c.brain.activeModelName)
+                    Panel(title: "Denken") {
+                        jack(.brain, c.brain.automatic ? "Automatisch" : c.brain.activeModelName, true)
+                        jack(.packs, "Modelle, Stimmen, Sprachen")
+                        jack(.store, c.extensions.activeSkill?.name ?? "Skills, Werkzeuge, MCP", c.extensions.activeSkill != nil)
                     }
-                    group {
-                        row(.voice, c.voiceOn ? "An" : "Aus")
-                        row(.look, c.theme.name)
-                        row(.morning, c.morning.map { String(format: "%02d:%02d", $0 / 60, $0 % 60) } ?? "Aus")
+                    Panel(title: "Watt") {
+                        jack(.watt, Self.bite(c.persona.bite), true)
+                        jack(.voice, c.persona.speaks ? "Liest vor" : "Still", c.persona.speaks)
+                        jack(.rights, rights)
+                        Jack(title: "Kennenlernen", value: c.meet.answered == 0 ? "Noch nicht begonnen" : "\(c.meet.answered) Antworten", on: c.meet.answered > 0) { c.meeting = true }
                     }
-                    group {
-                        if c.account.isConfigured { row(.account, c.account.user?.name ?? "Ohne Konto") }
-                        row(.offline, NetGate.shared.offlineMode ? "Alles offline" : "")
-                        row(.device, "\(Int((c.system.vitals.battery * 100).rounded())) %")
+                    Panel(title: "Gerät") {
+                        jack(.look, c.theme.name, true); jack(.home, "\(c.rig.lines) Hinweise"); jack(.tube, "")
+                        jack(.nudges, c.nudges.eventSoon || c.nudges.evening ? "An" : "Aus", c.nudges.eventSoon || c.nudges.evening)
+                        jack(.links, links, c.links.todoistOn || c.links.githubOn || c.links.health != nil)
+                        if c.account.isConfigured { jack(.account, c.account.user?.name ?? "Ohne Konto", c.account.user != nil) }
+                        jack(.device, "\(Int((c.system.vitals.battery * 100).rounded())) %")
                     }
-                }.padding(.horizontal, 16).padding(.bottom, 24)
+                }.padding(.horizontal, 16).padding(.bottom, 32)
             }.scrollIndicators(.hidden)
         }
-        .sheet(item: $page) { MoreSheet(page: $0).environment(c).environment(\.accent, c.accent) }
+        .sheet(item: $page) { ConsoleSheet(page: $0).environment(c).environment(\.accent, c.accent) }
     }
-    private var memoryNote: String { let n = c.memory.graph.nodes.count; return n == 0 ? "Noch leer" : n == 1 ? "1 Eintrag" : "\(n) Einträge" }
-
-    private func tile(_ title: String, _ icon: String, _ note: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 4) {
-                Image(systemName: icon).font(.ui(22)).foregroundStyle(c.accent).frame(height: 28)
-                Spacer(minLength: 20)
-                Text(title).font(.ui(17, .semibold)).foregroundStyle(Ink.primary)
-                Text(note).font(.small).foregroundStyle(Ink.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 120, alignment: .leading).padding(16).plate().contentShape(Rectangle())
-        }.buttonStyle(PressStyle())
-    }
-    private func group<V: View>(@ViewBuilder _ content: () -> V) -> some View { VStack(spacing: 0, content: content).plate() }
-    private func row(_ p: MorePage, _ value: String) -> some View {
-        Button { page = p } label: {
-            HStack(spacing: 12) {
-                Image(systemName: p.icon).font(.ui(17)).foregroundStyle(Ink.secondary).frame(width: 28)
-                Text(p.title).font(.read).foregroundStyle(Ink.primary)
-                Spacer(minLength: 12)
-                Text(value).font(.ui(15)).foregroundStyle(Ink.secondary).lineLimit(1)
-                Image(systemName: "chevron.right").font(.ui(13, .semibold)).foregroundStyle(Color.white.opacity(0.3))
-            }.padding(.horizontal, 16).frame(minHeight: 52).contentShape(Rectangle())
+    static func bite(_ b: Int) -> String { switch b { case ...2: "Höflich"; case ...5: "Trocken"; case ...7: "Sarkastisch"; case 8, 9: "Beleidigend"; default: "Gnadenlos" } }
+    private var mailNote: String { c.mail.signedIn ? note(c.mail.threads.filter(\.unread).count, "neue Mail", "neue Mails") : "Nicht verbunden" }
+    private var rights: String { let n = [c.rig.mayRemind, c.rig.mayPlan, c.rig.mayScript].filter { $0 }.count; return n == 0 ? "Fragt immer" : "\(n) von 3 frei" }
+    private var links: String { [c.links.health != nil ? "Health" : nil, c.links.todoistOn ? "Todoist" : nil, c.links.githubOn ? "GitHub" : nil].compactMap { $0 }.joined(separator: ", ") }
+    private func note(_ n: Int, _ one: String, _ many: String) -> String { n == 0 ? "Leer" : n == 1 ? "1 \(one)" : "\(n) \(many)" }
+    private func jack(_ p: ConsolePage, _ value: String, _ on: Bool = false) -> some View { Jack(title: p.title, value: value, on: on) { page = p } }
+    private func area(_ m: Module, _ note: String) -> some View {
+        Button { c.open(m) } label: {
+            VStack(alignment: .leading, spacing: 2) { Text(m.title).font(.wide(17)).foregroundStyle(Ink.primary); Text(note).font(.small).foregroundStyle(Ink.secondary).lineLimit(1) }
+                .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading).padding(.horizontal, 14)
+                .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.42)); RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LinearGradient(colors: [.black, .white.opacity(0.14)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+                .contentShape(Rectangle())
         }.buttonStyle(PressStyle())
     }
 }
 
-struct MoreSheet: View {
+struct ConsoleSheet: View {
     @Environment(Conductor.self) private var c
     @Environment(\.dismiss) private var dismiss
-    var page: MorePage
-    @State private var sounds = true
+    var page: ConsolePage
     @State private var erasing = false
+    @State private var token = ""
 
     var body: some View {
         NavigationStack {
             Group {
                 if page == .store { StoreScreen() } else {
-                    ScrollView { VStack(alignment: .leading, spacing: 24) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(20) }
-                        .scrollDismissesKeyboard(.interactively)
+                    ScrollView { VStack(alignment: .leading, spacing: 14) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(16) }.scrollDismissesKeyboard(.interactively)
                 }
             }
-            .background(Color(white: 0.05))
+            .background(Color(red: 0.035, green: 0.03, blue: 0.024))
             .navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
-        .modifier(Notices())
-        .preferredColorScheme(.dark)
-        .onAppear { sounds = c.sounds.enabled }
+        .toggleStyle(.flip).modifier(Notices()).preferredColorScheme(.dark)
     }
+    private func percent(_ v: Double) -> String { v < 0.01 ? "Aus" : "\(Int((v * 100).rounded())) %" }
 
     @ViewBuilder private var content: some View {
         @Bindable var c = c
+        @Bindable var brain = c.brain
         switch page {
         case .store: EmptyView()
-        case .brain: BrainChoice()
-        case .offline: OfflineRows()
+        case .brain:
+            Panel { Toggle(isOn: $brain.automatic) { label("Automatisch wählen", "Kurzes erledigt Apple, Schweres das stärkste Modell, das du erlaubst.") } }
+            BrainChoice().padding(.horizontal, 4)
+        case .packs: PackShelf()
+        case .watt:
+            HStack(alignment: .bottom) { WattFigure(pose: c.persona.bite >= 8 ? .point : c.persona.bite >= 4 ? .smirk : .idle).frame(width: 150, height: 195); Text(sample).font(.ui(18)).lineSpacing(4).foregroundStyle(Ink.primary).padding(.bottom, 24).contentTransition(.opacity).animation(.quick, value: sample) }
+            Panel(title: "Umgangston", note: "Ab 8 mit Schimpfwörtern. Geht es dir schlecht oder um einen Notfall, lässt er das sein.") {
+                HStack(alignment: .top) {
+                    Knob(title: "Biss", value: Binding(get: { Double(c.persona.bite) }, set: { c.persona.bite = Int($0) }), range: 0...10, size: 116) { "\(Int($0)), \(ConsoleScreen.bite(Int($0)).lowercased())" }
+                    Knob(title: "Länge", value: Binding(get: { Double(c.persona.length) }, set: { c.persona.length = Int($0) }), range: 0...2, steps: 2, size: 116) { ["knapp", "normal", "ausführlich"][Int($0)] }
+                }
+            }
+            Panel(title: "Eigene Vorgabe") {
+                TextField("", text: Binding(get: { c.persona.custom }, set: { c.persona.custom = String($0.prefix(400)) }), prompt: Text("Zum Beispiel: Nenn mich Chef und rede vom Wetter").foregroundStyle(Ink.muted), axis: .vertical).font(.read).foregroundStyle(Ink.primary).lineLimit(3...8).padding(12).background(Ink.field, in: .rect(cornerRadius: 10))
+            }
+            Panel { Toggle("Figur anzeigen", isOn: $c.rig.watt) }
+        case .voice:
+            Panel(title: "Stimme") {
+                Toggle("Antworten vorlesen", isOn: $c.persona.speaks)
+                Toggle(isOn: $c.persona.radio) { label("Funkrauschen", "Als käme er aus dem Empfänger") }
+                Picker("Stimme", selection: Binding(get: { c.speaker.voiceID ?? "" }, set: { c.speaker.voiceID = $0.isEmpty ? nil : $0; c.speaker.speak("Watt hier. So klinge ich also.") })) {
+                    Text("Beste vorhandene").tag("")
+                    ForEach(c.speaker.voices, id: \.id) { v in Text(v.name).tag(v.id) }
+                }.pickerStyle(.navigationLink).font(.read).frame(minHeight: 52)
+                ActionButton(title: "Probe hören") { c.speaker.speak("Watt hier. Die Leitung steht. Was hast du wieder vergessen?") }
+            }
+            Panel(title: "Klicks") {
+                Toggle("Töne", isOn: Binding(get: { c.sounds.enabled }, set: { c.sounds.enabled = $0; c.rig.clicks = c.rig.clicks }))
+                Knob(title: "Vibration", value: $c.rig.clicks, range: 0...1) { percent($0) }.padding(.top, 8)
+            }
+        case .look:
+            Panel(title: "Frequenz") { Tuner(options: Theme.allCases.map { ($0, $0.name) }, selection: $c.theme) }
+            Panel(title: "Kern") {
+                HStack(alignment: .top) {
+                    Knob(title: "Leuchten", value: $c.rig.look.glow, range: 0.4...1.8, steps: 14) { percent($0) }
+                    Knob(title: "Funken", value: $c.rig.look.sparks, range: 0...2, steps: 10) { percent($0) }
+                }
+                HStack(alignment: .top) {
+                    Knob(title: "Tempo", value: $c.rig.look.tempo, range: 0.2...2, steps: 9) { percent($0) }
+                    Knob(title: "Dichte", value: $c.rig.look.density, range: 0.4...1.6, steps: 12) { percent($0) }
+                }.padding(.top, 16)
+            }
+            Panel(title: "Wechselt von selbst") {
+                Toggle(isOn: $c.rig.nightRed) { label("Nachts rot und dunkler", "22 bis 6 Uhr") }
+                Toggle("Bei Fokus fast weiß", isOn: $c.rig.focusWhite)
+                Toggle("Im Notfall rot", isOn: $c.rig.emergencyRed)
+                Toggle("Startsequenz", isOn: $c.rig.intro)
+            }
+            Panel(title: "App-Symbol") { IconShelf() }
+        case .home:
+            Panel {
+                Knob(title: "Hinweise unter dem Termin", value: Binding(get: { Double(c.rig.lines) }, set: { c.rig.lines = Int($0) }), range: 0...6, steps: 6) { "höchstens \(Int($0))" }
+                Toggle("Wetter in der Kopfzeile", isOn: $c.rig.weather).padding(.top, 10)
+            }
+            Panel(title: "Beginnt mit") { Tuner(options: Module.pages.map { ($0.rawValue, $0.title) }, selection: $c.rig.startPage) }
+        case .tube:
+            Panel {
+                HStack(alignment: .top) {
+                    Knob(title: "Wölbung", value: $c.rig.tubeCurve, range: 0...2, steps: 8) { percent($0 / 2) }
+                    Knob(title: "Schrift", value: Binding(get: { Double(c.rig.tubeText) }, set: { c.rig.tubeText = Int($0) }), range: 0...2, steps: 2) { ["klein", "mittel", "groß"][Int($0)] }
+                }
+            }
+        case .rights:
+            Panel(title: "Ohne Nachfrage", note: "Mails senden und Löschen macht er nie allein.") {
+                Toggle("Erinnerungen anlegen", isOn: $c.rig.mayRemind)
+                Toggle(isOn: $c.rig.mayPlan) { label("Termine eintragen", "Nur wenn sich nichts überschneidet") }
+                Toggle(isOn: $c.rig.mayScript) { label("Skripte in Linux ausführen", "Verschiebt oder löscht ein Skript etwas, fragt er trotzdem") }
+            }
+            Panel {
+                Toggle("Aus dem Tagebuch lernen", isOn: $c.learns)
+                ActionButton(title: "Gedächtnis leeren") { erasing = true }
+                    .confirmationDialog(c.sync.enabled ? "Alle Einträge im Gedächtnis löschen, auch auf deinen anderen Geräten?" : "Alle Einträge im Gedächtnis löschen?", isPresented: $erasing, titleVisibility: .visible) { Button("Alles löschen", role: .destructive) { c.memory.eraseAll() } }
+            }
+        case .nudges:
+            Panel(title: "Watt meldet sich") {
+                Toggle("Termin beginnt gleich", isOn: allowed(\.eventSoon))
+                Toggle("Du schiebst etwas vor dir her", isOn: allowed(\.postponed))
+                Toggle("Eine Serie droht zu reißen", isOn: allowed(\.streaks))
+                Toggle("Abends eine Frage zum Tag", isOn: allowed(\.evening))
+                if c.nudges.evening { clock("Uhrzeit", Binding(get: { c.nudges.eveningMinutes }, set: { c.nudges.eveningMinutes = $0; Task { await c.replan() } })) }
+            }
+            Panel(title: "Morgenüberblick", note: "Enthält die Termine vom letzten Öffnen der App.") {
+                Toggle("Jeden Morgen", isOn: Binding(get: { c.morning != nil }, set: { on in Task { @MainActor in if on { if await Notifier.allow() { c.morning = 7 * 60 } else { c.say("Erlaube Mitteilungen in den iOS-Einstellungen unter Torque.") } } else { c.morning = nil } } }))
+                if let m = c.morning { clock("Uhrzeit", Binding(get: { m }, set: { c.morning = $0 })) }
+            }
+            Panel(title: "Sperrbildschirm") { Toggle(isOn: Binding(get: { Island.enabled }, set: { Island.enabled = $0; Task { await Island.update(events: c.agenda.events) } })) { label("Nächster Termin mit Countdown", "Auch in der Dynamic Island. Geht nur, wenn deine Installation Erweiterungen erlaubt.") } }
+        case .links: LinkRows()
+        case .account:
+            Panel { AccountRows() }
+            if c.mail.signedIn { ActionButton(title: "Gmail abmelden") { c.mail.signOut() } }
         case .device:
             Gauges(v: c.system.vitals)
-            Text("Wetterdaten: Open-Meteo.com").font(.small).foregroundStyle(Ink.muted)
-        case .look:
-            Text("Der Kern wechselt in jedem Look die Farbe, wenn er zuhört, denkt oder dich warnt.").font(.read).foregroundStyle(Ink.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) { ForEach(Theme.allCases) { swatch($0) } }
-        case .voice:
-            Toggle("Antworten vorlesen", isOn: $c.voiceOn).font(.read)
-            if c.voiceOn {
-                HStack {
-                    Text("Stimme").font(.read)
-                    Spacer()
-                    Picker("Stimme", selection: Binding(get: { c.speaker.voiceID ?? "" }, set: { c.speaker.voiceID = $0.isEmpty ? nil : $0; c.speaker.speak("So klinge ich.") })) {
-                        Text("Automatisch").tag("")
-                        ForEach(c.speaker.voices, id: \.id) { v in Text(v.name).tag(v.id) }
-                    }.labelsHidden()
-                }
-                Text("Bessere Stimmen lädst du in iOS unter Bedienungshilfen, Gesprochene Inhalte, Stimmen, Deutsch. Suche nach Premium.").font(.small).foregroundStyle(Ink.secondary)
-            }
-            Toggle("Töne", isOn: Binding(get: { sounds }, set: { sounds = $0; c.sounds.enabled = $0 })).font(.read)
-        case .morning:
-            Toggle("Überblick als Mitteilung", isOn: Binding(get: { c.morning != nil }, set: { on in
-                if on { Task { @MainActor in if await Notifier.allow() { c.morning = 7 * 60 } else { c.say("Erlaube Mitteilungen in den iOS-Einstellungen unter Torque."); dismiss() } } } else { c.morning = nil }
-            })).font(.read)
-            if let m = c.morning {
-                DatePicker("Uhrzeit", selection: Binding(
-                    get: { Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date() },
-                    set: { let f = Calendar.current.dateComponents([.hour, .minute], from: $0); c.morning = (f.hour ?? 7) * 60 + (f.minute ?? 0) }), displayedComponents: .hourAndMinute).font(.read).environment(\.locale, .de)
-            }
-            Text("Enthält die Termine vom letzten Öffnen der App.").font(.small).foregroundStyle(Ink.secondary)
-        case .account:
-            AccountRows()
-            if c.mail.signedIn { ActionButton(title: "Gmail abmelden") { c.mail.signOut() } }
-            Toggle("Aus dem Tagebuch lernen", isOn: $c.learns).font(.read)
-            ActionButton(title: "Gedächtnis leeren") { erasing = true }
-                .confirmationDialog(c.sync.enabled ? "Alle Einträge im Gedächtnis löschen, auch auf deinen anderen Geräten?" : "Alle Einträge im Gedächtnis löschen?", isPresented: $erasing, titleVisibility: .visible) { Button("Alles löschen", role: .destructive) { c.memory.eraseAll() } }
+            Text("Wetterdaten: Open-Meteo.com").font(.small).foregroundStyle(Ink.muted).padding(.top, 12)
         }
     }
-
-    private func swatch(_ t: Theme) -> some View {
-        let p = t.palette, on = c.theme == t
-        func col(_ v: SIMD3<Float>) -> Color { Color(red: Double(v.x), green: Double(v.y), blue: Double(v.z)) }
-        return Button { withAnimation(.torque) { c.theme = t }; c.driver.pulse(0.5); c.sounds.play(.shift) } label: {
-            VStack(spacing: 8) {
-                ZStack {
-                    Circle().stroke(col(p.second), lineWidth: 1.5).frame(width: 52, height: 52)
-                    Circle().trim(from: 0, to: 0.3).stroke(col(p.hot), style: StrokeStyle(lineWidth: 4)).frame(width: 42, height: 42)
-                    Circle().fill(col(p.main)).frame(width: 24, height: 24)
-                }.frame(height: 64)
-                Text(t.name).font(.ui(14, on ? .semibold : .regular)).foregroundStyle(on ? Ink.primary : Ink.secondary)
+    private func label(_ t: String, _ note: String) -> some View { VStack(alignment: .leading, spacing: 2) { Text(t); Text(note).font(.small).foregroundStyle(Ink.secondary) }.padding(.vertical, 6) }
+    private var sample: String { Watt.nudge(kind: "postponed", subject: "Steuererklärung", bite: c.persona.bite) }
+    private func allowed(_ k: ReferenceWritableKeyPath<Nudges, Bool>) -> Binding<Bool> {
+        Binding(get: { c.nudges[keyPath: k] }, set: { on in
+            Task { @MainActor in
+                if on, await !Notifier.allow() { c.say("Erlaube Mitteilungen in den iOS-Einstellungen unter Torque."); return }
+                c.nudges[keyPath: k] = on; await c.replan()
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 12)
-            .background { Plate(cut: 10).fill(on ? Color.white.opacity(0.12) : Color.white.opacity(0.04)) }.contentShape(Rectangle())
-        }.buttonStyle(PressStyle()).accessibilityAddTraits(on ? .isSelected : [])
+        })
+    }
+    private func clock(_ t: String, _ m: Binding<Int>) -> some View {
+        DatePicker(t, selection: Binding(get: { Calendar.current.date(bySettingHour: m.wrappedValue / 60, minute: m.wrappedValue % 60, second: 0, of: Date()) ?? Date() },
+                                         set: { let f = Calendar.current.dateComponents([.hour, .minute], from: $0); m.wrappedValue = (f.hour ?? 7) * 60 + (f.minute ?? 0) }), displayedComponents: .hourAndMinute).font(.read).environment(\.locale, .de).frame(minHeight: 52)
+    }
+}
+
+/// Alles zum Laden an einem Ort: Sprachmodelle, Zuhören, Stimmen, Übersetzung.
+struct PackShelf: View {
+    @Environment(Conductor.self) private var c
+    @Environment(\.openURL) private var openURL
+    @State private var kind = PackKind.language
+    var body: some View {
+        VStack(spacing: 14) {
+            Panel { Tuner(options: PackKind.allCases.map { ($0, name($0)) }, selection: $kind) }
+            Panel(title: name(kind), note: hint) {
+                ForEach(c.packs.packs.filter { $0.kind == kind }) { p in row(p) }
+            }
+        }
+        .translationPackLoader(c.packs)
+        .task { await c.packs.refresh() }
+    }
+    private func name(_ k: PackKind) -> String { switch k { case .language: "Denken"; case .listening: "Zuhören"; case .voice: "Stimmen"; case .translation: "Sprachen" } }
+    private var hint: String {
+        switch kind {
+        case .language: "Laufen ganz auf dem iPhone. Lass Torque beim Laden offen."
+        case .listening: "Wandelt Gesprochenes ohne Netz in Text um."
+        case .voice: "Bessere Stimmen lädt iOS selbst, in den Einstellungen unter Bedienungshilfen."
+        case .translation: "Übersetzen ohne Netz."
+        }
+    }
+    @ViewBuilder private func row(_ p: Pack) -> some View {
+        let s = c.packs.state(p)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 14) {
+                Lamp(on: s == .active || (s == .ready && p.kind != .language))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(p.name).font(.ui(17, .medium)).foregroundStyle(Ink.primary)
+                    Text((p.sizeGB > 0 ? "\(p.sizeGB.formatted(.number.locale(.de).precision(.fractionLength(1)))) GB. " : "") + p.detail).font(.small).foregroundStyle(Ink.secondary)
+                }
+                Spacer(minLength: 8)
+                switch s {
+                case .absent, .failed:
+                    ActionButton(title: p.managedByIOS && p.kind == .voice ? "Öffnen" : "Laden") {
+                        if p.managedByIOS, p.kind == .voice { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } else { Task { await c.packs.load(p) } }
+                    }
+                case .loading: EmptyView()
+                case .ready: ActionButton(title: "Nutzen") { c.packs.use(p) }
+                case .active: Text("Aktiv").font(.small).foregroundStyle(c.accent)
+                }
+            }
+            if case .loading(let f) = s { Meter(fraction: f) }
+            if case .failed(let why) = s { Text(why).font(.small).foregroundStyle(Ink.warn) }
+        }
+        .padding(.vertical, 12).overlay(alignment: .bottom) { Rectangle().fill(Ink.line).frame(height: 1) }
+        .contextMenu { if s == .ready || s == .active, !p.managedByIOS { Button("Vom iPhone löschen", role: .destructive) { do { try c.packs.remove(p) } catch { c.say(error.localizedDescription) } } } }
+    }
+}
+
+struct LinkRows: View {
+    @Environment(Conductor.self) private var c
+    @State private var todoist = ""
+    @State private var github = ""
+    @State private var working = false
+    var body: some View {
+        VStack(spacing: 14) {
+            Panel(title: "Apple Health", note: c.links.healthProblem ?? "Schritte, Schlaf und Trainings. Wird nur gelesen.") {
+                if c.links.health == nil { ActionButton(title: "Verbinden", filled: true) { run { await c.links.connectHealth() } } } else { Text("Verbunden").font(.read).foregroundStyle(c.accent) }
+            }
+            Panel(title: "Geburtstage", note: "Aus deinen Kontakten. Bleiben auf dem iPhone.") {
+                if c.links.birthdays.isEmpty { ActionButton(title: "Kontakte erlauben") { run { try await c.links.connectContacts() } } }
+                else { ForEach(c.links.birthdays.prefix(5)) { b in HStack { Text(b.name).foregroundStyle(Ink.primary); Spacer(); Text(b.next.formatted(.dateTime.locale(.de).day().month(.wide))).foregroundStyle(Ink.secondary) }.font(.read).frame(minHeight: 40) } }
+            }
+            Panel(title: "Todoist", note: c.links.todoistOn ? "\(c.links.todos.count) offene Aufgaben" : "Den Schlüssel findest du in Todoist unter Einstellungen, Integrationen, Entwickler.") {
+                if c.links.todoistOn { ActionButton(title: "Trennen") { c.links.disconnect(todoist: true, github: false) } }
+                else { key($todoist) { try await c.links.connectTodoist(token: todoist); todoist = "" } }
+            }
+            Panel(title: "GitHub", note: c.links.githubOn ? nil : "Ein fein abgestufter Schlüssel mit Leserecht für Actions reicht.") {
+                if c.links.githubOn {
+                    ForEach(c.links.repos.prefix(8)) { r in if let u = URL(string: r.url) { Link(destination: u) { HStack(spacing: 12) { Lamp(on: true, color: r.state == "success" ? .green : r.state == "failure" ? .red : nil); Text(r.name).foregroundStyle(Ink.primary).lineLimit(1); Spacer(); Text(r.run).foregroundStyle(Ink.secondary).lineLimit(1) }.font(.read).frame(minHeight: 44) } } }
+                    ActionButton(title: "Trennen") { c.links.disconnect(todoist: false, github: true) }
+                } else { key($github) { try await c.links.connectGitHub(token: github); github = "" } }
+            }
+            if working { ProgressView() }
+        }
+    }
+    private func key(_ t: Binding<String>, _ go: @escaping @MainActor () async throws -> Void) -> some View {
+        HStack(spacing: 8) {
+            SecureField("", text: t, prompt: Text("Schlüssel").foregroundStyle(Ink.muted)).font(.read).foregroundStyle(Ink.primary).padding(.horizontal, 14).frame(minHeight: 48).background(Ink.field, in: .rect(cornerRadius: 12))
+            ActionButton(title: "Verbinden", filled: true) { run(go) }.disabled(t.wrappedValue.isEmpty || working)
+        }
+    }
+    private func run(_ work: @escaping @MainActor () async throws -> Void) { working = true; Task { @MainActor in do { try await work() } catch { c.say(error.localizedDescription) }; working = false } }
+}
+
+struct IconShelf: View {
+    @Environment(Conductor.self) private var c
+    private let icons = [("AppIcon", "Kern"), ("IconWatt", "Watt"), ("IconRoehre", "Röhre"), ("IconBlitz", "Blitz")]
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(icons, id: \.0) { id, name in
+                let on = c.rig.icon == id
+                Button {
+                    UIApplication.shared.setAlternateIconName(id == "AppIcon" ? nil : id) { error in Task { @MainActor in if error == nil { c.rig.icon = id } else { c.say("iOS hat das Symbol nicht gewechselt.") } } }
+                } label: {
+                    VStack(spacing: 6) {
+                        Image(id + "Vorschau").resizable().aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? c.accent : Ink.line, lineWidth: on ? 2 : 1) }
+                        Text(name).font(.ui(14, on ? .semibold : .regular)).foregroundStyle(on ? Ink.primary : Ink.secondary)
+                    }
+                }.buttonStyle(PressStyle()).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
 }
 
@@ -168,7 +317,7 @@ struct MoreSheet: View {
 struct Gauges: View {
     @Environment(\.accent) private var accent
     var v: Vitals
-    private let warm = Color(hex: 0xFFB35C)
+    private let warm = Ink.warn
     var body: some View {
         VStack(spacing: 20) {
             line("Akku", "\(Int((v.battery * 100).rounded()))", "%", v.battery, v.charging ? "lädt" : v.lowPower ? "Stromsparmodus" : "", warn: v.battery < 0.2 && !v.charging, 0)
@@ -264,7 +413,7 @@ struct SyncRows: View {
                     Spacer()
                     ActionButton(title: "Jetzt abgleichen") { Task { await c.sync.syncNow() } }
                 }
-            case .failed(let why): Text(why).font(.small).foregroundStyle(Color(hex: 0xFFB35C))
+            case .failed(let why): Text(why).font(.small).foregroundStyle(Ink.warn)
             case .needsCode:
                 Text("Zu diesem Konto gibt es schon Daten. Gib den Code von deinem anderen Gerät ein.").font(.small).foregroundStyle(Ink.secondary)
                 TextField("", text: $code, prompt: Text("Wiederherstellungscode").foregroundStyle(Ink.muted)).textInputAutocapitalization(.characters).autocorrectionDisabled().font(.system(size: 15, design: .monospaced))

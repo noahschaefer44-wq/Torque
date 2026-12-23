@@ -44,6 +44,20 @@ final class AudioSession: @unchecked Sendable {
     }
 }
 
+enum Loudness {
+    /// RMS in Dezibel, von -52 dB (still) bis -12 dB (laut) auf 0…1
+    static func of(_ buffer: AVAudioPCMBuffer) -> Float {
+        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
+        var sum: Float = 0
+        for index in 0..<Int(buffer.frameLength) {
+            let sample = samples[index * buffer.stride]
+            sum += sample * sample
+        }
+        let decibels = 10 * log10(max(sum / Float(buffer.frameLength), 1e-10))
+        return min(1, max(0, (decibels + 52) / 40))
+    }
+}
+
 /// Hält den Bildschirm an, solange jemand einen Grund dafür hat (Download, Diktat).
 @MainActor enum KeepAwake {
     private static var reasons: Set<String> = []

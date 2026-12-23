@@ -240,7 +240,7 @@ struct ExtensionItem: Identifiable, Codable, Hashable, Sendable {
     /// `confirm` fragt den Nutzer vor jedem Plugin-Aufruf. `onStep` meldet z. B. „Brave: Wetter Alpen“.
     func answer(question: String, system: String, messages: [ChatTurn], maxTokens: Int,
                 confirm: @escaping @MainActor (String) async -> Bool,
-                onStep: @escaping @MainActor (String) -> Void) -> AsyncThrowingStream<String, Error>
+                onStep: @escaping @MainActor (String) -> Void, images: [URL]) -> AsyncThrowingStream<String, Error>
     /// Quellen der letzten Antwort
     var lastSources: [(title: String, url: String)] { get }
 }

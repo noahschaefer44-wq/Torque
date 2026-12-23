@@ -6,12 +6,9 @@ import FoundationNetworking
 
 /// Was der Store von der KI braucht. In Tests steht hier eine Attrappe.
 @MainActor protocol ExtensionBrain: AnyObject {
-    var activeSource: BrainSource? { get }
-    var mayUsePersonalData: Bool { get }
-    func stream(system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error>
-    func complete(system: String, prompt: String, maxTokens: Int) async throws -> String
-    func streamPersonal(system: String, messages: [ChatTurn], maxTokens: Int) -> AsyncThrowingStream<String, Error>
-    func completePersonal(system: String, prompt: String, maxTokens: Int) async throws -> String
+    func expected(for task: BrainTask, personal: Bool) -> BrainSource?
+    func run(_ request: BrainRequest) -> AsyncThrowingStream<String, Error>
+    func finish(_ request: BrainRequest) async throws -> String
 }
 
 /// Store für Skills, Werkzeuge und Plugins, und die Antwortschleife, die sie benutzt.
@@ -158,14 +155,15 @@ final class Extensions: ExtensionsProtocol {
     /// Behandelt den Prompt vorsichtshalber als persönlich: Eine nicht freigegebene Cloud bekommt ihn nie.
     func answer(question: String, system: String, messages: [ChatTurn], maxTokens: Int,
                 confirm: @escaping @MainActor (String) async -> Bool,
-                onStep: @escaping @MainActor (String) -> Void) -> AsyncThrowingStream<String, Error> {
-        answer(question: question, system: system, messages: messages, maxTokens: maxTokens, personal: true, confirm: confirm, onStep: onStep)
+                onStep: @escaping @MainActor (String) -> Void, images: [URL] = []) -> AsyncThrowingStream<String, Error> {
+        answer(question: question, system: system, messages: messages, maxTokens: maxTokens, personal: true, confirm: confirm, onStep: onStep, images: images)
     }
 
+    /// Bilder gehören zur letzten Frage und gehen nur an ein Modell, das sie versteht.
     /// `personal: false` nur, wenn weder Prompt noch Verlauf persönliche Daten enthalten. Dann darf auch eine nicht freigegebene Cloud antworten.
     func answer(question: String, system: String, messages: [ChatTurn], maxTokens: Int, personal: Bool,
                 confirm: @escaping @MainActor (String) async -> Bool,
-                onStep: @escaping @MainActor (String) -> Void) -> AsyncThrowingStream<String, Error> {
+                onStep: @escaping @MainActor (String) -> Void, images: [URL] = []) -> AsyncThrowingStream<String, Error> {
         lastSources = []
         lastProblem = nil
         answerNumber += 1
@@ -175,17 +173,22 @@ final class Extensions: ExtensionsProtocol {
         let task = Task {
             do {
                 var hits: [WebHit] = [], notes: [String] = []
+                hits = try await pages(in: question, notes: &notes, onStep: onStep)
                 let choice = offered()
-                if !choice.isEmpty {
+                // Nannte der Nutzer eine Adresse oder ein Bild, geht es darum und nicht um eine Suche
+                if hits.isEmpty, images.isEmpty, !choice.isEmpty {
+                    let before = notes
                     (hits, notes) = try await gather(choice, question: question, personal: personal, confirm: confirm, onStep: onStep)
-                    try Task.checkCancellation()
-                    if number == answerNumber { publish(hits) }
+                    notes = before + notes
                 }
-                let limits = limits(personal: personal)
+                try Task.checkCancellation()
+                if number == answerNumber { publish(hits) }
+                // Ein kurzer Zuruf ohne Material braucht kein großes Modell
+                let short = question.count <= 30 && hits.isEmpty && notes.isEmpty && skill == nil
+                let task: BrainTask = !images.isEmpty ? .vision : short ? .quick : .chat
+                let limits = limits(task: task, personal: personal)
                 let final = Self.final(question: question, system: system, messages: messages, skill: skill, hits: hits, notes: notes, limits: limits)
-                let answer = personal
-                    ? brain.streamPersonal(system: final.system, messages: final.messages, maxTokens: maxTokens)
-                    : brain.stream(system: final.system, messages: final.messages, maxTokens: maxTokens)
+                let answer = brain.run(BrainRequest(task: task, system: final.system, messages: final.messages, images: images, maxTokens: maxTokens, personal: personal))
                 for try await text in answer { continuation.yield(text) }
                 try Task.checkCancellation()
                 continuation.finish()
@@ -215,9 +218,8 @@ final class Extensions: ExtensionsProtocol {
             let prompt = choice.prompt(question: question, tried: tried)
             let output: String
             do {
-                output = personal
-                    ? try await brain.completePersonal(system: choice.system, prompt: prompt, maxTokens: 200)
-                    : try await brain.complete(system: choice.system, prompt: prompt, maxTokens: 200)
+                output = try await brain.finish(BrainRequest(task: .quick, system: choice.system, messages: [ChatTurn(role: .user, text: prompt)],
+                                                             maxTokens: 200, personal: personal))
             } catch {
                 // Ohne brauchbare Entscheidung geht es ohne Werkzeug weiter, ein Abbruch bleibt ein Abbruch
                 if error is CancellationError || error as? BrainError == .background || Task.isCancelled { throw error }
@@ -267,6 +269,23 @@ final class Extensions: ExtensionsProtocol {
         return (hits, notes)
     }
 
+    /// Liest die Seiten, deren Adresse in der Frage steht.
+    private func pages(in question: String, notes: inout [String], onStep: @MainActor (String) -> Void) async throws -> [WebHit] {
+        guard isInstalled(WebPage.toolID), NetGate.shared.allowed else { return [] }
+        var hits: [WebHit] = []
+        for url in WebPage.addresses(in: question) {
+            let host = url.host ?? "Webseite"
+            onStep("Lese \(host)")
+            do { hits.append(try await WebPage.read(url)) } catch {
+                let problem = ExtensionError.from(error)
+                if problem is CancellationError || Task.isCancelled { throw CancellationError() }
+                lastProblem = "\(host): \(problem.localizedDescription)"
+                notes.append("Die Seite \(host) ließ sich nicht lesen.")
+            }
+        }
+        return hits
+    }
+
     private func search(_ tool: WebTool, _ query: String) async throws -> [WebHit] {
         let secret = key(tool.rawValue)
         guard tool == .wikipedia || secret != nil else { throw ExtensionError.keyMissing }
@@ -299,10 +318,8 @@ final class Extensions: ExtensionsProtocol {
 
     struct Limits: Equatable { var skill: Int; var results: Int }
 
-    private func limits(personal: Bool) -> Limits {
-        // Bei gesperrter Cloud antwortet ein Modell auf dem Gerät, vielleicht das kleine von Apple
-        if personal, !brain.mayUsePersonalData { return Limits(skill: 2000, results: 2500) }
-        switch brain.activeSource {
+    private func limits(task: BrainTask, personal: Bool) -> Limits {
+        switch brain.expected(for: task, personal: personal) {
         case .cloud: return Limits(skill: 12_000, results: 12_000)
         case .local: return Limits(skill: 4000, results: 6000)
         case .apple, nil: return Limits(skill: 2000, results: 2500)

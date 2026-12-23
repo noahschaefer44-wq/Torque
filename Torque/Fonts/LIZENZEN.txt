@@ -1,0 +1,3 @@
+Saira, Copyright The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
+Departure Mono, Copyright Helena Zhang (https://github.com/rektdeckard/departure-mono)
+Beide unter der SIL Open Font License 1.1, https://openfontlicense.org
