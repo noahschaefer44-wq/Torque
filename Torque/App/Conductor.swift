@@ -40,11 +40,14 @@ enum Module: String, CaseIterable, Identifiable {
     let kit = OfflineKit()
     let nudges = Nudges()
     let packs: Packs
+    let importer: Importer
+    let backup: Backup
     let talk = Talk()
     let meet = KnowMe()
     var meeting = false              // Kennenlernen offen
     var touring = false              // Führung läuft
     var greeting = false             // Begrüßung beim Öffnen
+    var sheet: String?               // nur für Bildschirmfotos: offene Seite des Pults
     var unlocked = false
     var writingDossier = false
     var dossier: Dossier = Store.load("dossier", Dossier()) { didSet { Store.save("dossier", dossier) } }
@@ -82,6 +85,7 @@ enum Module: String, CaseIterable, Identifiable {
     var polishing: UUID?             // Eintrag, den die KI gerade ordnet
     var focusEnd: Date?
     var focusLength: TimeInterval = 1500
+    var outgoing: MailDraft?         // wartet auf Tippen auf Senden
     var buckets: [String: MailBucket] = [:]
     var script: ShellTask?           // Skript der KI für Linux
     var step: String?                // was gerade nachgeschlagen wird
@@ -97,6 +101,8 @@ enum Module: String, CaseIterable, Identifiable {
         sync = Sync(account: account, journal: journal, memory: memory, chats: chats, habits: habits, documents: documents)
         extensions = Extensions(brain: brain)
         packs = Packs(brain: brain)
+        importer = Importer(chats: chats, journal: journal, memory: memory)
+        backup = Backup(chats: chats, journal: journal, memory: memory, habits: habits, documents: documents, kit: kit)
         let d = UserDefaults.standard
         theme = Theme(rawValue: d.string(forKey: "theme") ?? "") ?? .bernstein
         rig = Store.load("rig", Rig())
@@ -117,6 +123,14 @@ enum Module: String, CaseIterable, Identifiable {
         page = Module(rawValue: rig.startPage).flatMap { $0.isPage ? $0 : nil } ?? .home
         nudges.text = { Watt.nudge(kind: $0, subject: $1, bite: $2) }
         applyRig(); wireTalk()
+        backup.onSettings = { [weak self] in
+            guard let self else { return }
+            let d = UserDefaults.standard
+            self.rig = Store.load("rig", Rig()); self.persona = Store.load("persona", Persona()); self.dossier = Store.load("dossier", Dossier())
+            self.nick = d.string(forKey: "nick") ?? self.nick
+            if let t = Theme(rawValue: d.string(forKey: "theme") ?? "") { self.theme = t }
+        }
+        watchTransfer()
         sync.onSettings = { [weak self] new in
             guard let self else { return }
             if self.nick != new.nick { self.nick = new.nick }
@@ -124,6 +138,10 @@ enum Module: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Läuft ein Abgleich, fließen Lichtpunkte in den Kern.
+    private func watchTransfer() {
+        withObservationTracking { driver.flowing = sync.transfer != nil } onChange: { [weak self] in Task { @MainActor in self?.watchTransfer() } }
+    }
     /// Farbe des Augenblicks: Notfall vor Fokus vor Nacht vor der gewählten Frequenz.
     var palette: Palette {
         let hour = Calendar.current.component(.hour, from: Date())
@@ -186,7 +204,10 @@ enum Module: String, CaseIterable, Identifiable {
                              ChatMessage(role: .assistant, text: "Rechnerisch ja. Praktisch kenne ich dich. Ich zähle lieber nach, bevor du es tust.", cards: [.code(language: "python", source: "tage = lade(\"training\")\nprint(auswerten(tage))", output: nil), .chart(title: "Trainings je Woche", unit: "Einheiten", labels: ["KW 48", "49", "50", "51", "52"], values: [2, 3, 1, 4, 3], line: false)], pose: .smirk)]
         }
         if m == .habits { habits.save(Habit(title: "Klettern", symbol: "figure.climbing", kind: .training, weekdays: [1, 3, 5])) }
-        if m == .focus { startFocus(minutes: 25) } else { open(m) }
+        if m == .mail { mail.preview() }
+        if m == .memory { _ = memory.merge([("Klettern", ["Jonas", "Dienstag"]), ("Jonas", ["Halle"]), ("Halle", []), ("Dienstag", []), ("Ausbildung", ["Prüfung", "Berichtsheft"]), ("Prüfung", ["Lernen"]), ("Berichtsheft", []), ("Lernen", ["Dienstag"])].map { MemoryDraft(title: $0.0, kind: .topic, text: "Beispiel", links: $0.1) }, source: "Beispiel") }
+        if m == .focus { focusEnd = Date().addingTimeInterval(1080); deep = .focus; applyTheme() } else { open(m) }
+        if let page = UserDefaults.standard.string(forKey: "sheet") { sheet = page }
     }
     #endif
 
@@ -232,7 +253,7 @@ enum Module: String, CaseIterable, Identifiable {
     }
 
     func becameInactive() {
-        unlocked = false
+        unlocked = false; Rounds.plan()
         motion.stopDeviceMotionUpdates(); linux.pause()
         // Aufnahme sichern statt verlieren
         if recording { finishJournal() } else if state == .listening { listener.cancel(); state = .idle }

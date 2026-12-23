@@ -136,3 +136,129 @@ final class SyncTests: XCTestCase {
         a.graph = MemoryGraph(); a.sync(server, 1e9 + 4); a.sync(server, 1e9 + 5); XCTAssertEqual(a.graph.nodes.count, 2)
     }
 }
+
+/// Serien und Einstellungen: Konflikte, Abschalten einzelner Arten, Konvergenz.
+final class SyncConflictTests: XCTestCase {
+    let k = SyncKey(.habit, UUID()), look = SyncKey(.settings, UUID())
+    func m(_ h: String?, _ t: Double) -> SyncMark { SyncMark(hash: h, modified: t) }
+    /// Beide Seiten kennen „a“, lokal steht jetzt „b“.
+    func edited(_ key: SyncKey) -> SyncLedger {
+        var l = SyncLedger(); _ = l.receive(key, m("a", 1)); _ = l.note([key: "b"], age: [:], now: 5); return l
+    }
+
+    func testBothEditedIsHeldUntilAnswered() {
+        for key in [k, look] {
+            var l = edited(key)
+            XCTAssertFalse(l.clashes(key, m("a", 1))); XCTAssertTrue(l.clashes(key, m("c", 9)))
+            l.hold(key, m("c", 9), content: Data([1])); XCTAssertTrue(l.pending.isEmpty); XCTAssertEqual(l.conflicts.count, 1)
+            _ = l.note([key: "b2"], age: [:], now: 10); XCTAssertTrue(l.pending.isEmpty); XCTAssertTrue(l.clashes(key, m("d", 11)))
+            var mine = l; mine.settle(key, m("c", 9), hash: "b2", now: 3); XCTAssertEqual(mine.pending.map(\.mark.hash), ["b2"]); XCTAssertGreaterThan(mine.pending[0].mark.modified, 10)
+            l.settle(key, m("c", 9), hash: "c", now: 12); XCTAssertTrue(l.pending.isEmpty); XCTAssertTrue(l.conflicts.isEmpty)
+        }
+    }
+    func testNoQuestionWithoutTwoEdits() {
+        var l = SyncLedger(); _ = l.receive(k, m("a", 1)); XCTAssertFalse(l.clashes(k, m("c", 2)))       // nur drüben geändert
+        l = edited(k); XCTAssertFalse(l.clashes(k, m("b", 9)))                                           // beide gleich
+        l = edited(k); let mark = l.pending[0].mark; l.sending(k, mark); _ = l.note([k: "z"], age: [:], now: 7)
+        XCTAssertFalse(l.clashes(k, mark)); XCTAssertTrue(l.clashes(k, m("c", 9)))                       // eigener Upload ohne Antwort
+        let j = SyncKey(.journal, UUID()); XCTAssertFalse(edited(j).clashes(j, m("c", 9)))
+        l = SyncLedger(); _ = l.note([look: "neu"], age: [look: 0], now: 5); XCTAssertFalse(l.clashes(look, m("alt", 1))); XCTAssertTrue(l.receive(look, m("alt", 1)))
+    }
+    func testDeletionAgainstEditAsksAndDeletingAnswers() {
+        var l = edited(k); XCTAssertTrue(l.clashes(k, m(nil, 9))); l.hold(k, m(nil, 9), content: Data())
+        l.settle(k, m(nil, 9), hash: nil, now: 10); XCTAssertTrue(l.pending.isEmpty)
+        l = edited(k); l.hold(k, m("c", 9), content: Data()); l.delete(k, now: 1); XCTAssertTrue(l.conflicts.isEmpty); XCTAssertEqual(l.pending.count, 1); XCTAssertNil(l.pending[0].mark.hash)
+        l = edited(k); l.hold(k, m("c", 9), content: Data()); _ = l.note([k: "c"], age: [:], now: 10); XCTAssertTrue(l.conflicts.isEmpty); XCTAssertTrue(l.pending.isEmpty)
+    }
+    func testForgetIsNoDeletion() {
+        let j = SyncKey(.journal, UUID())
+        var l = SyncLedger(); _ = l.receive(j, m("a", 1)); _ = l.receive(k, m("h", 1)); l.cursor = 8
+        XCTAssertTrue(l.forget(.journal)); XCTAssertFalse(l.forget(.journal))
+        XCTAssertFalse(l.note([k: "h"], age: [:], now: 2)); XCTAssertEqual(l.cursor, 8); XCTAssertTrue(l.pending.isEmpty)
+        l.delete(j, now: 3); XCTAssertTrue(l.pending.isEmpty)
+        // Wieder an: gleicher Inhalt ist sofort einig, fremder Neuzugang kommt an.
+        _ = l.note([k: "h", j: "a"], age: [:], now: 4); XCTAssertFalse(l.receive(j, m("a", 1))); XCTAssertTrue(l.pending.isEmpty)
+        XCTAssertTrue(l.receive(SyncKey(.journal, UUID()), m("n", 2)))
+        l = SyncLedger(); _ = l.receive(look, m("a", 1)); l.forget(.settings); _ = l.note([look: "b"], age: [look: 0], now: 5); XCTAssertTrue(l.clashes(look, m("c", 9)))
+    }
+    func testSelectFetchesNewKindsFromStart() {
+        var l = SyncLedger(); XCTAssertTrue(l.select([.habit])); _ = l.receive(k, m("a", 1)); l.cursor = 9
+        XCTAssertFalse(l.select([.habit])); XCTAssertEqual(l.cursor, 9)
+        l.select([.habit, .journal]); XCTAssertEqual(l.cursor, 0); XCTAssertTrue(l.hasRemote); l.cursor = 9
+        l.select([.journal]); XCTAssertEqual(l.cursor, 9); XCTAssertNil(l.mark(k)); l.reset(owner: "y"); XCTAssertFalse(l.select([.journal])); XCTAssertFalse(l.hasRemote)
+    }
+    func testOldLedgerFileStaysReadable() throws {
+        let old = #"{"owner":"x","cursor":7,"version":2,"local":{},"remote":{}}"#
+        let l = try JSONDecoder().decode(SyncLedger.self, from: Data(old.utf8)); XCTAssertEqual(l.start, 7); XCTAssertTrue(l.conflicts.isEmpty)
+        var h = edited(k); h.hold(k, m("c", 9), content: Data([7])); XCTAssertEqual(try JSONDecoder().decode(SyncLedger.self, from: JSONEncoder().encode(h)), h)
+    }
+    func testQRContentIsAccepted() {
+        let d = Data((0..<32).map { UInt8($0) }), link = RecoveryCode.link(for: d)
+        XCTAssertTrue(link.hasPrefix("torque-key:")); XCTAssertEqual(RecoveryCode.key(from: link), d); XCTAssertEqual(RecoveryCode.key(from: " \n" + link.uppercased()), d)
+        XCTAssertNil(RecoveryCode.key(from: "torque-key:")); XCTAssertNil(RecoveryCode.key(from: "http://" + link))
+    }
+
+    struct Item: Codable, Equatable { var title: String; var done: Set<Int>; var hash: String { title + done.sorted().description } }
+    final class Server { var rows: [SyncKey: (seq: Int64, mark: SyncMark, item: Item?)] = [:]; var seq: Int64 = 0; var writes = 0 }
+    struct Device {
+        var items: [SyncKey: Item] = [:], ledger = SyncLedger(), on = true, skew = 0.0
+        init(skew: Double = 0) { self.skew = skew; ledger.select([.habit]) }
+        mutating func set(on new: Bool) { guard new != on else { return }; on = new; ledger.select(on ? [.habit] : []) }
+        mutating func note(_ now: Double) { _ = ledger.note(on ? items.mapValues(\.hash) : [:], age: items.mapValues { _ in 1 }, now: now + skew) }
+        mutating func answer(_ mine: Bool, _ now: Double) {
+            for c in ledger.conflicts {
+                let theirs = try! JSONDecoder().decode(Item?.self, from: c.held.content), old = items[c.key]
+                var pick = mine ? old : theirs
+                if let old, let theirs { pick?.done = old.done.union(theirs.done) }
+                items[c.key] = pick; ledger.settle(c.key, c.held.mark, hash: pick?.hash, now: now + skew)
+            }
+        }
+        mutating func sync(_ s: Server, _ now: Double, flaky: Bool = false) {
+            guard on else { return }
+            note(now)
+            for r in s.rows.filter({ $0.value.seq > ledger.cursor }).sorted(by: { $0.value.seq < $1.value.seq }) {
+                ledger.cursor = r.value.seq
+                if ledger.clashes(r.key, r.value.mark) {
+                    if var both = items[r.key], let theirs = r.value.item, both.title == theirs.title {
+                        both.done.formUnion(theirs.done); items[r.key] = both
+                        ledger.settle(r.key, r.value.mark, hash: both.hash, now: now + skew)
+                    } else { ledger.hold(r.key, r.value.mark, content: try! JSONEncoder().encode(r.value.item)) }
+                } else if ledger.receive(r.key, r.value.mark) { items[r.key] = r.value.item }
+            }
+            note(now)
+            for p in ledger.pending {
+                ledger.sending(p.key, p.mark)
+                if flaky && Bool.random() { continue }
+                s.seq += 1; s.writes += 1; s.rows[p.key] = (s.seq, p.mark, p.mark.hash == nil ? nil : items[p.key])
+                if !flaky || Bool.random() { ledger.pushed(p.key, p.mark) }
+            }
+        }
+    }
+    func testDevicesConvergeWithConflictsAndSwitching() {
+        for _ in 0..<150 {
+            let server = Server(); var now = 1000.0, ticked: [SyncKey: Set<Int>] = [:], deleted = Set<SyncKey>()
+            var d = [Device(), Device(skew: -300), Device(skew: 200)]
+            for step in 0..<60 {
+                now += 10
+                let i = Int.random(in: 0..<3), key = d[i].items.keys.randomElement()
+                switch Int.random(in: 0..<10) {
+                case 0: d[i].items[SyncKey(.habit, UUID())] = Item(title: "S\(step)", done: [])
+                case 1, 2, 3: if let key { d[i].items[key]!.done.insert(step); ticked[key, default: []].insert(step) }
+                case 4: if let key { d[i].items[key]!.title = "N\(step)" }
+                case 5: if let key, Bool.random() { d[i].items[key] = nil; d[i].ledger.delete(key, now: now + d[i].skew); deleted.insert(key) }
+                case 6: d[i].set(on: !d[i].on)
+                case 7: d[i].answer(Bool.random(), now)
+                default: d[i].sync(server, now, flaky: Int.random(in: 0..<3) == 0)
+                }
+            }
+            for i in 0..<3 { d[i].set(on: true) }
+            for _ in 0..<12 { for i in 0..<3 { now += 10; d[i].sync(server, now); d[i].answer(Bool.random(), now); d[i].sync(server, now) } }
+            let writes = server.writes
+            for i in 0..<3 { now += 10; d[i].sync(server, now); XCTAssertTrue(d[i].ledger.conflicts.isEmpty) }
+            XCTAssertEqual(server.writes, writes, "Sync kommt nicht zur Ruhe")
+            for x in d { XCTAssertEqual(x.items, d[0].items); XCTAssertEqual(x.items.count, server.rows.values.filter { $0.mark.hash != nil }.count) }
+            // Kein erledigter Tag geht verloren, solange die Serie nie gelöscht wurde.
+            for (key, days) in ticked where !deleted.contains(key) { XCTAssertTrue(d[0].items[key]?.done.isSuperset(of: days) ?? false) }
+        }
+    }
+}

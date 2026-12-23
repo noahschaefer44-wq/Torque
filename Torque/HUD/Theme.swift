@@ -47,6 +47,7 @@ struct Rig: Codable, Equatable {
     var greet = true
     var birthday = ""                 // MM-TT, damit Watt daran denkt
     /// Was Watt ohne Nachfrage darf. Mails senden und Löschen gibt es bewusst nicht.
+    var maySort = true                // Post von selbst einordnen
     var mayRemind = true, mayPlan = true, mayScript = true
     init() {}
     /// Fehlende Felder aus älteren Fassungen behalten ihren Standard.
@@ -57,7 +58,7 @@ struct Rig: Codable, Equatable {
         get(.look, &look); get(.nightRed, &nightRed); get(.focusWhite, &focusWhite); get(.emergencyRed, &emergencyRed)
         get(.clicks, &clicks); get(.intro, &intro); get(.watt, &watt); get(.lines, &lines); get(.weather, &weather); get(.startPage, &startPage)
         get(.tubeCurve, &tubeCurve); get(.tubeText, &tubeText); get(.icon, &icon); get(.lock, &lock); get(.greet, &greet); get(.birthday, &birthday)
-        get(.mayRemind, &mayRemind); get(.mayPlan, &mayPlan); get(.mayScript, &mayScript)
+        get(.maySort, &maySort); get(.mayRemind, &mayRemind); get(.mayPlan, &mayPlan); get(.mayScript, &mayScript)
     }
 }
 enum Store {

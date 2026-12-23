@@ -102,7 +102,7 @@ struct MailBody: Sendable {
     func signOut()
     func refresh() async throws
     func body(of thread: MailThread) async throws -> MailBody
-    /// Legt NUR einen Entwurf an. Es gibt bewusst keine Sende-Funktion.
+    /// Legt nur einen Entwurf an. Senden geht allein über `Mail.send` mit einem `SendTap` aus der Oberfläche.
     func createDraft(replyingTo body: MailBody, text: String) async throws
 }
 

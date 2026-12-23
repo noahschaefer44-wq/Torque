@@ -45,10 +45,11 @@ jobs:
           shot start 20
           # Läuft sie überhaupt? Sonst sofort Protokolle sichern und aufhören.
           if ! xcrun simctl spawn $ID launchctl list | grep -q app.torque.assistant; then protokoll; echo "Torque läuft nicht"; exit 1; fi
-          for m in home day chat terminal mail journal memory focus documents habits offline system voice; do shot $m 10 -welcomed YES -show $m; done
-          shot chatleer 10 -welcomed YES -show chat -empty YES
+          for m in home day chat terminal mail journal memory focus documents habits offline system voice; do shot $m 20 -welcomed YES -show $m; done
+          shot chatleer 18 -welcomed YES -show chat -empty YES
+          for s in profile data look watt packs links; do shot pult_$s 20 -welcomed YES -show system -sheet $s; done
           shot linux 30 -welcomed YES -show terminal
-          shot gruss 3 -welcomed YES
+          shot gruss 5 -welcomed YES -nick Noah
           protokoll
       - uses: actions/upload-artifact@v4
         if: always()

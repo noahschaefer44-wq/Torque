@@ -63,8 +63,25 @@ extension Conductor {
             guard let json = TextTools.firstJSON(in: out), let hits = try? JSONDecoder().decode([Hit].self, from: Data(json.utf8)) else { throw Problem("Das Sortieren hat nicht geklappt. Versuch es noch einmal.") }
             var map: [String: MailBucket] = [:]
             for h in hits where list.indices.contains(h.n - 1) { map[list[h.n - 1].id] = MailBucket(rawValue: h.k) }
-            withAnimation(.torque) { buckets = map }
+            withAnimation(.torque) { buckets.merge(map) { $1 } }
+            await fileAway()
         }
+    }
+
+    /// Beim Öffnen der Post: ordnet Neues ein, ohne den Nutzer aufzuhalten. Unwichtige Absender bekommen eine Regel, die er sehen und löschen kann.
+    func sortMailQuietly() {
+        let fresh = mail.threads.filter { $0.unread && buckets[$0.id] == nil }
+        guard rig.maySort, fresh.count > 2, brain.canAnswerPersonal, state == .idle else { return }
+        sortMail()
+    }
+    private func fileAway() async {
+        guard rig.maySort else { return }
+        let waiting = Set(mail.waiting.map(\.id))
+        var new = false
+        for t in mail.threads where buckets[t.id] == .skip && !waiting.contains(t.id) && !t.fromAddress.isEmpty {
+            if !mail.rules.contains(where: { $0.sender.lowercased() == t.fromAddress.lowercased() }) { new = mail.addRule(sender: t.fromAddress, folder: "Kann warten") || new }
+        }
+        if new, let n = try? await mail.autoSort(), n > 0 { say(n == 1 ? "Eine Mail weggeräumt." : "\(n) Mails weggeräumt.") }
     }
 
     // MARK: Abendfrage

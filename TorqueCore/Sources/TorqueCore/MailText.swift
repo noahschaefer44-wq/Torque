@@ -44,10 +44,11 @@ public enum MailText {
     // MARK: Text aus MIME
 
     /// Klartext der Nachricht. Anhänge zählen nicht, HTML nur, wenn es keinen Klartext gibt.
-    public static func plainText(from part: MailPart) -> String {
+    /// `truncated`: Die Mail ist nur ihr Anfang, offene Stil- und Skriptblöcke reichen dann bis zum Ende.
+    public static func plainText(from part: MailPart, truncated: Bool = false) -> String {
         var plain: [String] = [], html: [String] = []
         collect(part, &plain, &html, depth: 0)
-        let text = plain.isEmpty ? html.map(self.text(fromHTML:)).joined(separator: "\n\n") : plain.joined(separator: "\n\n")
+        let text = plain.isEmpty ? html.map { self.text(fromHTML: $0, truncated: truncated) }.joined(separator: "\n\n") : plain.joined(separator: "\n\n")
         return tidy(text)
     }
 
@@ -69,8 +70,19 @@ public enum MailText {
     /// Gmail liefert meist UTF-8, auch wenn die Kopfzeile etwas anderes sagt.
     private static func decode(_ d: Data, charset: String) -> String {
         if let s = String(data: d, encoding: .utf8) { return s }
-        let encoding: String.Encoding = charset.lowercased() == "iso-8859-1" ? .isoLatin1 : .windowsCP1252
-        return String(data: d, encoding: encoding) ?? String(decoding: d, as: UTF8.self)
+        // Am Ende abgeschnittenes Zeichen
+        for n in 1...3 where d.count > n { if let s = String(data: d.dropLast(n), encoding: .utf8), !s.utf8.allSatisfy({ $0 < 128 }) { return s } }
+        switch charset.lowercased() {
+        case "iso-8859-1", "latin1": return String(data: d, encoding: .isoLatin1) ?? ""
+        case "iso-8859-15", "latin9", "latin-9":
+            // Wie Latin-1, nur acht Zeichen sind anders.
+            let changed: [UInt8: Character] = [0xa4: "€", 0xa6: "Š", 0xa8: "š", 0xb4: "Ž", 0xb8: "ž", 0xbc: "Œ", 0xbd: "œ", 0xbe: "Ÿ"]
+            return String(String.UnicodeScalarView(d.flatMap { b in changed[b].map { Array($0.unicodeScalars) } ?? [Unicode.Scalar(b)] }))
+        case "", "windows-1252", "cp1252", "us-ascii":
+            // Unbelegte Bytes lassen die ganze Umwandlung scheitern, Latin-1 kann alle.
+            return String(data: d, encoding: .windowsCP1252) ?? String(data: d, encoding: .isoLatin1) ?? ""
+        default: return String(decoding: d, as: UTF8.self)
+        }
     }
 
     private static func tidy(_ s: String) -> String {
@@ -88,7 +100,7 @@ public enum MailText {
 
     // MARK: HTML
 
-    public static func text(fromHTML html: String) -> String {
+    public static func text(fromHTML html: String, truncated: Bool = false) -> String {
         let s = Array(html.unicodeScalars)
         var out = String.UnicodeScalarView()
         var i = 0
@@ -119,7 +131,7 @@ public enum MailText {
                 i = j + 1
                 if dropped.contains(name), !closing {
                     // Unvollständiges HTML: ohne Endtag nur das Tag selbst weglassen.
-                    if let end = find("</" + name, from: i) { i = end } else { dropped.remove(name) }
+                    if let end = find("</" + name, from: i) { i = end } else if truncated { i = s.count } else { dropped.remove(name) }
                 } else if breaking.contains(name) {
                     out.append("\n")
                     if name == "li", !closing { out.append(contentsOf: "- ".unicodeScalars) }
@@ -239,36 +251,6 @@ public enum MailText {
 
     /// Vollständige RFC-822-Antwort. Absender und Datum ergänzt Gmail.
     public static func reply(to: String, subject: String, text: String, inReplyTo: String, references: String) throws -> Data {
-        let recipients = addresses(to)
-        guard !recipients.isEmpty else { throw ReplyError.noRecipient }
-        let toLine = recipients.map { r -> String in
-            guard !r.name.isEmpty else { return r.address }
-            let encoded = encodeHeader(r.name)
-            if encoded != r.name { return encoded + " <" + r.address + ">" }
-            let escaped = r.name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-            return "\"" + escaped + "\" <" + r.address + ">"
-        }.joined(separator: ",\r\n ")
-
-        var title = headerSafe(decodeHeader(subject))
-        if !title.lowercased().hasPrefix("re:"), !title.lowercased().hasPrefix("aw:") { title = title.isEmpty ? "Re:" : "Re: " + title }
-
-        var lines = ["To: " + toLine, "Subject: " + encodeHeader(title)]
-        let parent = messageIDs(inReplyTo).first
-        if let parent { lines.append("In-Reply-To: " + parent) }
-        var chain = messageIDs(references).filter { $0 != parent }
-        if let parent { chain.append(parent) }
-        // Lange Verläufe kürzen: Anfang und die letzten reichen für die Zuordnung.
-        if chain.count > 20 { chain = [chain[0]] + chain.suffix(19) }
-        if !chain.isEmpty { lines.append("References: " + chain.joined(separator: "\r\n ")) }
-        lines += ["MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", ""]
-
-        let body = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-            .replacingOccurrences(of: "\n", with: "\r\n")
-        lines.append(Data(body.utf8).base64EncodedString(options: [.lineLength76Characters, .endLineWithCarriageReturn, .endLineWithLineFeed]))
-        return Data((lines.joined(separator: "\r\n") + "\r\n").utf8)
-    }
-
-    private static func messageIDs(_ s: String) -> [String] {
-        s.matches(of: #/<[!-~&&[^<>]]+>/#).map { String($0.0) }
+        try compose(to: to, subject: replySubject(subject), text: text, inReplyTo: inReplyTo, references: references)
     }
 }

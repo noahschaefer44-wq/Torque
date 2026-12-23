@@ -100,7 +100,7 @@ private struct HabitRow: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
                 Text("\(streak)").font(.wide(40)).monospacedDigit().foregroundStyle(streak > 0 ? c.accent : Ink.muted).contentTransition(.numericText()).frame(minWidth: 52, alignment: .leading)
-                VStack(alignment: .leading, spacing: 1) { Text(habit.title).font(.ui(18, .medium)).foregroundStyle(Ink.primary); Text(streak == 1 ? "Mal in Folge" : "Male in Folge").font(.small).foregroundStyle(Ink.secondary) }
+                VStack(alignment: .leading, spacing: 1) { Text(habit.title).font(.ui(18, .medium)).foregroundStyle(Ink.primary); Text(streak == 0 ? "Noch keine Serie" : streak == 1 ? "Mal in Folge" : "Male in Folge").font(.small).foregroundStyle(Ink.secondary) }
                 Spacer()
                 Button { withAnimation(.torque) { c.habits.toggle(habit.id, on: now) }; if !today { c.driver.pulse(1); c.sounds.play(.done) } } label: {
                     Image(systemName: today ? "checkmark" : habit.symbol).font(.system(size: 20, weight: .semibold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(today ? Ink.onLight : Ink.primary)

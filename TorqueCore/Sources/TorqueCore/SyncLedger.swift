@@ -1,6 +1,6 @@
 import Foundation
 
-public enum SyncKind: String, Codable, Sendable { case journal, memory, settings, chat, habit, document }
+public enum SyncKind: String, Codable, CaseIterable, Sendable { case journal, memory, settings, chat, habit, document }
 
 public struct SyncKey: Hashable, Codable, Comparable, Sendable {
     public var kind: SyncKind; public var id: UUID
@@ -18,8 +18,11 @@ public struct SyncMark: Codable, Equatable, Sendable {
     }
 }
 
+/// Fremde Fassung, die auf eine Antwort wartet.
+public struct SyncHeld: Codable, Equatable, Sendable { public var mark: SyncMark; public var content: Data }
+
 /// Merkt sich je Datensatz die Fassung auf dem Gerät und die zuletzt bekannte auf dem Server.
-/// Was sich unterscheidet, muss hochgeladen werden. Enthält nur Prüfsummen, keine Inhalte.
+/// Was sich unterscheidet, muss hochgeladen werden. Enthält nur Prüfsummen, bei offenen Konflikten auch die fremde Fassung.
 public struct SyncLedger: Codable, Equatable, Sendable {
     /// Konto, zu dem die Daten auf dem Gerät gehören.
     public var owner: String?
@@ -33,6 +36,11 @@ public struct SyncLedger: Codable, Equatable, Sendable {
     public var start: Int64 { version == 2 ? cursor : 0 }
     private var local: [String: SyncMark] = [:]
     private var remote: [String: SyncMark] = [:]
+    // Optional, damit ältere Merkzettel lesbar bleiben.
+    private var held: [String: SyncHeld]?
+    private var sent: [String: SyncMark]?
+    private var forgotten: Set<SyncKind>?
+    private var chosen: Set<SyncKind>?
 
     public init() {}
 
@@ -55,6 +63,7 @@ public struct SyncLedger: Codable, Equatable, Sendable {
             names.insert(n)
             guard let old = local[n] else { local[n] = SyncMark(hash: hash, modified: min(age[key] ?? now, now)); continue }
             if old.hash != hash { local[n] = SyncMark(hash: hash, modified: max(now, old.modified + 0.001)) }
+            if held?[n]?.mark.hash == hash { held?[n] = nil }
         }
         var lost = false
         for (n, mark) in local where mark.hash != nil && !names.contains(n) {
@@ -62,6 +71,7 @@ public struct SyncLedger: Codable, Equatable, Sendable {
             // Nur holen, was der Server überhaupt haben kann.
             if remote[n]?.hash != nil { lost = true }
             remote[n] = nil
+            held?[n] = nil
         }
         if lost { cursor = 0 }
         return lost
@@ -72,12 +82,75 @@ public struct SyncLedger: Codable, Equatable, Sendable {
         let n = Self.name(key)
         guard local[n] != nil || remote[n] != nil else { return }
         local[n] = SyncMark(hash: nil, modified: max(now, max(local[n]?.modified ?? 0, remote[n]?.modified ?? 0) + 0.001))
+        // Löschen ist eine klare Antwort auf einen offenen Konflikt.
+        held?[n] = nil
+    }
+
+    // MARK: Konflikte
+
+    /// true: Beide Seiten haben sich seit dem letzten gemeinsamen Stand geändert. Vor `receive` prüfen. Nur für Serien und Einstellungen.
+    public func clashes(_ key: SyncKey, _ mark: SyncMark) -> Bool {
+        guard key.kind == .habit || key.kind == .settings else { return false }
+        let n = Self.name(key)
+        guard let mine = local[n], mine.hash != mark.hash else { return false }
+        if held?[n] != nil { return true }
+        // Eigener Upload, dessen Antwort verloren ging.
+        if sent?[n] == mark { return false }
+        guard let known = remote[n] else {
+            // Kein gemeinsamer Stand: Offene Löschungen und die Einstellungen eines neuen Geräts entscheidet das Alter.
+            return mine.hash != nil && (key.kind == .habit || forgotten?.contains(key.kind) == true)
+        }
+        return mark.hash != known.hash && mine.hash != known.hash
+    }
+
+    /// Lokale Fassung stehen lassen und nicht hochladen, bis `settle` kommt. `content` ist die fremde Fassung.
+    public mutating func hold(_ key: SyncKey, _ mark: SyncMark, content: Data) {
+        let n = Self.name(key)
+        remote[n] = mark
+        held = (held ?? [:]).merging([n: SyncHeld(mark: mark, content: content)]) { $1 }
+    }
+
+    public var conflicts: [(key: SyncKey, held: SyncHeld)] {
+        (held ?? [:]).compactMap { n, h in Self.key(n).map { ($0, h) } }.sorted { $0.key < $1.key }
+    }
+
+    /// Entschieden oder zusammengeführt. `hash` ist die Fassung, die jetzt auf dem Gerät liegt, nil = gelöscht.
+    public mutating func settle(_ key: SyncKey, _ theirs: SyncMark, hash: String?, now: Double) {
+        let n = Self.name(key), newest = max(theirs.modified, local[n]?.modified ?? 0)
+        remote[n] = theirs
+        held?[n] = nil
+        local[n] = hash == theirs.hash ? theirs : SyncMark(hash: hash, modified: max(now, newest + 0.001))
+    }
+
+    /// Nur diese Arten abgleichen. Neu dazugekommene werden einmal von vorn abgeholt. true, wenn sich etwas geändert hat.
+    @discardableResult public mutating func select(_ kinds: Set<SyncKind>) -> Bool {
+        guard kinds != chosen else { return false }
+        for kind in SyncKind.allCases where !kinds.contains(kind) { forget(kind) }
+        if !kinds.isSubset(of: chosen ?? []) { cursor = 0 }
+        chosen = kinds
+        return true
+    }
+
+    /// Es gab schon eine Kopie auf dem Server.
+    public var hasRemote: Bool { cursor > 0 || !remote.isEmpty }
+
+    /// Art abgeschaltet: Fassungen vergessen, ohne etwas als gelöscht zu melden. true, wenn es etwas zu vergessen gab.
+    @discardableResult public mutating func forget(_ kind: SyncKind) -> Bool {
+        let before = self
+        let other = { (n: String) in !n.hasPrefix(kind.rawValue + "/") }
+        local = local.filter { other($0.key) }
+        remote = remote.filter { other($0.key) }
+        held = held?.filter { other($0.key) }
+        sent = sent?.filter { other($0.key) }
+        if self != before { forgotten = (forgotten ?? []).union([kind]) }
+        return self != before
     }
 
     /// Fassung vom Server. true heißt: auf dem Gerät übernehmen (oder löschen, wenn `mark.hash` fehlt).
     public mutating func receive(_ key: SyncKey, _ mark: SyncMark) -> Bool {
         let n = Self.name(key)
         remote[n] = mark
+        held?[n] = nil
         guard let mine = local[n] else { local[n] = mark; return mark.hash != nil }
         if mine.hash == mark.hash { if mark.modified > mine.modified { local[n] = mark }; return false }
         guard mark.beats(mine) else { return false }
@@ -88,23 +161,33 @@ public struct SyncLedger: Codable, Equatable, Sendable {
     /// Was hochgeladen werden muss, mit der dabei gültigen Fassung.
     public var pending: [(key: SyncKey, mark: SyncMark)] {
         local.compactMap { n, mark in
-            guard mark.hash != remote[n]?.hash, mark.hash != nil || remote[n] != nil, let key = Self.key(n) else { return nil }
+            guard mark.hash != remote[n]?.hash, mark.hash != nil || remote[n] != nil, held?[n] == nil, let key = Self.key(n) else { return nil }
             return (key, mark)
         }.sorted { $0.key < $1.key }
     }
 
+    /// Vor dem Senden sichern, damit die eigene Fassung auch ohne Antwort wiedererkannt wird.
+    public mutating func sending(_ key: SyncKey, _ mark: SyncMark) { sent = (sent ?? [:]).merging([Self.name(key): mark]) { $1 } }
+
     /// Bestätigung für genau die gesendete Fassung. Spätere Änderungen bleiben offen.
-    public mutating func pushed(_ key: SyncKey, _ mark: SyncMark) { remote[Self.name(key)] = mark }
+    public mutating func pushed(_ key: SyncKey, _ mark: SyncMark) { remote[Self.name(key)] = mark; sent?[Self.name(key)] = nil }
 
     /// Neuer Abgleich von vorn, der beide Seiten zusammenführt. Offene Löschungen bleiben gemerkt.
     public mutating func restart() {
         cursor = 0
         remote = [:]
+        held = nil
+        sent = nil
         local = local.filter { $0.value.hash == nil }
     }
 
     /// Alles vergessen und die Daten einem anderen Konto zuordnen.
-    public mutating func reset(owner: String?) { self = SyncLedger(); self.owner = owner }
+    public mutating func reset(owner: String?) {
+        let chosen = chosen
+        self = SyncLedger()
+        self.owner = owner
+        self.chosen = chosen
+    }
 }
 
 // MARK: Gedächtnis
@@ -185,10 +268,16 @@ public enum RecoveryCode {
         return stride(from: 0, to: out.count, by: 5).map { String(out.dropFirst($0).prefix(5)) }.joined(separator: "-")
     }
 
-    /// Verzeiht Kleinschreibung, Trennzeichen und O/0, I/L/1. nil bei Tippfehlern.
+    /// Inhalt für den QR-Code. Enthält nur den Schlüssel, nicht das Konto.
+    public static func link(for key: Data) -> String { prefix + text(for: key) }
+    private static let prefix = "torque-key:"
+
+    /// Nimmt auch den Inhalt des QR-Codes. Verzeiht Kleinschreibung, Trennzeichen und O/0, I/L/1. nil bei Tippfehlern.
     public static func key(from text: String) -> Data? {
         var bytes: [UInt8] = [], buffer = 0, bits = 0, count = 0
-        for c in text.uppercased() where !c.isWhitespace && !"-–—_.".contains(c) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let code = trimmed.hasPrefix(prefix.uppercased()) ? String(trimmed.dropFirst(prefix.count)) : trimmed
+        for c in code where !c.isWhitespace && !"-–—_.".contains(c) {
             let d: Character = c == "O" ? "0" : c == "I" || c == "L" ? "1" : c
             guard let v = alphabet.firstIndex(of: d) else { return nil }
             buffer = (buffer << 5) | v; bits += 5; count += 1

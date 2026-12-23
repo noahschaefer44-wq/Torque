@@ -58,6 +58,8 @@ targets:
         NSLocalNetworkUsageDescription: Torque verbindet sich mit deinem eigenen KI-Server im Heimnetz.
         UIAppFonts: [Saira.ttf, DepartureMono.otf]
         NSSupportsLiveActivities: true
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [app.torque.rounds]
         CFBundleURLTypes:
           - CFBundleURLName: app.torque.auth
             CFBundleURLSchemes: [torque]

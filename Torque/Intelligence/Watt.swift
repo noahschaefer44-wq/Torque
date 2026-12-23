@@ -191,6 +191,12 @@ enum Watt {
             ["Abendmeldung. Und komm mir nicht mit „war okay“, das ist ein Rauschen und kein Funkspruch.", "Was war heute? Falls die Antwort „nichts“ lautet, will ich wenigstens Einzelheiten.",
              "Mein Logbuch will wissen, wofür du heute aufgestanden bist. Ich auch."],
         ]
+        case "reply": [
+            ["\(t) wartet auf eine Antwort von dir.", "\(t) hat dich etwas gefragt.", "Eine Frage von \(t) ist noch offen."],
+            ["\(t) hat gefragt, du hast geschwiegen. Zwei Sätze reichen.", "\(t) wartet noch. Ich habe einen Entwurf im Kopf.", "Offene Frage von \(t). Sie wird nicht kürzer."],
+            ["\(t) wartet. Totstellen gilt nicht als Antwort.", "\(t) funkt, du rauschst. Antworte mal.", "\(t) hat gefragt. Du hast geschaut, als wärst du ein Aquarium."],
+            ["\(t) wartet immer noch. Selbst mein Morsegerät ist gesprächiger als du.", "\(t) will eine Antwort. Ich tippe sie, du nickst. Mehr trau ich dir heute nicht zu.", "\(t) glaubt langsam, du bist verschollen. Beweis das Gegenteil."],
+        ]
         case "streak": [
             ["\(t) ist heute noch offen.", "Heute fehlt noch \(t), dann geht deine Serie weiter.", "Noch ist Zeit für \(t)."],
             ["\(t) fehlt noch. Der Tag hat noch ein paar Stunden.", "\(t) ist offen. Wäre schade um die Strichliste.", "Heute fehlt \(t). Die kurze Fassung zählt auch."],

@@ -15,22 +15,34 @@ Apple Health geht nur, wenn das Zertifikat die Berechtigung HealthKit hat. Sonst
 
 Bricht der Build mit „not acquired by Runner“ ab, hatte GitHub keinen freien Mac. Unter Actions neu starten.
 
-## Gmail verbinden
+## Post verbinden
 
-1. Auf https://console.cloud.google.com/auth/overview/personal mit dem Google-Konto anmelden, dessen Mails gelesen werden sollen, und ein neues Projekt anlegen.
-2. In dem Projekt die Gmail API einschalten.
+Am schnellsten mit einem app-spezifischen Passwort: für Gmail unter https://myaccount.google.com/apppasswords, für iCloud unter https://account.apple.com. In Torque unter Post das Postfach wählen und beides eintragen.
+
+Mit dem Google-Fenster:
+
+1. Auf https://console.cloud.google.com/auth/overview/personal ein Projekt anlegen und die Gmail API einschalten.
+2. Unter Zielgruppe die eigene Adresse als Testnutzer eintragen.
 3. Unter Clients einen Client vom Typ iOS anlegen. Bundle-ID: `app.torque.assistant`. Ändert dein Installationsprogramm die Bundle-ID, trag die geänderte ein.
-4. Die Client-ID in Torque unter Post einfügen und beide Berechtigungen anhaken.
+4. Die Client-ID in Torque unter Post einfügen.
 
-Torque liest Mails und speichert Entwürfe. Eine Funktion zum Senden gibt es nicht.
+Für fremde Nutzer verlangt Google eine Prüfung der App, weil `gmail.modify` ein eingeschränkter Zugriff ist. Torque sendet Mails nur nach Tippen auf „Senden“ und löscht nie endgültig.
 
 ## Konto und Server
 
 Anmeldung und Abgleich laufen über das Supabase-Projekt, das in `project.yml` eingetragen ist. Der Schlüssel dort ist öffentlich und darf im Repo stehen. Schema und Funktionen liegen in `supabase/`.
 
-Tagebuch, Gedächtnis, Gespräche, Serien und die Liste der Dokumente werden vor dem Hochladen auf dem iPhone verschlüsselt. Termine, Mails, Dateien, Notrufkarte und Schlüssel gehen nicht zum Server.
+Abgeglichen werden Serien, Spitzname und Farbe, auf Wunsch auch Gespräche, Gedächtnis, Tagebuch und die Liste der Dokumente. Alles wird vor dem Hochladen auf dem iPhone verschlüsselt. Termine, Mails, Dateien, Notrufkarte und Schlüssel gehen nicht zum Server.
 
-Bevor sich andere registrieren können, braucht das Projekt einen eigenen Mailversand (SMTP). In den Mailvorlagen „Confirm signup“ und „Reset password“ dann `{{ .Token }}` statt des Links eintragen.
+### Anmeldung mit Google einschalten
+
+1. In der Google Cloud Console unter Clients einen Client vom Typ „Webanwendung“ anlegen. Weiterleitungs-URI: `https://<projekt>.supabase.co/auth/v1/callback`.
+2. In Supabase unter Authentication, Sign In / Providers, Google einschalten und Client-ID und Secret eintragen.
+3. Unter Authentication, URL Configuration, Redirect URLs `torque://auth` ergänzen.
+
+### Codes per E-Mail
+
+Bevor sich andere registrieren können, braucht das Projekt einen eigenen Mailversand (SMTP). In den Mailvorlagen „Confirm signup“, „Magic Link“ und „Reset password“ dann `{{ .Token }}` statt des Links eintragen.
 
 ## Linux
 

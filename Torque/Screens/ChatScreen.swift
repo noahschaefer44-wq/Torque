@@ -19,12 +19,17 @@ struct ChatScreen: View {
                     CoreSlot(module: .chat, fill: 0.40).frame(width: 84, height: 84)
                     Menu {
                         BrainMenu()
-                    } label: { Text(c.brain.automatic ? "Automatisch, zuletzt \(c.brain.lastModelName.isEmpty ? c.brain.activeModelName : c.brain.lastModelName)" : c.brain.activeModelName).font(.small).foregroundStyle(Ink.secondary).lineLimit(1).frame(maxWidth: 230, minHeight: 28) }
+                    } label: { Text(modelLine).font(.small).foregroundStyle(Ink.secondary).lineLimit(1).frame(maxWidth: 230, minHeight: 28) }
                 }
             }.padding(.top, 10)
             if c.chat.messages.isEmpty, c.live.isEmpty { empty } else { list }
         }
         .sheet(isPresented: $history) { HistorySheet().environment(c).environment(\.accent, c.accent) }
+    }
+    private var modelLine: String {
+        guard c.brain.canAnswer else { return "Noch keine KI, tippe hier" }
+        guard c.brain.automatic else { return c.brain.activeModelName }
+        return c.brain.lastModelName.isEmpty ? "Wählt die KI selbst" : "Zuletzt \(c.brain.lastModelName)"
     }
     private func round(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: icon).font(.system(size: 18, weight: .medium)).foregroundStyle(Ink.primary).frame(width: 46, height: 46).glassEffect(.regular.interactive(), in: .circle) }.accessibilityLabel(label)

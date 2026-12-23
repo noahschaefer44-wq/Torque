@@ -2,11 +2,11 @@ import SwiftUI
 
 /// Seiten des Pults. Immer nur eine offen, deshalb ein Enum statt vieler Schalter.
 enum ConsolePage: String, Identifiable, CaseIterable {
-    case profile, brain, packs, store, watt, voice, look, home, tube, rights, nudges, links, account, lock, device
+    case profile, brain, packs, store, watt, voice, look, home, tube, rights, nudges, links, account, data, lock, device
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .profile: "Profil"; case .lock: "Sperre"
+        case .profile: "Profil"; case .lock: "Sperre"; case .data: "Daten"
         case .brain: "KI"; case .packs: "Downloads"; case .store: "Store"; case .watt: "Watt"; case .voice: "Stimme und Töne"; case .look: "Kern und Farbe"
         case .home: "Startseite"; case .tube: "Bildröhre"; case .rights: "Was Watt darf"; case .nudges: "Mitteilungen"; case .links: "Verbindungen"; case .account: "Konto und Abgleich"; case .device: "Gerät"
         }
@@ -32,6 +32,7 @@ struct ConsoleScreen: View {
                     Panel(title: "Du") {
                         jack(.profile, c.dossier.title.isEmpty ? (c.nick.isEmpty ? "Ohne Namen" : c.nick) : c.dossier.title, !c.dossier.text.isEmpty)
                         if c.account.isConfigured { jack(.account, c.account.user?.name ?? "Ohne Konto", c.account.user != nil) }
+                        jack(.data, c.sync.conflicts.isEmpty ? (c.backup.folderName == nil ? "Abgleich, Import, Sicherung" : "Wird gesichert") : "Watt hat eine Frage", !c.sync.conflicts.isEmpty || c.backup.folderName != nil)
                         jack(.lock, ["Aus", "Privates", "Ganze App"][min(2, max(0, c.rig.lock))], c.rig.lock > 0)
                     }
                     Panel(title: "Denken") {
@@ -54,6 +55,7 @@ struct ConsoleScreen: View {
                 }.padding(.horizontal, 16).padding(.bottom, 32)
             }.scrollIndicators(.hidden)
         }
+        .onAppear { if let s = c.sheet { page = ConsolePage(rawValue: s) } }
         .sheet(item: $page) { ConsoleSheet(page: $0).environment(c).environment(\.accent, c.accent) }
     }
     static func bite(_ b: Int) -> String { switch b { case ...2: "Höflich"; case ...5: "Trocken"; case ...7: "Sarkastisch"; case 8, 9: "Beleidigend"; default: "Gnadenlos" } }
@@ -100,6 +102,7 @@ struct ConsoleSheet: View {
         switch page {
         case .store: EmptyView()
         case .profile: ProfileRows()
+        case .data: DataRows()
         case .lock:
             Panel(title: "Face ID", note: "Sperrt, sobald du Torque verlässt.") { Tuner(options: [(0, "Aus"), (1, "Privates"), (2, "Alles")], selection: Binding(get: { c.rig.lock }, set: { v in Task { @MainActor in if await c.unlock() { c.rig.lock = v } } })) }
             Text("Privates sind Tagebuch, Dokumente und Gedächtnis.").font(.small).foregroundStyle(Ink.secondary)
@@ -171,9 +174,10 @@ struct ConsoleSheet: View {
                 }
             }
         case .rights:
-            Panel(title: "Ohne Nachfrage", note: "Mails senden und Löschen macht er nie allein.") {
+            Panel(title: "Ohne Nachfrage", note: "Senden und Löschen macht er nie allein.") {
                 Toggle("Erinnerungen anlegen", isOn: $c.rig.mayRemind)
                 Toggle(isOn: $c.rig.mayPlan) { label("Termine eintragen", "Nur wenn sich nichts überschneidet") }
+                Toggle(isOn: $c.rig.maySort) { label("Post einsortieren", "Legt Ordner an und räumt Unwichtiges weg") }
                 Toggle(isOn: $c.rig.mayScript) { label("Skripte in Linux ausführen", "Verschiebt oder löscht ein Skript etwas, fragt er trotzdem") }
             }
             Panel {
@@ -197,7 +201,6 @@ struct ConsoleSheet: View {
         case .links: LinkRows()
         case .account:
             Panel { AccountRows() }
-            if c.mail.signedIn { ActionButton(title: "Gmail abmelden") { c.mail.signOut() } }
         case .device:
             Gauges(v: c.system.vitals)
             Text("Wetterdaten: Open-Meteo.com").font(.small).foregroundStyle(Ink.muted).padding(.top, 12)
@@ -385,7 +388,6 @@ struct AccountRows: View {
         VStack(alignment: .leading, spacing: 12) {
             if let u = c.account.user {
                 Text(u.email).font(.read).foregroundStyle(Ink.secondary)
-                SyncRows()
                 HStack(spacing: 12) {
                     ActionButton(title: "Abmelden") { Task { await c.account.signOut() } }
                     Button("Konto löschen", role: .destructive) { asking = true }.frame(minHeight: 44)
@@ -412,6 +414,7 @@ struct SyncRows: View {
     @State private var showing = false
     @State private var stopping = false
     @State private var removing = false
+    @State private var scanning = false
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle(isOn: Binding(get: { c.sync.enabled }, set: { on in
@@ -419,7 +422,7 @@ struct SyncRows: View {
             })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Geräte abgleichen").font(.read).foregroundStyle(Ink.primary)
-                    Text("Tagebuch und Gedächtnis, auf dem iPhone verschlüsselt, bevor sie zum Server gehen.").font(.small).foregroundStyle(Ink.secondary)
+                    Text("Wird auf dem iPhone verschlüsselt, bevor es zum Server geht.").font(.small).foregroundStyle(Ink.secondary)
                 }
             }.frame(minHeight: 48)
             switch c.sync.state {
@@ -436,7 +439,10 @@ struct SyncRows: View {
                 Text("Zu diesem Konto gibt es schon Daten. Gib den Code von deinem anderen Gerät ein.").font(.small).foregroundStyle(Ink.secondary)
                 TextField("", text: $code, prompt: Text("Wiederherstellungscode").foregroundStyle(Ink.muted)).textInputAutocapitalization(.characters).autocorrectionDisabled().font(.system(size: 15, design: .monospaced))
                     .padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) }
-                ActionButton(title: "Übernehmen", filled: true) { attempt { try await c.sync.enterCode(code); code = "" } }.disabled(code.isEmpty)
+                HStack(spacing: 12) {
+                    if CodeScanner.works { ActionButton(title: "QR-Code scannen", filled: true) { scanning = true } }
+                    ActionButton(title: "Übernehmen") { attempt { try await c.sync.enterCode(code); code = "" } }.disabled(code.isEmpty)
+                }.sheet(isPresented: $scanning) { CodeScanner { t in scanning = false; attempt { try await c.sync.enterCode(t); c.sounds.play(.done) } }.ignoresSafeArea() }
             case .foreignData:
                 Text("Auf diesem iPhone liegen noch Daten eines anderen Kontos.").font(.small).foregroundStyle(Ink.secondary)
                 HStack(spacing: 12) {

@@ -56,6 +56,9 @@ enum AgendaError: LocalizedError {
     }
 
     func refresh() async {
+        #if targetEnvironment(simulator)
+        if staged { return }
+        #endif
         updateAccess()
         generation += 1
         let current = generation
@@ -200,7 +203,8 @@ enum AgendaError: LocalizedError {
     }
 
     #if targetEnvironment(simulator)
-    func preview(_ list: [DayEvent]) { events = list; access = true }
+    func preview(_ list: [DayEvent]) { events = list; access = true; staged = true }
+    private(set) var staged = false
     #endif
 
     // MARK: Intern

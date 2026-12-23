@@ -32,6 +32,7 @@ struct RootView: View {
         .background(Color.black)
         .modifier(Notices())
         .modifier(ConsentDialog())
+        .sheet(isPresented: Binding(get: { c.outgoing != nil }, set: { if !$0 { c.outgoing = nil } })) { if let d = c.outgoing { SendSheet(draft: d).environment(c).environment(\.accent, c.accent) } }
         .fullScreenCover(isPresented: Binding(get: { c.meeting }, set: { c.meeting = $0 })) { MeetScreen().environment(c).environment(\.accent, c.accent) }
         .environment(\.accent, c.accent)
         .tint(c.accent)

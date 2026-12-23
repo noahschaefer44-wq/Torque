@@ -29,7 +29,7 @@ extension Article {
     /// Titel, die beim letzten `fetchEssentials` nicht gefunden wurden.
     private(set) var missing: [String] = []
     private var areas: [Area] = []
-    /// Notrufkarte: nur auf diesem Gerät, nie im Sync und nicht im Backup. Lesbar ohne Konto.
+    /// Notrufkarte: nur auf diesem Gerät, nie im Sync, nur in der verschlüsselten Sicherung. Lesbar ohne Konto.
     var card = EmergencyCard() { didSet { if card != oldValue { saveCard() } } }
 
     private struct Area: Codable, Equatable { var region: MapRegion; var maxZoom: Int; var complete: Bool }
