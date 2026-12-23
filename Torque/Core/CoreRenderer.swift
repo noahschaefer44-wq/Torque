@@ -42,6 +42,14 @@ import SwiftUI
         blur.edgeMode = .clamp
         shrink = MPSImageBilinearScale(device: device)
         super.init()
+        // Rund 100 MB frei machen, sonst beendet iOS die App im Hintergrund früher
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self, weak view] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.scene = nil; self.small = nil; self.bloom = nil; self.tiny = nil; self.wide = nil
+                view?.releaseDrawables()
+            }
+        }
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { scene = nil }
