@@ -10,6 +10,9 @@ struct RootView: View {
             CoreView(driver: c.driver, active: phase == .active && !tubeOnly, calm: c.welcomed && c.module != .home && c.module != .voice)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { c.driver.screen = $0 }
                 .ignoresSafeArea()
+            // Hier gemessen und nicht an den Seiten: die werden beim Wechsel skaliert, und dann säße der Kern zu tief
+            Color.clear.allowsHitTesting(false)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { if $0 >= 0, $0 < 200 { c.driver.top = $0 } }
             if !c.welcomed {
                 WelcomeScreen().modifier(Stage()).transition(.deep).opacity(c.booted ? 1 : 0)
             } else {
@@ -47,12 +50,10 @@ struct RootView: View {
     private var tubeOnly: Bool { c.welcomed && c.deep == nil && c.progress > 2.98 && c.linux.state == .ready }
 }
 
-/// Merkt sich, wo die Bühne oben beginnt, damit der Kern an der richtigen Stelle sitzt.
+/// Der Raum, in dem `CoreSlot` seine Stelle misst.
 struct Stage: ViewModifier {
-    @Environment(Conductor.self) private var c
     func body(content: Content) -> some View {
         content.coordinateSpace(.named("page"))
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { if $0 >= 0, $0 < 200 { c.pageTop = $0 } }
     }
 }
 
@@ -80,7 +81,6 @@ struct Pager: View {
             }.scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging).scrollPosition(id: $at).scrollIndicators(.hidden).scrollClipDisabled()
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { if $0 >= 0, $0 < 200 { c.pageTop = $0 } }
         .onScrollGeometryChange(for: Double.self) { g in g.containerSize.width > 0 ? g.contentOffset.x / g.containerSize.width : 0 } action: { _, x in
             c.driver.page = x; c.progress = x
         }

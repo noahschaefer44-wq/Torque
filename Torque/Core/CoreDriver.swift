@@ -31,7 +31,8 @@ import simd
     var swiping = false
     /// Bereich eine Ebene tiefer oder Sprachgespräch. Geht vor `page`.
     var over: Module?
-    var slots: [Module: Slot] = [:]
+    var slots: [Module: Slot] = [:]        // im Raum der Seite
+    var top: CGFloat = 0                   // wo die Seiten auf dem Bildschirm beginnen
     var events: [SIMD4<Float>] = []        // Beginn, Ende (0..1), angefasst
     var screen = CGSize(width: 1, height: 1)
     var brightness: Float = 1
@@ -55,7 +56,10 @@ import simd
     static func shape(_ m: Module) -> Shape {
         switch m { case .day: .ring; case .terminal: .line; case .mail: .letters; case .memory: .net; case .journal: .wave; case .focus: .spring; default: .energy }
     }
-    private func slot(_ m: Module) -> Slot { slots[m] ?? Slot(center: CGPoint(x: screen.width / 2, y: screen.height * 0.38), radius: screen.width * 0.38) }
+    private func slot(_ m: Module) -> Slot {
+        if let s = slots[m] { return Slot(center: CGPoint(x: s.center.x, y: s.center.y + top), radius: s.radius) }
+        return Slot(center: CGPoint(x: screen.width / 2, y: screen.height * 0.38), radius: screen.width * 0.38)
+    }
 
     private func aim() {
         var weights = [Float](repeating: 0, count: 7), at: Slot

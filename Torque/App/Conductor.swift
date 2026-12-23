@@ -63,7 +63,6 @@ enum Module: String, CaseIterable, Identifiable {
     var module: Module { deep ?? page }
     /// 0…3 beim Wischen, für den Zeiger über den Namen
     var progress = 0.0
-    @ObservationIgnored var pageTop: CGFloat = 0
     var booted = false
     var state: CoreState = .idle { didSet { driver.state = state } }
     var theme: Theme { didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme"); applyTheme() } }

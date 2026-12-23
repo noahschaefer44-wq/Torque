@@ -10,7 +10,7 @@ struct CoreSlot: View {
             // Im Raum der eigenen Seite gemessen, damit der Kern beim Wischen nicht seitlich wegläuft
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("page")) } action: { f in
                 guard f.width > 0 else { return }
-                c.driver.slots[module] = CoreDriver.Slot(center: CGPoint(x: f.midX, y: f.midY + c.pageTop), radius: min(f.width, f.height) * fill)
+                c.driver.slots[module] = CoreDriver.Slot(center: CGPoint(x: f.midX, y: f.midY), radius: min(f.width, f.height) * fill)
             }
             .accessibilityHidden(true)
     }
