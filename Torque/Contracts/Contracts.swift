@@ -244,3 +244,145 @@ struct ExtensionItem: Identifiable, Codable, Hashable, Sendable {
     /// Quellen der letzten Antwort
     var lastSources: [(title: String, url: String)] { get }
 }
+
+// MARK: - v2
+
+/// Watts Ton. Für neue Nutzer 4. Ab 8 mit Schimpfwörtern.
+struct Persona: Codable, Equatable, Sendable {
+    var bite = 4                 // 0 höflich … 10 gnadenlos
+    var speaks = true            // Antworten vorlesen
+    var radio = true             // leichtes Funkrauschen auf der Stimme
+    var length = 1               // 0 knapp, 1 normal, 2 ausführlich
+    var custom = ""              // eigene Vorgabe des Nutzers, höchstens 400 Zeichen
+}
+enum WattPose: String, Codable, Sendable { case idle, listen, think, talk, smirk, point, worry, sip }
+
+// Chat
+struct ChatAttachment: Identifiable, Codable, Hashable, Sendable {
+    enum Kind: String, Codable, Sendable { case image, document, linuxFile }
+    var id = UUID(); var kind: Kind; var name: String
+    var file: String             // Name im Ordner Anhänge
+    var text: String = ""        // ausgelesener Inhalt
+}
+/// Was unter einer Antwort steht. Die KI kann nur diese Bausteine anfordern.
+enum ChatCard: Codable, Hashable, Sendable {
+    case event(id: String), mail(id: String), reminder(id: String), document(UUID)
+    case chart(title: String, unit: String, labels: [String], values: [Double], line: Bool)
+    case action(title: String, command: String)      // command geht durch den Router, nie direkt ausführen
+    case code(language: String, source: String, output: String?)
+    case source(title: String, url: String)
+}
+struct ChatMessage: Identifiable, Codable, Hashable, Sendable {
+    var id = UUID(); var role: ChatTurn.Role; var text: String; var date = Date()
+    var cards: [ChatCard] = []; var attachments: [ChatAttachment] = []
+    var model: String = ""; var pose: WattPose = .idle
+    var personal = false         // enthält persönliche Daten, darf nicht an eine nicht freigegebene Cloud
+}
+struct Chat: Identifiable, Codable, Hashable, Sendable {
+    var id = UUID(); var title = ""; var created = Date(); var updated = Date(); var pinned = false
+    var messages: [ChatMessage] = []
+}
+@MainActor protocol ChatStoreProtocol: AnyObject {
+    var chats: [Chat] { get }                         // neueste zuerst, angeheftete oben
+    func save(_ chat: Chat); func delete(_ id: UUID)
+    func search(_ query: String) -> [(chat: Chat, snippet: String)]
+    var folder: URL { get }                           // Anhänge
+}
+
+// KI v2 (Brain)
+enum BrainTask: String, Sendable { case chat, quick, plan, code, summary, vision }
+struct BrainRequest: Sendable {
+    var task: BrainTask; var system: String; var messages: [ChatTurn]; var images: [URL] = []
+    var maxTokens = 600; var personal: Bool
+}
+@MainActor protocol BrainV2Protocol: AnyObject {
+    /// true: Torque wählt je Aufgabe. Kurzes Apple, Schweres das stärkste erlaubte Modell.
+    var automatic: Bool { get set }
+    func run(_ request: BrainRequest) -> AsyncThrowingStream<String, Error>
+    func finish(_ request: BrainRequest) async throws -> String
+    var canSeeImages: Bool { get }
+    var lastModelName: String { get }
+}
+/// Download-Bereiche: Sprachmodelle, Zuhören, Stimmen, Übersetzung.
+enum PackKind: String, CaseIterable, Codable, Sendable { case language, listening, voice, translation }
+struct Pack: Identifiable, Hashable, Codable, Sendable {
+    var id: String; var kind: PackKind; var name: String; var detail: String; var sizeGB: Double
+    var managedByIOS = false     // Laden übernimmt ein iOS-Dialog oder die Einstellungen
+}
+enum PackState: Equatable, Sendable { case absent, loading(Double), ready, active, failed(String) }
+@MainActor protocol PacksProtocol: AnyObject {
+    var packs: [Pack] { get }
+    func state(_ pack: Pack) -> PackState
+    func load(_ pack: Pack) async; func use(_ pack: Pack); func remove(_ pack: Pack) throws
+}
+
+// Dokumente
+struct DocumentFinding: Codable, Hashable, Sendable { var title: String; var date: Date?; var amount: String?; var quote: String }
+struct TorqueDocument: Identifiable, Codable, Hashable, Sendable {
+    var id = UUID(); var title: String; var added = Date(); var file: String; var pages: Int
+    var text: String; var findings: [DocumentFinding] = []
+}
+@MainActor protocol DocumentsProtocol: AnyObject {
+    var documents: [TorqueDocument] { get }
+    func importPDF(_ url: URL) async throws -> TorqueDocument
+    func importScan(_ pages: [Data]) async throws -> TorqueDocument   // JPEG-Seiten, Texterkennung auf dem Gerät
+    func update(_ document: TorqueDocument); func delete(_ id: UUID)
+    func passages(for query: String, in id: UUID?, limit: Int) -> [(document: TorqueDocument, text: String)]
+    func url(of document: TorqueDocument) -> URL
+}
+
+// Serien
+struct Habit: Identifiable, Codable, Hashable, Sendable {
+    enum Kind: String, Codable, Sendable { case training, routine }
+    var id = UUID(); var title: String; var symbol: String; var kind: Kind
+    var weekdays: Set<Int>       // 1 = Montag … 7 = Sonntag
+    var created = Date(); var done: Set<String> = []   // yyyy-MM-dd
+    var healthLinked = false     // Training aus Apple Health zählt mit
+}
+@MainActor protocol HabitsProtocol: AnyObject {
+    var habits: [Habit] { get }
+    func save(_ habit: Habit); func delete(_ id: UUID); func toggle(_ id: UUID, on day: Date)
+    func streak(_ habit: Habit, now: Date) -> Int      // zählt nur geplante Tage, heute offen bricht nichts
+}
+
+// Verbindungen
+struct Workout: Hashable, Sendable { var name: String; var start: Date; var minutes: Int; var kcal: Int }
+struct HealthDay: Hashable, Sendable { var steps: Int; var sleepHours: Double?; var workouts: [Workout] }
+struct Birthday: Identifiable, Hashable, Sendable { var id: String; var name: String; var next: Date; var turns: Int? }
+struct TodoTask: Identifiable, Hashable, Sendable { var id: String; var title: String; var due: Date?; var hasTime: Bool; var recurring: Bool; var priority: Int }
+struct RepoStatus: Identifiable, Hashable, Sendable { var id: String; var name: String; var run: String; var state: String; var updated: Date; var url: String }
+@MainActor protocol LinksProtocol: AnyObject {
+    var health: HealthDay? { get }; var healthProblem: String? { get }
+    func connectHealth() async
+    var birthdays: [Birthday] { get }; func connectContacts() async throws
+    var todos: [TodoTask] { get }; var todoistOn: Bool { get }
+    func connectTodoist(token: String) async throws; func complete(_ task: TodoTask) async throws
+    var repos: [RepoStatus] { get }; var githubOn: Bool { get }
+    func connectGitHub(token: String) async throws
+    func disconnect(todoist: Bool, github: Bool); func refresh() async
+}
+
+// Offline-Paket
+struct Article: Identifiable, Codable, Hashable, Sendable { var id: String; var title: String; var text: String; var url: String; var fetched: Date }
+struct MapRegion: Identifiable, Codable, Hashable, Sendable { var id = UUID(); var name: String; var lat: Double; var lon: Double; var radiusKm: Double; var megabytes: Double; var fetched = Date() }
+struct EmergencyCard: Codable, Hashable, Sendable {
+    var contacts: [Contact] = []; var notes = ""       // notes: was Helfer wissen sollen, bleibt auf dem Gerät
+    struct Contact: Codable, Hashable, Identifiable, Sendable { var id = UUID(); var name: String; var phone: String }
+}
+@MainActor protocol OfflineKitProtocol: AnyObject {
+    var articles: [Article] { get }; func fetchArticle(_ title: String) async throws; func fetchEssentials(_ progress: @escaping (Double) -> Void) async throws
+    func searchArticles(_ query: String) -> [Article]; func deleteArticle(_ id: String)
+    var regions: [MapRegion] { get }; func estimate(_ region: MapRegion) -> Double
+    func fetch(_ region: MapRegion, progress: @escaping (Double) -> Void) async throws; func delete(_ region: MapRegion)
+    var card: EmergencyCard { get set }
+}
+
+// Kennenlernen
+struct QuizQuestion: Codable, Hashable, Sendable { var text: String; var options: [String]; var topic: String }
+
+// Watt meldet sich
+@MainActor protocol NudgesProtocol: AnyObject {
+    var eventSoon: Bool { get set }; var postponed: Bool { get set }; var evening: Bool { get set }
+    var eveningMinutes: Int { get set }
+    func replan(events: [DayEvent], reminders: [DayReminder], todos: [TodoTask], bite: Int) async
+}
