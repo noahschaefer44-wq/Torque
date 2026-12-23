@@ -71,7 +71,7 @@ struct MiniStage: View {
     @State private var wish = ""
     @State private var changing = false
     @State private var sure = false
-    @State private var forgetting = false
+    @State private var fresh = 0
     @State private var naming = false
     @State private var name = ""
     @FocusState private var typing: Bool
@@ -85,7 +85,7 @@ struct MiniStage: View {
                     ZStack {
                         MiniWeb(mini: m) { e in if errors.count < 8, !errors.contains(e) { withAnimation(.torque) { errors.append(e) } } }
                             // Neue Fassung oder geleerter Speicher: frisch laden
-                            .id("\(m.versions[min(m.shown, m.versions.count - 1)].id)-\(m.data.isEmpty && forgetting)")
+                            .id("\(m.versions[min(m.shown, m.versions.count - 1)].id)-\(fresh)")
                             .opacity(minis.building ? 0.25 : 1).allowsHitTesting(!minis.building)
                         if minis.building { WorkBench(line: "Watt baut um", note: minis.written > 0 ? "\(minis.written.formatted(.number.locale(.de))) Zeichen" : nil) { minis.stop() }.padding(18).plate().padding(20).transition(.opacity) }
                     }
@@ -142,11 +142,11 @@ struct MiniStage: View {
             Button("Umbenennen", systemImage: "pencil") { name = m.title; naming = true }
             Menu("Verlauf", systemImage: "clock.arrow.circlepath") {
                 ForEach(Array(m.versions.enumerated().reversed()), id: \.element.id) { i, v in
-                    Button { minis.show(i, of: id) } label: { if i == m.shown { Label("\(i + 1). \(v.note.prefix(40))", systemImage: "checkmark") } else { Text("\(i + 1). \(v.note.prefix(40))") } }
+                    Button { minis.show(i, of: id) } label: { if i == m.shown { Label("\(i + 1). \(String(v.note.prefix(40)))", systemImage: "checkmark") } else { Text("\(i + 1). \(String(v.note.prefix(40)))") } }
                 }
             }
             ShareLink(item: m.html, preview: SharePreview(m.title)) { Label("Quelltext teilen", systemImage: "square.and.arrow.up") }
-            Button("Speicher leeren", systemImage: "eraser") { minis.clearData(id); forgetting.toggle() }.disabled(m.data.isEmpty)
+            Button("Speicher leeren", systemImage: "eraser") { minis.clearData(id); fresh += 1 }.disabled(m.data.isEmpty)
             Button("Löschen", systemImage: "trash", role: .destructive) { sure = true }
         } label: { Image(systemName: "ellipsis") }.accessibilityLabel("Mehr zu diesem Mini")
     }

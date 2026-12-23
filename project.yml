@@ -27,7 +27,7 @@ targets:
       gatherCoverageData: false
     sources:
       - path: Torque
-        excludes: ["Linux/**", "Services/Workshop.swift", "Services/Minis.swift", "Services/WebPilot.swift", "Services/Research.swift", "Services/SkillMaker.swift", "Services/CloudDesk.swift", "Screens/WorkshopScreen.swift", "Screens/MinisScreen.swift", "Screens/WebPilotScreen.swift", "Screens/ResearchScreen.swift"]
+        excludes: ["Linux/**"]
       - path: Torque/Linux
         type: folder
         buildPhase: resources

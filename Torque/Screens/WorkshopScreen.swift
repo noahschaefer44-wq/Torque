@@ -20,16 +20,7 @@ struct MakeScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Emerge("Machen", font: .wide(33, .bold)).foregroundStyle(Ink.primary)
-                    Text(works ? "Watt arbeitet" : "Was soll es werden?").font(.read).foregroundStyle(Ink.secondary).contentTransition(.opacity)
-                }
-                Spacer()
-                Button { c.back() } label: {
-                    Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.primary).frame(width: 46, height: 46).glassEffect(.regular.interactive(), in: .circle)
-                }.accessibilityLabel("Schließen")
-            }.padding(.horizontal, 24).padding(.top, 10)
+            ModuleHeader(module: .make, sub: works ? "Watt arbeitet" : "Was soll es werden?", core: 84)
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(alignment: .bottom, spacing: 4) {
@@ -47,7 +38,7 @@ struct MakeScreen: View {
                         ScrollView(.horizontal) {
                             HStack(alignment: .top, spacing: 14) {
                                 ForEach(shop.items.prefix(12)) { item in
-                                    Button { if shop.exists(item) { shown = shop.url(of: item) } else { c.say("Die Datei liegt nicht mehr in der Werkstatt.") } } label: { Sheet(url: shop.url(of: item), title: item.title, kind: item.kind) }.buttonStyle(PressStyle())
+                                    Button { if shop.exists(item) { shown = shop.url(of: item) } else { c.say("Die Datei liegt nicht mehr in der Werkstatt.") } } label: { FileCard(url: shop.url(of: item), title: item.title, kind: item.kind) }.buttonStyle(PressStyle())
                                 }
                             }
                         }.scrollIndicators(.hidden).scrollClipDisabled()
@@ -159,7 +150,7 @@ struct ProblemLine: View {
 }
 
 /// Erste Seite einer Datei als Blatt Papier
-struct Sheet: View {
+struct FileCard: View {
     @Environment(\.displayScale) private var scale
     var url: URL
     var title: String
@@ -295,7 +286,7 @@ struct WorkshopScreen: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Werkstatt").font(.wide(19)).foregroundStyle(Ink.primary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 14, alignment: .top)], alignment: .leading, spacing: 20) {
-                    ForEach(shop.items) { item in Button { open = item } label: { Sheet(url: shop.url(of: item), title: item.title, kind: item.kind) }.buttonStyle(PressStyle()) }
+                    ForEach(shop.items) { item in Button { open = item } label: { FileCard(url: shop.url(of: item), title: item.title, kind: item.kind) }.buttonStyle(PressStyle()) }
                 }
                 Text("Liegt auch in der Dateien-App unter Torque, Werkstatt.").font(.small).foregroundStyle(Ink.muted)
             }
@@ -381,4 +372,126 @@ private struct FillSheet: View {
         }.preferredColorScheme(.dark)
     }
     private func binding(_ id: String) -> Binding<String> { Binding(get: { shop.filling?.values[id] ?? "" }, set: { shop.filling?.values[id] = $0 }) }
+}
+
+// MARK: Skills
+
+struct SkillScreen: View {
+    @Environment(Conductor.self) private var c
+    @State private var address = ""
+    @FocusState private var typing: Bool
+    private let maker = SkillMaker.shared
+    var body: some View {
+        @Bindable var maker = maker
+        let own = c.extensions.catalog.filter { $0.kind == .skill && $0.id.hasPrefix("import.") }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Panel(title: "Aus dem Gespräch", note: c.chat.messages.count < 2 ? "Führ zuerst ein Gespräch, das gut gelaufen ist. Watt macht daraus eine Anleitung." : "Watt schreibt aus „\(c.chat.title)“ eine Anleitung, die du vorher liest.") {
+                    ActionButton(title: maker.working && maker.place == nil ? "Moment" : "Anleitung schreiben") { maker.makeDraft(from: c.chat) }.disabled(maker.working || c.chat.messages.count < 2)
+                }
+                Panel(title: "Von GitHub", note: "Adresse eines Projekts, eines Ordners oder einer SKILL.md. Torque übernimmt nur den Text und führt nichts aus.") {
+                    TextField("", text: $address, prompt: Text("besitzer/projekt").foregroundStyle(Ink.muted)).focused($typing).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+                        .font(.read).foregroundStyle(Ink.primary).padding(14).background { Plate(cut: 8).fill(Ink.field) }.onSubmit(look)
+                    HStack(spacing: 12) { ActionButton(title: "Nachsehen", filled: true, action: look).disabled(address.count < 3 || maker.working); if maker.working { ProgressView() } }.padding(.top, 10)
+                    ForEach(maker.found) { f in Jack(title: f.folder.isEmpty ? maker.place?.repo ?? "Skill" : f.folder, value: maker.isInstalled(f) ? "Installiert" : f.extras.isEmpty ? "Nur Text" : "\(f.extras.count) weitere Dateien", on: maker.isInstalled(f)) { maker.open(f) } }
+                    if maker.isCut { Text("Das Projekt ist sehr groß, die Liste ist nicht vollständig. Gib einen Unterordner an.").font(.small).foregroundStyle(Ink.secondary) }
+                }
+                ProblemLine(text: maker.problem)
+                if !own.isEmpty {
+                    Panel(title: "Deine Skills") {
+                        ForEach(own) { s in
+                            let on = c.extensions.activeSkill?.id == s.id
+                            HStack(spacing: 0) {
+                                Jack(title: s.name, value: on ? "Aktiv" : "Benutzen", on: on) { c.extensions.activeSkill = on ? nil : s }
+                                Menu { ShareLink(item: s.instructions ?? s.summary); Button("Entfernen", systemImage: "trash", role: .destructive) { c.extensions.remove(s) } } label: { Image(systemName: "ellipsis").foregroundStyle(Ink.secondary).frame(width: 44, height: 44) }.accessibilityLabel("Mehr zu \(s.name)")
+                            }
+                        }
+                    }
+                }
+            }.padding(20).padding(.bottom, 24)
+        }
+        .scrollDismissesKeyboard(.interactively).scrollIndicators(.hidden)
+        .sheet(item: $maker.preview) { SkillPreview(preview: $0).environment(c).environment(\.accent, c.accent) }
+        .sheet(isPresented: Binding(get: { maker.draft != nil }, set: { if !$0 { maker.draft = nil } })) { DraftSheet().environment(c).environment(\.accent, c.accent) }
+    }
+    private func look() { typing = false; maker.look(at: address) }
+}
+
+/// Fremder Skill vor dem Einbau: Auffälliges zuerst, darunter der ganze Text.
+private struct SkillPreview: View {
+    @Environment(Conductor.self) private var c
+    @Environment(\.dismiss) private var dismiss
+    var preview: SkillMaker.Preview
+    @State private var problem: String?
+    @State private var sure = false
+    var body: some View {
+        let item = preview.item, here = c.extensions.isInstalled(item.id)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(item.name).font(.wide(26)).foregroundStyle(Ink.primary)
+                Text(item.summary).font(.read).lineSpacing(3).foregroundStyle(Ink.secondary)
+                if !preview.findings.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .bottom, spacing: 6) { WattFigure(pose: .worry).frame(width: 84, height: 110); Text("Das würde ich vorher lesen.").font(.wide(18)).foregroundStyle(Ink.primary).padding(.bottom, 20) }
+                        ForEach(preview.findings) { f in VStack(alignment: .leading, spacing: 2) { Label(f.why, systemImage: "exclamationmark.triangle").font(.ui(16, .medium)).foregroundStyle(Ink.warn); Text(f.quote).font(.small).foregroundStyle(Ink.secondary) } }
+                    }.padding(16).plate(strong: true)
+                } else { Text("Mir fällt nichts Verdächtiges auf. Lies trotzdem drüber, ich finde nicht alles.").font(.small).foregroundStyle(Ink.secondary) }
+                if !preview.extras.isEmpty { Text("Im Ordner liegen noch \(preview.extras.prefix(6).joined(separator: ", "))\(preview.extras.count > 6 ? " und mehr" : ""). Torque lädt das nicht. Verweist der Text darauf, fehlt dieser Teil.").font(.small).foregroundStyle(Ink.secondary) }
+                ProblemLine(text: problem)
+                ActionButton(title: here ? "Ist installiert" : "Installieren", filled: !here) { if preview.findings.isEmpty { install() } else { sure = true } }.disabled(here)
+                Text(item.instructions ?? "").font(.ui(15)).lineSpacing(3).foregroundStyle(Ink.secondary).textSelection(.enabled).padding(14).frame(maxWidth: .infinity, alignment: .leading).background { Plate(cut: 8).fill(Color.white.opacity(0.05)) }
+            }.fixedSize(horizontal: false, vertical: true).padding(24).padding(.top, 10)
+        }
+        .presentationDragIndicator(.visible).presentationBackground(Ink.bench).preferredColorScheme(.dark)
+        .confirmationDialog("Trotz der Warnungen einbauen?", isPresented: $sure, titleVisibility: .visible) { Button("Einbauen", role: .destructive) { install() }; Button("Lieber nicht", role: .cancel) {} }
+    }
+    private func install() {
+        Task { @MainActor in do { try await SkillMaker.shared.install(preview); c.sounds.play(.done); dismiss() } catch { problem = error.localizedDescription } }
+    }
+}
+
+/// Eigener Skill vor dem Speichern, alles änderbar.
+private struct DraftSheet: View {
+    @Environment(Conductor.self) private var c
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = SkillDraft(name: "", summary: "", steps: "")
+    @State private var problem: String?
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .bottom, spacing: 6) { WattFigure(pose: .point).frame(width: 96, height: 125); Text("So würde ich es mir merken. Stimmt das?").font(.wide(20)).foregroundStyle(Ink.primary).fixedSize(horizontal: false, vertical: true).padding(.bottom, 22) }
+                Text("Name").font(.small).foregroundStyle(Ink.secondary); WishField(prompt: "Name", text: $draft.name, lines: 1...2)
+                Text("Wann er passt").font(.small).foregroundStyle(Ink.secondary); WishField(prompt: "Wann er passt", text: $draft.summary, lines: 1...4)
+                Text("Anleitung").font(.small).foregroundStyle(Ink.secondary); WishField(prompt: "Anleitung", text: $draft.steps, lines: 6...30)
+                ProblemLine(text: problem)
+                HStack(spacing: 10) {
+                    ActionButton(title: "Als Skill speichern", filled: true) { let d = draft; Task { @MainActor in do { try await SkillMaker.shared.save(d); c.sounds.play(.done); dismiss() } catch { problem = error.localizedDescription } } }
+                    ActionButton(title: "Verwerfen") { SkillMaker.shared.dismissOffer(); dismiss() }
+                }
+            }.padding(24).padding(.top, 10)
+        }
+        .scrollDismissesKeyboard(.interactively).presentationDragIndicator(.visible).presentationBackground(Ink.bench).preferredColorScheme(.dark)
+        .onAppear { if let d = SkillMaker.shared.draft { draft = d } }
+    }
+}
+
+/// Unter der letzten Antwort im Chat, wenn etwas gut gelaufen ist.
+struct SkillOffer: View {
+    @Environment(Conductor.self) private var c
+    private let maker = SkillMaker.shared
+    var body: some View {
+        if maker.offer == c.chat.id {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Das lief gut. Soll ich mir merken, wie wir das gemacht haben?").font(.read).foregroundStyle(Ink.primary).fixedSize(horizontal: false, vertical: true)
+                ProblemLine(text: maker.problem)
+                HStack(spacing: 10) {
+                    ActionButton(title: maker.working ? "Schreibt" : "Ansehen", filled: true) { maker.makeDraft(from: c.chat) }.disabled(maker.working)
+                    ActionButton(title: "Nein") { withAnimation(.torque) { maker.stop(); maker.dismissOffer() } }
+                    if maker.working { ProgressView() }
+                }
+            }
+            .padding(16).plate(strong: true).transition(.move(edge: .bottom).combined(with: .opacity))
+            .sheet(isPresented: Binding(get: { maker.draft != nil }, set: { if !$0 { maker.draft = nil } })) { DraftSheet().environment(c).environment(\.accent, c.accent) }
+        }
+    }
 }

@@ -167,6 +167,7 @@ extension Conductor {
             live = ""
         }
         keep()
+        SkillMaker.shared.consider(chat)
     }
 
     private func systemPrompt(asked: String, withMail: Bool, known: [MemoryNode], personal: Bool) -> String {

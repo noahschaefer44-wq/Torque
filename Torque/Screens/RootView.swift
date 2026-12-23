@@ -150,6 +150,7 @@ struct DeepView: View {
             case .radio: RadioScreen()
             case .recorder: RecorderScreen()
             case .cards: CardsScreen()
+            case .make: MakeScreen()
             default: ConsoleScreen()
             } }
         }

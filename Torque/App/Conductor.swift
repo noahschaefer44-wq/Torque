@@ -5,7 +5,7 @@ import TorqueCore
 /// Vier Seiten zum Wischen, alles andere liegt eine Ebene tiefer.
 enum Module: String, CaseIterable, Identifiable {
     case home, day, chat, terminal
-    case mail, journal, memory, focus, documents, habits, offline, system, voice, orders, radio, recorder, cards
+    case mail, journal, memory, focus, documents, habits, offline, system, voice, orders, radio, recorder, cards, make
     static let pages: [Module] = [.home, .day, .chat, .terminal]
     var id: String { rawValue }
     var isPage: Bool { Self.pages.contains(self) }
@@ -14,7 +14,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .home: "Torque"; case .day: "Tag"; case .chat: "Chat"; case .terminal: "Linux"
         case .mail: "Post"; case .journal: "Tagebuch"; case .memory: "Gedächtnis"; case .focus: "Fokus"
         case .documents: "Dokumente"; case .habits: "Serien"; case .offline: "Notfall"; case .system: "Pult"; case .voice: "Gespräch"
-        case .orders: "Von selbst"; case .radio: "Radio Watt"; case .recorder: "Aufnahme"; case .cards: "Lernkarten"
+        case .orders: "Von selbst"; case .radio: "Radio Watt"; case .recorder: "Aufnahme"; case .cards: "Lernkarten"; case .make: "Machen"
         }
     }
 }

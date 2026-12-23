@@ -127,6 +127,7 @@ struct MessageRow: View {
                 if latest, message.model != "Claude", !c.busy, !message.cards.contains(where: { if case .relay = $0 { true } else { false } }) {
                     RelayOffer(message: message, hard: hard)
                 }
+                if latest, !c.busy { SkillOffer() }
             }
         }
     }
