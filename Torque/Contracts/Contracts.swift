@@ -272,6 +272,7 @@ enum ChatCard: Codable, Hashable, Sendable {
     case action(title: String, command: String)      // command geht durch den Router, nie direkt ausführen
     case code(language: String, source: String, output: String?)
     case source(title: String, url: String)
+    case relay(id: UUID, title: String)              // liegt bei Claude
 }
 struct ChatMessage: Identifiable, Codable, Hashable, Sendable {
     var id = UUID(); var role: ChatTurn.Role; var text: String; var date = Date()

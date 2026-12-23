@@ -36,6 +36,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     let account = Account()
     let linux = LinuxBox()
     let sync: Sync
+    let relay: Relay
     let chats = ChatStore()
     let documents = Documents()
     let habits = Habits()
@@ -103,6 +104,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
 
     private init() {
         sync = Sync(account: account, journal: journal, memory: memory, chats: chats, habits: habits, documents: documents)
+        relay = Relay(account: account)
         extensions = Extensions(brain: brain)
         packs = Packs(brain: brain)
         importer = Importer(chats: chats, journal: journal, memory: memory)
@@ -127,6 +129,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         page = Module(rawValue: rig.startPage).flatMap { $0.isPage ? $0 : nil } ?? .home
         nudges.text = { Watt.nudge(kind: $0, subject: $1, bite: $2) }
         applyRig(); wireTalk()
+        relay.deliver = { [weak self] in self?.receive($1, for: $0) }
         backup.onSettings = { [weak self] in
             guard let self else { return }
             let d = UserDefaults.standard
@@ -260,7 +263,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     }
 
     func becameActive() async {
-        applyTheme(); startMotion(); linux.resume()
+        applyTheme(); startMotion(); linux.resume(); relay.keepWatch()
         guard booted, welcomed else { return }
         if agenda.access { await agenda.refresh(); feedRing() }
         if morning != nil { await planMornings() }
@@ -270,7 +273,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     }
 
     func becameInactive() {
-        unlocked = false; Rounds.plan()
+        unlocked = false; Rounds.plan(); relay.rest()
         Store.save("place", Place(page: page.rawValue, deep: deep?.rawValue, chat: chat.messages.isEmpty ? nil : chat.id, date: Date()))
         motion.stopDeviceMotionUpdates(); linux.pause()
         // Aufnahme sichern statt verlieren

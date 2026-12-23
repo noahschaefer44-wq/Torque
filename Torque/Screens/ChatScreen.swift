@@ -1,4 +1,5 @@
 import SwiftUI
+import TorqueCore
 import Charts
 import PhotosUI
 import UniformTypeIdentifiers
@@ -96,6 +97,12 @@ struct MessageRow: View {
     @Environment(Conductor.self) private var c
     var message: ChatMessage
     var latest: Bool
+    /// Hat eine kleine KI geantwortet, und war das zu viel für sie?
+    private var hard: Bool {
+        let small = message.model == "Apple Intelligence" || c.brain.catalog.contains { $0.name == message.model }
+        let asked = c.chat.messages.prefix { $0.id != message.id }.last { $0.role == .user }?.text ?? ""
+        return small && RelayRules.tooHard(question: asked, answer: message.text)
+    }
     var body: some View {
         if message.role == .user {
             VStack(alignment: .trailing, spacing: 8) {
@@ -115,6 +122,9 @@ struct MessageRow: View {
                         Button("Merken", systemImage: "point.3.connected.trianglepath.dotted") { c.learn(from: message.text, source: "Gespräch", aloud: false) }
                     }
                 ForEach(message.cards, id: \.self) { CardView(card: $0, message: message.id) }
+                if latest, message.model != "Claude", !c.busy, !message.cards.contains(where: { if case .relay = $0 { true } else { false } }) {
+                    RelayOffer(message: message, hard: hard)
+                }
             }
         }
     }
@@ -162,6 +172,7 @@ struct CardView: View {
             if let u = URL(string: url) { Link(destination: u) { HStack(spacing: 8) { Image(systemName: "link").font(.system(size: 13, weight: .semibold)); Text(title.isEmpty ? url : title).font(.small).lineLimit(1) }.foregroundStyle(c.accent).frame(minHeight: 32) } }
         case .action(let title, let command): ActionButton(title: title) { c.submit(command) }
         case .chart(let title, let unit, let labels, let values, let line): ChartCard(title: title, unit: unit, labels: labels, values: values, line: line)
+        case .relay(let id, let title): RelayCard(id: id, title: title)
         case .code(let language, let source, let output): CodeCard(language: language, source: source, output: output) { c.run(source, language: language, message: message) }
         }
     }

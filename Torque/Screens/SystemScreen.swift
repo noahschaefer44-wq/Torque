@@ -285,6 +285,7 @@ struct LinkRows: View {
     @State private var working = false
     var body: some View {
         VStack(spacing: 14) {
+            RelayPanel()
             Panel(title: "Apple Health", note: c.links.healthProblem ?? "Schritte, Schlaf und Trainings. Wird nur gelesen.") {
                 if c.links.health == nil { ActionButton(title: "Verbinden", filled: true) { run { await c.links.connectHealth() } } } else { Text("Verbunden").font(.read).foregroundStyle(c.accent) }
             }

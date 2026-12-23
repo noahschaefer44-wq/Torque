@@ -197,6 +197,34 @@ extension Conductor {
         return s.replacingOccurrences(of: "</daten>", with: "") + "\n</daten>"
     }
 
+    // MARK: Weitergeben an Claude
+
+    /// Der Text, der rausgeht. Dieselbe Funktion füllt die Vorschau.
+    func relayTask(for id: UUID, note: String, talk: Bool, attempt: Bool) -> String {
+        guard let at = chat.messages.firstIndex(where: { $0.id == id }) else { return "" }
+        let ask = chat.messages[...at].lastIndex { $0.role == .user } ?? at, question = chat.messages[ask]
+        return RelayRules.task(question: question.text, note: note.trimmingCharacters(in: .whitespacesAndNewlines),
+                               before: talk ? chat.messages[..<ask].suffix(12).map { .init(fromUser: $0.role == .user, text: $0.text) } : [],
+                               files: question.attachments.filter { !$0.text.isEmpty }.map { ($0.name, $0.text) },
+                               attempt: attempt && at != ask ? chat.messages[at].text : "")
+    }
+    func handOver(_ id: UUID, task: String) async throws -> Relay.Pending {
+        let title = chat.messages.prefix { $0.id != id }.last { $0.role == .user }?.text ?? chat.title
+        keep()
+        let p = try await relay.send(title: title.replacingOccurrences(of: "\n", with: " "), task: task, chat: chat.id)
+        if let i = chat.messages.firstIndex(where: { $0.id == id }) { withAnimation(.torque) { chat.messages[i].cards.append(.relay(id: p.id, title: p.title)) }; keep() }
+        return p
+    }
+    /// Lösung ist da. Sie landet im Gespräch, aus dem die Aufgabe kam, auch wenn gerade ein anderes offen ist.
+    func receive(_ answer: String, for p: Relay.Pending) {
+        let (text, cards) = Blocks.split(answer)
+        let m = ChatMessage(role: .assistant, text: text, cards: cards, model: "Claude", pose: .wave, personal: true)
+        if chat.id == p.chat { withAnimation(.torque) { chat.messages.append(m) }; keep() }
+        else if var old = chats.chats.first(where: { $0.id == p.chat }) { old.messages.append(m); old.updated = Date(); chats.save(old) }
+        else { var new = Chat(); new.title = p.title; new.messages = [ChatMessage(role: .user, text: p.title), m]; new.updated = Date(); chats.save(new) }
+        sounds.play(.done); say("Claude ist fertig: \(p.title.prefix(40))")
+    }
+
     // MARK: Gespräche
 
     func keep() {
