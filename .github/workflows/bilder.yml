@@ -59,6 +59,11 @@ jobs:
           for s in bite brain access; do shot willkommen_$s 12 -step $s; done
           shot linux 30 -welcomed YES -show terminal
           shot gruss 5 -welcomed YES -nick Noah
+          # Watts Stimme wirklich laden und sprechen lassen
+          xcrun simctl terminate $ID $B 2>/dev/null || true; xcrun simctl launch $ID $B -welcomed YES -voicetest YES | tail -1
+          D=$(xcrun simctl get_app_container $ID $B data)/Documents
+          for i in $(seq 1 60); do grep -q ENDE $D/stimme.txt 2>/dev/null && break; sleep 10; done
+          cp $D/stimme.* bilder/ || true; cat bilder/stimme.txt || true
           protokoll
       - uses: actions/upload-artifact@v4
         if: always()

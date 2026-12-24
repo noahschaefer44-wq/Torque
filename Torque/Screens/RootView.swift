@@ -48,7 +48,12 @@ struct RootView: View {
         .onChange(of: phase) { _, new in
             if new == .active { Task { await c.becameActive() } } else if new == .background { c.becameInactive() }
         }
-        .task { if !c.booted { await c.boot() } }
+        .task {
+            if !c.booted { await c.boot() }
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "voicetest") { await VoiceEngine.selfTest() }
+            #endif
+        }
         .onOpenURL { if $0.scheme == "torque", $0.host() == "auth" { c.mailLink = $0.absoluteString } else { Outside.shared.handle($0) } }
         .modifier(OutsideDoor())
         .modifier(VoiceDoor())

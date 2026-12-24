@@ -143,6 +143,46 @@ final class VoiceEngine: @unchecked Sendable {
     }
 }
 
+#if DEBUG
+extension VoiceEngine {
+    /// Für den Simulator-Lauf auf GitHub: Stimme laden, sprechen, als Datei ablegen. Start mit `-voicetest YES`.
+    @MainActor static func selfTest() async {
+        let out = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        var log = ""
+        func note(_ s: String) { log += s + "\n"; try? log.write(to: out.appending(path: "stimme.txt"), atomically: true, encoding: .utf8) }
+        note("Start")
+        WattVoicePack.shared.load()
+        while case .loading = WattVoicePack.shared.state { try? await Task.sleep(for: .seconds(1)) }
+        note("Paket: \(WattVoicePack.shared.state), Auswahl: \(VoiceShelf.shared.activeID ?? "-")")
+        let file = out.appending(path: "stimme.wav")
+        let result: String = await withCheckedContinuation { done in
+            shared.queue.async {
+                do {
+                    let begin = Date()
+                    guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1) else { throw Failure.model }
+                    let target = try AVAudioFile(forWriting: file, settings: format.settings)
+                    var length = 0.0
+                    for piece in SpokenGerman.pieces("Um 15:30 Uhr hast du Zahnarzt. Das kostet 49,90 €.") {
+                        let buffer = try shared.render(piece) { true }
+                        length += Double(buffer.frameLength) / rate
+                        try target.write(from: buffer)
+                    }
+                    done.resume(returning: "Fertig: \(length) s Ton in \(Date().timeIntervalSince(begin)) s")
+                } catch { done.resume(returning: "Fehler: \(error)") }
+            }
+        }
+        note(result)
+        let speaker = Conductor.shared.speaker
+        speaker.speak("Watt hier. Die Leitung steht.")
+        var peak: Float = 0
+        let begin = Date()
+        while speaker.isSpeaking, Date().timeIntervalSince(begin) < 40 { peak = max(peak, speaker.level); try? await Task.sleep(for: .milliseconds(50)) }
+        note("Gesprochen in \(Date().timeIntervalSince(begin)) s, Pegel bis \(peak)")
+        note("ENDE")
+    }
+}
+#endif
+
 /// Der Download zu Watts Stimme: rund 400 MB, einmalig.
 @Observable @MainActor
 final class WattVoicePack {
