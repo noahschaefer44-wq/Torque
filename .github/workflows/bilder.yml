@@ -53,17 +53,17 @@ jobs:
           shot start 20
           # Läuft sie überhaupt? Sonst sofort Protokolle sichern und aufhören.
           if ! xcrun simctl spawn $ID launchctl list | grep -q app.torque.assistant; then protokoll; echo "Torque läuft nicht"; exit 1; fi
+          # Watts Stimme wirklich laden und sprechen lassen
+          xcrun simctl terminate $ID $B 2>/dev/null || true; xcrun simctl launch $ID $B -welcomed YES -voicetest YES | tail -1
+          D=$(xcrun simctl get_app_container $ID $B data)/Documents
+          for i in $(seq 1 60); do grep -q ENDE $D/stimme.txt 2>/dev/null && break; sleep 10; done
+          cp $D/stimme.* bilder/ || true; cat bilder/stimme.txt || true
           for m in home day chat terminal mail journal memory focus documents habits offline system voice orders radio recorder cards make; do shot $m 20 -welcomed YES -show $m; done
           shot chatleer 18 -welcomed YES -show chat -empty YES
           for s in profile data look watt packs links; do shot pult_$s 20 -welcomed YES -show system -sheet $s; done
           for s in bite brain access; do shot willkommen_$s 12 -step $s; done
           shot linux 30 -welcomed YES -show terminal
           shot gruss 5 -welcomed YES -nick Noah
-          # Watts Stimme wirklich laden und sprechen lassen
-          xcrun simctl terminate $ID $B 2>/dev/null || true; xcrun simctl launch $ID $B -welcomed YES -voicetest YES | tail -1
-          D=$(xcrun simctl get_app_container $ID $B data)/Documents
-          for i in $(seq 1 60); do grep -q ENDE $D/stimme.txt 2>/dev/null && break; sleep 10; done
-          cp $D/stimme.* bilder/ || true; cat bilder/stimme.txt || true
           protokoll
       - uses: actions/upload-artifact@v4
         if: always()

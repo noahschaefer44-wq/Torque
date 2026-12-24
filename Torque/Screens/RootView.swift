@@ -49,10 +49,10 @@ struct RootView: View {
             if new == .active { Task { await c.becameActive() } } else if new == .background { c.becameInactive() }
         }
         .task {
-            if !c.booted { await c.boot() }
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "voicetest") { await VoiceEngine.selfTest() }
+            if UserDefaults.standard.bool(forKey: "voicetest") { await VoiceEngine.selfTest(); return }
             #endif
+            if !c.booted { await c.boot() }
         }
         .onOpenURL { if $0.scheme == "torque", $0.host() == "auth" { c.mailLink = $0.absoluteString } else { Outside.shared.handle($0) } }
         .modifier(OutsideDoor())
