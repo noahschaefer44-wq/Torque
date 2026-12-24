@@ -74,7 +74,7 @@ struct Outlook: View {
                 Text(when(e)).font(.wide(19, .medium)).foregroundStyle(c.accent).monospacedDigit().contentTransition(.numericText())
                 Text(e.title).font(.wide(27)).foregroundStyle(Ink.primary).lineLimit(2).minimumScaleFactor(0.8)
                 HStack(spacing: 10) {
-                    if !e.location.isEmpty { ActionButton(title: "Route öffnen", filled: true) { route(e.location) } }
+                    if !e.location.isEmpty { ActionButton(title: "Route", filled: true) { route(e.location) } }
                     ActionButton(title: evening ? "Abendbericht" : "Lagebericht", filled: e.location.isEmpty) { c.briefing() }
                     FocusMenu()
                 }.padding(.top, 18)

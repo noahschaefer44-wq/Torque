@@ -9,7 +9,7 @@ struct TalkScreen: View {
         case .listening: c.listener.transcript.isEmpty ? "Ich höre zu" : c.listener.transcript
         case .thinking: c.step ?? "Moment"
         case .speaking: Blocks.visible(c.live.isEmpty ? c.chat.messages.last?.text ?? "" : c.live)
-        case .idle: c.talk.problem ?? "Tippe, um weiterzureden"
+        case .idle: c.talk.problem ?? "Halt die Taste und red. Oder tipp den Kern an."
         }
     }
     var body: some View {
@@ -23,7 +23,7 @@ struct TalkScreen: View {
                 .accessibilityLabel("Unterbrechen oder weiterreden").accessibilityAddTraits(.isButton)
             ScrollView {
                 Text(line).font(.wide(24, .medium)).lineSpacing(7).multilineTextAlignment(.center).foregroundStyle(c.talk.phase == .listening && c.listener.transcript.isEmpty ? Ink.secondary : Ink.primary)
-                    .frame(maxWidth: .infinity).padding(.horizontal, 32).contentTransition(.opacity).animation(.quick, value: line)
+                    .frame(maxWidth: .infinity).padding(.horizontal, 32).padding(.bottom, 22).contentTransition(.opacity).animation(.quick, value: line)
             }.scrollIndicators(.hidden).defaultScrollAnchor(.bottom).frame(height: 190)
             Text(held ? "Loslassen zum Senden" : "Halten zum Sprechen").font(.ui(17, .semibold)).foregroundStyle(Ink.onLight)
                 .frame(maxWidth: .infinity, minHeight: 64).background(held ? c.accent : Ink.primary, in: Capsule()).scaleEffect(held ? 0.97 : 1)

@@ -112,7 +112,7 @@ struct ActionButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if let icon { Image(systemName: icon).font(.ui(15, .medium)) }
-                Text(title).font(.ui(15, .semibold))
+                Text(title).font(.ui(15, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 20).frame(minHeight: 48)
             .foregroundStyle(filled ? Ink.onLight : Ink.primary)
@@ -133,10 +133,10 @@ struct FocusClock: View {
     @Environment(Conductor.self) private var c
     var end: Date
     var body: some View {
-        VStack(spacing: 16) {
-            Text(timerInterval: Date()...max(end, Date()), countsDown: true).font(.wide(48, .semibold)).monospacedDigit().foregroundStyle(Ink.primary).multilineTextAlignment(.center)
-            ActionButton(title: "Beenden") { c.stopFocus(done: false) }
-        }
+        Text(timerInterval: Date()...max(end, Date()), countsDown: true).font(.wide(44, .semibold)).monospacedDigit().foregroundStyle(Ink.primary).multilineTextAlignment(.center)
+            .padding(34)
+            // Dunkle Mitte, damit die Zeit nicht in der hellen Spirale verschwindet
+            .background { Circle().fill(RadialGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.94), location: 0.66), .init(color: .clear, location: 1)], center: .center, startRadius: 0, endRadius: 128)).frame(width: 256, height: 256) }
         .task(id: end) {
             let left = end.timeIntervalSinceNow
             if left > 0 { try? await Task.sleep(for: .seconds(left)) }

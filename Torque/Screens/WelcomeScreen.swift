@@ -113,8 +113,7 @@ struct WelcomeScreen: View {
         case .email, .code, .second, .reset: return .listen
         case .done: return .wave
         case .bite: return c.persona.bite >= 8 ? .point : c.persona.bite >= 4 ? .smirk : .idle
-        case .brain: return .think
-        case .access: return .idle
+        case .brain, .access: return .idle
         }
     }
     private var speech: String {

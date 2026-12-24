@@ -20,7 +20,7 @@ struct MailScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ModuleHeader(module: .mail, sub: sub, core: c.mail.signedIn ? 100 : 190)
+            ModuleHeader(module: .mail, sub: sub, core: c.mail.signedIn ? 100 : 190).padding(.bottom, c.mail.signedIn ? 22 : 0)
             if !c.mail.signedIn { MailSetup() }
             else if deck.isEmpty { empty } else { stack; keys }
         }
