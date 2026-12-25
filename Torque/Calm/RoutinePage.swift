@@ -32,8 +32,9 @@ struct RoutinePage: View {
                     Spacer(minLength: 12)
                     PictureView(picture: step.flatMap { PictureBook.match($0.title) } ?? Streaks.shared.plus(habit).picture ?? "tube", plain: false).frame(width: 84, height: 84)
                 }.padding(.top, 22)
+                // Oben auf dem Nachtblau, damit Slimelys Gesicht frei bleibt
+                if let until { Text(timerInterval: from...max(until, from), countsDown: true).font(.ui(96, .medium)).monospacedDigit().foregroundStyle(.white).minimumScaleFactor(0.6).lineLimit(1).shadow(color: night.opacity(0.5), radius: 8).padding(.top, 4) }
                 Spacer()
-                if let until { Text(timerInterval: from...max(until, from), countsDown: true).font(.ui(104, .medium)).monospacedDigit().foregroundStyle(.white).minimumScaleFactor(0.6).lineLimit(1).shadow(color: night.opacity(0.35), radius: 8).padding(.bottom, 14) }
                 buttons(steps, step)
             }.padding(20)
         }
@@ -85,7 +86,7 @@ private struct SinkingSlime: View {
     var time: Double
     var body: some View {
         Canvas { g, size in
-            let w = Double(size.width), h = Double(size.height), top = h * (0.92 - 0.50 * level)
+            let w = Double(size.width), h = Double(size.height), top = h * (0.67 - 0.21 * level)
             func wave(_ x: Double) -> Double { top + 13 * sin(x / 58 + time * 0.8) + 7 * sin(x / 27 - time * 0.5) }
             var body = Path(), edge = Path()
             body.move(to: CGPoint(x: -10, y: h + 10))

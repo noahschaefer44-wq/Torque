@@ -59,7 +59,8 @@ jobs:
           D=$(xcrun simctl get_app_container $ID $B data)/Documents
           for i in $(seq 1 60); do grep -q ENDE $D/stimme.txt 2>/dev/null && break; sleep 10; done
           cp $D/stimme.* bilder/ || true; cat bilder/stimme.txt || true
-          for m in home day habits body journal chat; do shot ruhig_$m 16 -welcomed YES -show $m; done
+          shot ruhig_home 45 -welcomed YES -show home
+          for m in day habits body journal chat; do shot ruhig_$m 16 -welcomed YES -show $m; done
           for p in gym brief speak settings wardrobe alarm move new month routine; do shot fenster_$p 14 -welcomed YES -show home -pop $p; done
           for m in mail radio orders offline documents memory cards; do shot alt_$m 14 -welcomed YES -show $m; done
           xcrun simctl ui $ID appearance dark
