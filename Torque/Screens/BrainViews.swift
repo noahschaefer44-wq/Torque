@@ -34,13 +34,13 @@ struct BrainChoice: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack { Text("\(Int(p * 100)) %").font(.wide(24, .semibold)).monospacedDigit(); Spacer(); Text(detail).font(.small.monospacedDigit()).foregroundStyle(Ink.secondary) }
                     Scale(fraction: p, color: c.accent).frame(height: 12).animation(.quick, value: p)
-                    HStack { Text("Lass Torque dabei offen").font(.small).foregroundStyle(Ink.muted); Spacer(); ActionButton(title: "Abbrechen") { c.brain.cancelDownload() } }
+                    HStack { Text("Lass Timely dabei offen").font(.small).foregroundStyle(Ink.muted); Spacer(); ActionButton(title: "Abbrechen") { c.brain.cancelDownload() } }
                 }.foregroundStyle(Ink.primary).padding(16).plate(strong: true).padding(.vertical, 8)
             } else if case .failed(let text) = c.brain.status { Text(text).font(.small).foregroundStyle(Ink.warn).padding(.vertical, 8) }
             ForEach(c.brain.catalog) { m in model(m) }
             HStack(spacing: 8) {
                 TextField("", text: $custom, prompt: Text("Anderes Modell: name/modell").foregroundStyle(Ink.muted))
-                    .font(.ui(15)).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background { Plate(cut: 8).fill(Color(white: 0.09)) }
+                    .font(.ui(15)).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background { Plate(cut: 8).fill(Ink.field) }
                 ActionButton(title: "Laden") {
                     let id = custom.trimmingCharacters(in: .whitespaces); custom = ""
                     load(ModelOption(id: id, name: id.split(separator: "/").last.map(String.init) ?? id, detail: "Eigenes Modell", sizeGB: 0))
@@ -66,7 +66,7 @@ struct BrainChoice: View {
         }
         .sheet(item: $linking) { k in
             CloudSheet(kind: k).environment(c).environment(\.accent, c.accent)
-                .presentationBackground(Color.black.opacity(0.92)).presentationDragIndicator(.visible).presentationCornerRadius(20)
+                .presentationBackground(Ink.sheet).presentationDragIndicator(.visible).presentationCornerRadius(20)
         }
         .confirmationDialog("Modell vom iPhone löschen?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { m in
             Button("Löschen", role: .destructive) { do { try c.brain.deleteModel(id: m.id) } catch { c.say(error.localizedDescription) } }
@@ -127,8 +127,8 @@ struct CloudSheet: View {
                         .pickerStyle(.menu).labelsHidden().disabled(list.isEmpty)
                     ActionButton(title: "Verbindung trennen") { c.brain.disconnect(kind); dismiss() }
                 } else {
-                    if kind == .custom { TextField("", text: $base, prompt: Text("https://server/v1").foregroundStyle(Ink.muted)).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) } }
-                    SecureField("", text: $key, prompt: Text(kind == .custom ? "Schlüssel, falls nötig" : "API-Schlüssel").foregroundStyle(Ink.muted)).padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) }
+                    if kind == .custom { TextField("", text: $base, prompt: Text("https://server/v1").foregroundStyle(Ink.muted)).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background { Plate(cut: 8).fill(Ink.primary.opacity(0.07)) } }
+                    SecureField("", text: $key, prompt: Text(kind == .custom ? "Schlüssel, falls nötig" : "API-Schlüssel").foregroundStyle(Ink.muted)).padding(12).background { Plate(cut: 8).fill(Ink.primary.opacity(0.07)) }
                     if let problem { Text(problem).font(.small).foregroundStyle(Ink.warn) }
                     ActionButton(title: working ? "Prüfe" : "Verbinden", filled: true) {
                         working = true; problem = nil

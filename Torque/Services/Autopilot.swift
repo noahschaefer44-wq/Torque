@@ -3,7 +3,7 @@ import Observation
 import TorqueCore
 import UserNotifications
 
-/// Alles, was Watt von selbst tut: Aufträge, Wächter, Dranbleiben, Orte und Radio.
+/// Alles, was Slimely von selbst tut: Aufträge, Wächter, Dranbleiben, Orte und Radio.
 @Observable @MainActor final class Autopilot {
     static let shared = Autopilot()
     enum Tab: String, CaseIterable, Identifiable {
@@ -68,6 +68,17 @@ import UserNotifications
         guard let kind = info["kind"], let id = info["id"], action != UNNotificationDismissActionIdentifier else { return }
         let title = info["title"] ?? "", opened = action == UNNotificationDefaultActionIdentifier
         switch kind {
+        case "streak":
+            let c = Conductor.shared
+            guard let uuid = UUID(uuidString: id), let h = c.habits.habits.first(where: { $0.id == uuid }) else { return }
+            if action == Signals.done { if !Streaks.shared.isDone(h, Date()) { Streaks.shared.tap(h) } }
+            else if action == Signals.later {
+                await Signals.shared.withdraw("streak.\(uuid.uuidString.prefix(8)).\(HabitLogic.key(Date()))")
+                await Signals.shared.plan(["later.\(id)": [Notice(id: "later.\(id)", at: Date.now.addingTimeInterval(1200), title: title, body: SlimeTalk.nag(title, count: 1, area: Streaks.shared.plus(h).area, bite: c.persona.bite), rank: .nag, category: Signals.taskCategory, info: ["kind": "streak", "id": id, "title": title])]])
+                return
+            } else if opened { c.start(h) }
+            await c.replan()
+        case "log": if opened { Conductor.shared.tab = .slimely }
         case "order":
             focus = UUID(uuidString: id); tab = .orders; show()
             await orders.runDue()
@@ -85,7 +96,7 @@ import UserNotifications
             guard let uuid = UUID(uuidString: id) else { return }
             if action == Signals.done { places.finish(uuid) } else if action == Signals.later {
                 let at = Date.now.addingTimeInterval(3600)
-                await Signals.shared.plan(["later.\(id)": [Notice(id: "later.\(id)", at: at, title: "Watt", body: title, rank: .nag, category: Signals.taskCategory, info: info.filter { $0.key != "mark" })]])
+                await Signals.shared.plan(["later.\(id)": [Notice(id: "later.\(id)", at: at, title: "Slimely", body: title, rank: .nag, category: Signals.taskCategory, info: info.filter { $0.key != "mark" })]])
                 places.finish(uuid)
             } else if opened { focus = uuid; tab = .places; show() }
         default: break

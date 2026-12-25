@@ -3,7 +3,7 @@ import UIKit
 
 /// Kurze, selbst erzeugte Töne plus passende Haptik. Folgt dem Stummschalter.
 @MainActor final class Sounds {
-    enum Cue: String, CaseIterable { case boot, shift, open, done, warn }
+    enum Cue: String, CaseIterable { case boot, shift, open, done, warn, squish }
     var strength = 0.6      // 0 = keine Haptik
     private var players: [Cue: AVAudioPlayer] = [:]
     var enabled: Bool {
@@ -32,6 +32,7 @@ import UIKit
             switch cue {
             case .boot: UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: strength)
             case .shift: UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: strength)
+            case .squish: break       // Slimely vibriert selbst
             case .open: UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: strength)
             case .done: UINotificationFeedbackGenerator().notificationOccurred(.success)
             case .warn: UINotificationFeedbackGenerator().notificationOccurred(.warning)

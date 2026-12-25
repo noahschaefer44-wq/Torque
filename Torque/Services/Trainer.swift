@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import TorqueCore
 
-/// Ein laufendes Training: Zonen mitschreiben, Watt reden lassen, Dynamic Island füllen.
+/// Ein laufendes Training: Zonen mitschreiben, Slimely reden lassen, Dynamic Island füllen.
 @Observable @MainActor final class Trainer {
     static let sports = ["Laufen", "Rad", "Kraft", "Klettern", "Gehen", "Anderes"]
     private(set) var coach: Coach?
@@ -13,7 +13,7 @@ import TorqueCore
     var fresh: Training?
     var talks: Bool { didSet { UserDefaults.standard.set(talks, forKey: "trainer.talks") } }
     var isRunning: Bool { coach != nil }
-    /// Letzter Satz von Watt, auch zum Lesen
+    /// Letzter Satz von Slimely, auch zum Lesen
     private(set) var line = ""
 
     @ObservationIgnored private var bpm: Int?

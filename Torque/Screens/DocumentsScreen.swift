@@ -30,7 +30,7 @@ struct DocumentsScreen: View {
                             let due = d.findings.compactMap(\.date).filter { $0 > Date() }.min()
                             Button { open = d } label: { row(d.title, "\(d.pages) \(d.pages == 1 ? "Seite" : "Seiten"), \(d.added.formatted(.dateTime.locale(.de).day().month(.wide)))", due) }.buttonStyle(PressStyle())
                         }
-                        if c.documents.documents.isEmpty { Text("Scanne einen Brief oder hol ein PDF. Torque liest ihn auf dem iPhone, findet Fristen und Beträge und beantwortet Fragen dazu.").font(.read).lineSpacing(4).foregroundStyle(Ink.secondary).padding(.vertical, 20) }
+                        if c.documents.documents.isEmpty { Text("Scanne einen Brief oder hol ein PDF. Timely liest ihn auf dem iPhone, findet Fristen und Beträge und beantwortet Fragen dazu.").font(.read).lineSpacing(4).foregroundStyle(Ink.secondary).padding(.vertical, 20) }
                     }
                 }.padding(.horizontal, 20).padding(.bottom, 32)
             }.scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
@@ -88,7 +88,7 @@ struct DocumentDetail: View {
                 Button("Dokument löschen", role: .destructive) { asking = true }.font(.ui(16)).frame(minHeight: 44)
             }.padding(24).padding(.top, 16)
         }
-        .scrollDismissesKeyboard(.interactively).modifier(Notices()).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+        .scrollDismissesKeyboard(.interactively).modifier(Notices()).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
         .confirmationDialog("Dieses Dokument endgültig löschen?", isPresented: $asking, titleVisibility: .visible) { Button("Löschen", role: .destructive) { c.documents.delete(document.id); dismiss() } }
         .onDisappear { if c.documents.documents.contains(where: { $0.id == document.id }) { c.documents.update(document) } }
     }

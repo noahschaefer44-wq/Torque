@@ -13,25 +13,25 @@ private struct IntentProblem: Error, CustomLocalizedStringResourceConvertible {
 // MARK: Fragen
 
 /// Antwortet gesprochen, ohne die App zu öffnen. Im Hintergrund gibt es für geladene Modelle keine GPU, deshalb antwortet Apples Modell.
-/// Kann das nicht, geht Torque auf und nimmt die gewählte KI.
+/// Kann das nicht, geht Timely auf und nimmt die gewählte KI.
 struct AskWattIntent: AppIntent {
-    static let title: LocalizedStringResource = "Watt fragen"
-    static let description = IntentDescription("Stellt Watt eine Frage. Er kennt deine nächsten Termine und Aufgaben und antwortet gesprochen.")
+    static let title: LocalizedStringResource = "Slimely fragen"
+    static let description = IntentDescription("Stellt Slimely eine Frage. Er kennt deine nächsten Termine und Aufgaben und antwortet gesprochen.")
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
     /// Die Antwort kann Termine nennen, also nicht vom gesperrten iPhone.
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @Parameter(title: "Frage", requestValueDialog: "Was willst du wissen?") var question: String
-    static var parameterSummary: some ParameterSummary { Summary("Watt fragen: \(\.$question)") }
+    static var parameterSummary: some ParameterSummary { Summary("Slimely fragen: \(\.$question)") }
 
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let c = Conductor.shared, asked = question
         if AppleModel.state == .ready, let text = try? await AppleShort.answer(system: await Self.system(for: asked), prompt: asked, maxTokens: 240), !text.isEmpty, !text.contains(Self.pass) {
             return .result(value: text, dialog: "\(text)")
         }
-        guard systemContext.currentMode.canContinueInForeground else { throw IntentProblem("Dafür muss Torque offen sein. Entsperr das iPhone und frag noch mal.") }
-        try await continueInForeground("Dafür mache ich Torque auf.", alwaysConfirm: false)
+        guard systemContext.currentMode.canContinueInForeground else { throw IntentProblem("Dafür muss Timely offen sein. Entsperr das iPhone und frag noch mal.") }
+        try await continueInForeground("Dafür mache ich Timely auf.", alwaysConfirm: false)
         Outside.shared.whenReady { c.submit(asked) }
-        return .result(value: "", dialog: "Die Antwort steht gleich in Torque.")
+        return .result(value: "", dialog: "Die Antwort steht gleich in Timely.")
     }
 
     private static let pass = "WEITER"
@@ -93,10 +93,10 @@ private func spoken(_ d: Date, time: Bool) -> String {
     return time ? "\(day) um \(d.clock)" : day
 }
 
-/// Siri fragt nach dem Gedanken, Watt sortiert ihn ein. Die App bleibt zu.
+/// Siri fragt nach dem Gedanken, Slimely sortiert ihn ein. Die App bleibt zu.
 struct QuickNoteIntent: AppIntent {
     static let title: LocalizedStringResource = "Blitznotiz"
-    static let description = IntentDescription("Nimmt einen Gedanken auf und legt ihn als Aufgabe, Termin, Tagebuch oder ins Gedächtnis. Rückgängig geht in Torque.")
+    static let description = IntentDescription("Nimmt einen Gedanken auf und legt ihn als Aufgabe, Termin, Tagebuch oder ins Gedächtnis. Rückgängig geht in Timely.")
     static let supportedModes: IntentModes = .background
     /// Tagebuch und Gedächtnis sind bei gesperrtem iPhone nicht lesbar.
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
@@ -137,7 +137,7 @@ struct ScriptQuery: EntityStringQuery {
 }
 struct RunScriptIntent: AppIntent {
     static let title: LocalizedStringResource = "Linux-Skript starten"
-    static let description = IntentDescription("Öffnet Torque und führt ein Skript (.sh oder .py) aus deinem Linux-Ordner aus.")
+    static let description = IntentDescription("Öffnet Timely und führt ein Skript (.sh oder .py) aus deinem Linux-Ordner aus.")
     static let supportedModes: IntentModes = .foreground(.immediate)
     @Parameter(title: "Skript", requestValueDialog: "Welches Skript?") var script: ScriptEntity
     static var parameterSummary: some ParameterSummary { Summary("\(\.$script) in Linux starten") }
@@ -155,7 +155,7 @@ struct RunScriptIntent: AppIntent {
 // MARK: App öffnen
 
 struct ListenIntent: AppIntent {
-    static let title: LocalizedStringResource = "Torque zuhören lassen"
+    static let title: LocalizedStringResource = "Timely zuhören lassen"
     static let supportedModes: IntentModes = .foreground(.immediate)
     @MainActor func perform() async throws -> some IntentResult { ActionTarget.listen.run(); return .result() }
 }
@@ -166,7 +166,7 @@ struct JournalIntent: AppIntent {
 }
 struct TalkIntent: AppIntent {
     static let title: LocalizedStringResource = "Gespräch starten"
-    static let description = IntentDescription("Öffnet das freie Gespräch mit Watt.")
+    static let description = IntentDescription("Öffnet das freie Gespräch mit Slimely.")
     static let supportedModes: IntentModes = .foreground(.immediate)
     @MainActor func perform() async throws -> some IntentResult { ActionTarget.talk.run(); return .result() }
 }
@@ -177,10 +177,10 @@ enum ActionTarget: String, AppEnum, CaseIterable {
     case note, listen, talk, journal, briefing, focus, terminal
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Ziel")
     static let caseDisplayRepresentations: [ActionTarget: DisplayRepresentation] = [
-        .note: "Blitznotiz", .listen: "Watt etwas sagen", .talk: "Gespräch", .journal: "Tagebuch einsprechen", .briefing: "Lagebericht", .focus: "Fokus, 25 Minuten", .terminal: "Linux",
+        .note: "Blitznotiz", .listen: "Slimely etwas sagen", .talk: "Gespräch", .journal: "Tagebuch einsprechen", .briefing: "Lagebericht", .focus: "Fokus, 25 Minuten", .terminal: "Linux",
     ]
     var name: String {
-        switch self { case .note: "Blitznotiz"; case .listen: "Watt etwas sagen"; case .talk: "Gespräch"; case .journal: "Tagebuch"; case .briefing: "Lagebericht"; case .focus: "Fokus, 25 Minuten"; case .terminal: "Linux" }
+        switch self { case .note: "Blitznotiz"; case .listen: "Slimely etwas sagen"; case .talk: "Gespräch"; case .journal: "Tagebuch"; case .briefing: "Lagebericht"; case .focus: "Fokus, 25 Minuten"; case .terminal: "Linux" }
     }
     static var chosen: ActionTarget {
         get { ActionTarget(rawValue: UserDefaults.standard.string(forKey: "action.target") ?? "") ?? .note }
@@ -190,11 +190,11 @@ enum ActionTarget: String, AppEnum, CaseIterable {
         let c = Conductor.shared, target = self
         Outside.shared.whenReady {
             switch target {
-            case .note: Outside.shared.noting = true
-            case .listen: c.open(.home); if c.state != .listening { c.toggleListening() }
+            case .note: if c.calm { c.pop = .speak } else { Outside.shared.noting = true }
+            case .listen: if c.calm { c.open(.chat) } else { c.open(.home) }; if c.state != .listening { c.toggleListening() }
             case .talk: c.startTalk()
-            case .journal: c.open(.journal); if !c.recording { c.startJournal() }
-            case .briefing: c.briefing()
+            case .journal: c.open(.journal); if c.calm { Logbook.shared.talk(); return }; if !c.recording { c.startJournal() }
+            case .briefing: if c.calm { c.pop = .brief } else { c.briefing() }
             case .focus: if c.focusEnd == nil { c.startFocus(minutes: 25) } else { c.open(.focus) }
             case .terminal: c.open(.terminal)
             }
@@ -203,11 +203,11 @@ enum ActionTarget: String, AppEnum, CaseIterable {
 }
 /// Für die Aktionstaste. Ohne Ziel gilt die Wahl aus dem Pult, so bleibt die Taste in iOS einmal eingestellt.
 struct ActionKeyIntent: AppIntent {
-    static let title: LocalizedStringResource = "Torque-Taste"
-    static let description = IntentDescription("Macht, was du in Torque unter Aktionstaste gewählt hast. Oder leg das Ziel hier fest.")
+    static let title: LocalizedStringResource = "Timely-Taste"
+    static let description = IntentDescription("Macht, was du in Timely unter Aktionstaste gewählt hast. Oder leg das Ziel hier fest.")
     static let supportedModes: IntentModes = .foreground(.immediate)
     @Parameter(title: "Ziel") var target: ActionTarget?
-    static var parameterSummary: some ParameterSummary { Summary("Torque-Taste: \(\.$target)") }
+    static var parameterSummary: some ParameterSummary { Summary("Timely-Taste: \(\.$target)") }
     @MainActor func perform() async throws -> some IntentResult { (target ?? .chosen).run(); return .result() }
 }
 
@@ -216,7 +216,7 @@ struct ActionKeyPanel: View {
     @Environment(\.accent) private var accent
     @State private var chosen = ActionTarget.chosen
     var body: some View {
-        Panel(title: "Aktionstaste", note: "Stell in iOS unter Einstellungen, Aktionstaste den Kurzbefehl „Torque-Taste“ ein. Was er macht, wählst du hier.") {
+        Panel(title: "Aktionstaste", note: "Stell in iOS unter Einstellungen, Aktionstaste den Kurzbefehl „Timely-Taste“ ein. Was er macht, wählst du hier.") {
             VStack(spacing: 0) {
                 ForEach(ActionTarget.allCases, id: \.self) { t in
                     Button { chosen = t; ActionTarget.chosen = t } label: {
@@ -233,11 +233,11 @@ struct ActionKeyPanel: View {
 /// iOS erlaubt zehn. Jeder Satz muss den Namen der App enthalten.
 struct TorqueShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: AskWattIntent(), phrases: ["Frag \(.applicationName)", "Frag \(.applicationName) etwas", "Frag Watt in \(.applicationName)", "\(.applicationName) fragen"], shortTitle: "Watt fragen", systemImageName: "bubble.left.and.text.bubble.right")
+        AppShortcut(intent: AskWattIntent(), phrases: ["Frag \(.applicationName)", "Frag \(.applicationName) etwas", "Frag Slimely in \(.applicationName)", "\(.applicationName) fragen"], shortTitle: "Slimely fragen", systemImageName: "bubble.left.and.text.bubble.right")
         AppShortcut(intent: QuickNoteIntent(), phrases: ["Blitznotiz in \(.applicationName)", "Notiz für \(.applicationName)", "\(.applicationName) Blitznotiz"], shortTitle: "Blitznotiz", systemImageName: "bolt")
         AppShortcut(intent: AddTaskIntent(), phrases: ["Neue Aufgabe in \(.applicationName)", "Leg eine Aufgabe in \(.applicationName) an", "\(.applicationName) Aufgabe"], shortTitle: "Aufgabe", systemImageName: "checklist")
         AppShortcut(intent: AddEventIntent(), phrases: ["Neuer Termin in \(.applicationName)", "Trag einen Termin in \(.applicationName) ein", "\(.applicationName) Termin"], shortTitle: "Termin", systemImageName: "calendar.badge.plus")
-        AppShortcut(intent: ActionKeyIntent(), phrases: ["\(.applicationName) Taste"], shortTitle: "Torque-Taste", systemImageName: "button.programmable")
+        AppShortcut(intent: ActionKeyIntent(), phrases: ["\(.applicationName) Taste"], shortTitle: "Timely-Taste", systemImageName: "button.programmable")
         AppShortcut(intent: TalkIntent(), phrases: ["Gespräch mit \(.applicationName)", "Red mit \(.applicationName)", "Starte ein Gespräch in \(.applicationName)"], shortTitle: "Gespräch", systemImageName: "waveform")
         AppShortcut(intent: ListenIntent(), phrases: ["\(.applicationName) hör zu"], shortTitle: "Zuhören", systemImageName: "mic")
         AppShortcut(intent: JournalIntent(), phrases: ["Tagebuch in \(.applicationName)"], shortTitle: "Tagebuch", systemImageName: "book.closed")

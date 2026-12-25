@@ -18,15 +18,15 @@ enum PlaceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .full: "Mehr als 20 Orte kann iOS nicht im Blick behalten. Lösch oder pausier einen."
-        case .location: "Ohne Standort weiß ich nicht, wann du da bist. Erlaube ihn in den iOS-Einstellungen unter Torque."
-        case .notices: "Erlaube Mitteilungen in den iOS-Einstellungen unter Torque, sonst höre ich dich, du mich aber nicht."
+        case .location: "Ohne Standort weiß ich nicht, wann du da bist. Erlaube ihn in den iOS-Einstellungen unter Timely."
+        case .notices: "Erlaube Mitteilungen in den iOS-Einstellungen unter Timely, sonst höre ich dich, du mich aber nicht."
         case .nothing: "Dazu finde ich keinen Ort. Versuch es mit Straße oder Stadt."
         }
     }
 }
 
 /// Erinnerungen an Orten über `UNLocationNotificationTrigger`: iOS überwacht die Umgebung selbst und zeigt die Mitteilung auch,
-/// wenn Torque beendet ist. Dafür genügt laut Apple „Beim Verwenden der App“. CLMonitor meldet nur an die App, die dafür erst laufen müsste.
+/// wenn Timely beendet ist. Dafür genügt laut Apple „Beim Verwenden der App“. CLMonitor meldet nur an die App, die dafür erst laufen müsste.
 @Observable @MainActor final class Places {
     static let most = 20
     private(set) var list: [PlaceNote] = []

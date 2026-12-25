@@ -11,18 +11,18 @@ struct VoiceLoad: View {
             case .loading(let f):
                 HStack { Text("\(Int(f * 100)) %").font(.wide(20)).monospacedDigit().contentTransition(.numericText()); Spacer(); Text("von 400 MB").font(.small).foregroundStyle(Ink.secondary) }.foregroundStyle(Ink.primary)
                 Meter(fraction: f).animation(.quick, value: f)
-                HStack { Text("Lass Torque dabei offen.").font(.small).foregroundStyle(Ink.secondary); Spacer(); ActionButton(title: "Anhalten") { pack.cancel() } }
+                HStack { Text("Lass Timely dabei offen.").font(.small).foregroundStyle(Ink.secondary); Spacer(); ActionButton(title: "Anhalten") { pack.cancel() } }
             case .ready, .active:
                 HStack(spacing: 10) { Lamp(on: true); Text("Ist da. Ab jetzt rede ich selbst.").font(.read).foregroundStyle(Ink.primary) }
             case .absent, .failed:
                 if case .failed(let why) = pack.state { Text(why).font(.small).foregroundStyle(Ink.warn).fixedSize(horizontal: false, vertical: true) }
-                ActionButton(title: "Watts Stimme laden, 400 MB", filled: true) { pack.load() }
+                ActionButton(title: "Slimelys Stimme laden, 400 MB", filled: true) { pack.load() }
             }
         }
     }
 }
 
-/// Einmaliges Angebot nach dem Start, auch für alle, die Torque schon eingerichtet haben.
+/// Einmaliges Angebot nach dem Start, auch für alle, die Timely schon eingerichtet haben.
 struct VoiceOffer: View {
     @Environment(Conductor.self) private var c
     @Environment(\.dismiss) private var dismiss
@@ -44,7 +44,7 @@ struct VoiceOffer: View {
         .scrollBounceBehavior(.basedOnSize)
         .buttonStyle(PressStyle())
         .onDisappear { sample.stop() }
-        .onChange(of: done) { if done { sample.stop(); c.speaker.speak("Watt hier. Die Leitung steht.") } }
+        .onChange(of: done) { if done { sample.stop(); c.speaker.speak("Blubb. Ich bin Slimely.") } }
     }
     private var loading: Bool { if case .loading = WattVoicePack.shared.state { true } else { false } }
 
@@ -90,7 +90,7 @@ struct VoiceDoor: ViewModifier {
             .background {
                 Color.clear.sheet(isPresented: $open) {
                     VoiceOffer().environment(c).environment(\.accent, c.accent)
-                        .presentationDetents([.fraction(0.82), .large]).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.045, green: 0.04, blue: 0.035)).presentationCornerRadius(28)
+                        .presentationDetents([.fraction(0.82), .large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet).presentationCornerRadius(28)
                 }
             }
             .task(id: free) {

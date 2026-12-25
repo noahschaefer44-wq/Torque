@@ -22,10 +22,10 @@ enum ExtensionError: LocalizedError, Equatable {
         case .unreachable: "Der Dienst ist nicht erreichbar."
         case .timeout: "Der Dienst hat zu lange nicht geantwortet."
         case .notMCP: "Dort antwortet kein MCP-Server mit Streamable HTTP."
-        case .noTools: "Der Server bietet keine Werkzeuge an, die Torque benutzen kann."
-        case .privateAddress: "Adressen im eigenen Netzwerk liest Torque nicht."
+        case .noTools: "Der Server bietet keine Werkzeuge an, die Timely benutzen kann."
+        case .privateAddress: "Adressen im eigenen Netzwerk liest Timely nicht."
         case .notText: "Dort liegt keine lesbare Webseite."
-        case .needsInput: "Der Server will Rückfragen stellen. Das kann Torque noch nicht."
+        case .needsInput: "Der Server will Rückfragen stellen. Das kann Timely noch nicht."
         case .sessionLost: "Der Server hat die Verbindung beendet."
         case .unknownItem: "Diesen Eintrag kennt der Store nicht."
         case .keyMissing: "Dafür fehlt noch der Schlüssel."
@@ -118,7 +118,7 @@ enum SkillFile {
         let body = Untrusted.clean(lines[(end + 1)...].joined(separator: "\n"), limit: maxBytes, lines: true)
         guard !name.isEmpty, !summary.isEmpty, !body.isEmpty else { throw ExtensionError.notASkill }
         return ExtensionItem(id: "import." + url.absoluteString, kind: .skill, name: name, summary: summary, symbol: "doc.text", needsKey: false, keyURL: nil,
-                             worksOffline: true, note: "Von \(url.host ?? "") geladen, nicht von Torque geprüft. Der Text kann keine Werkzeuge starten und keine Freigaben ändern.",
+                             worksOffline: true, note: "Von \(url.host ?? "") geladen, nicht von Timely geprüft. Der Text kann keine Werkzeuge starten und keine Freigaben ändern.",
                              instructions: body, url: url.absoluteString)
     }
 

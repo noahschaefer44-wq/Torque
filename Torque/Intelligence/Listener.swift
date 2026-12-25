@@ -8,8 +8,8 @@ enum ListenerError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .microphoneDenied: "Torque darf das Mikrofon nicht benutzen. Erlaub es in den iPhone-Einstellungen unter Torque."
-        case .speechDenied: "Die Spracherkennung ist aus. Erlaub sie in den iPhone-Einstellungen unter Torque."
+        case .microphoneDenied: "Timely darf das Mikrofon nicht benutzen. Erlaub es in den iPhone-Einstellungen unter Timely."
+        case .speechDenied: "Die Spracherkennung ist aus. Erlaub sie in den iPhone-Einstellungen unter Timely."
         case .noGerman: "Die deutsche Offline-Erkennung fehlt noch. Schalte in den Einstellungen unter Allgemein, Tastatur die Diktierfunktion für Deutsch ein und warte kurz im WLAN."
         case .noMicrophone: "Das Mikrofon ist gerade nicht verfügbar. Vielleicht benutzt es eine andere App oder ein Anruf."
         case .failed: "Die Spracherkennung ist ausgefallen. Versuch es noch mal."
@@ -17,7 +17,7 @@ enum ListenerError: LocalizedError, Equatable {
     }
 }
 
-/// Womit Torque zuhört. Beides läuft auf dem Gerät.
+/// Womit Timely zuhört. Beides läuft auf dem Gerät.
 enum ListeningEngine: String, Sendable {
     case dictation       // Diktierfunktion von iOS
     case transcriber     // neues Sprachmodell ab iOS 26, eigener Download
@@ -202,7 +202,7 @@ final class Listener: ListenerProtocol {
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
         request.taskHint = .dictation
-        request.contextualStrings = ["Torque"] + vocabulary.prefix(90)
+        request.contextualStrings = ["Timely"] + vocabulary.prefix(90)
         capture.setSink(.init(append: { request.append($0) }, end: { request.endAudio() }))
         recognition = Self.recognize(request, with: recognizer, run: run) { [weak self] update in
             self?.handle(update)
@@ -213,7 +213,7 @@ final class Listener: ListenerProtocol {
         run += 1
         let mine = run
         capture.setSink(.init(append: { feed.append($0) }, end: { feed.end() }))
-        analysis = feed.run(words: ["Torque", "Watt"] + vocabulary.prefix(90)) { [weak self] text, ended in
+        analysis = feed.run(words: ["Timely", "Slimely"] + vocabulary.prefix(90)) { [weak self] text, ended in
             self?.handle(Update(run: mine, text: text, endsSegment: false, isFinal: ended, failed: false))
         }
     }

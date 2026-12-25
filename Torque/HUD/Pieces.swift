@@ -6,6 +6,12 @@ struct CoreSlot: View {
     var module: Module
     var fill: CGFloat = 0.42      // Radius im Verhältnis zur kürzeren Seite
     var body: some View {
+        // Im ruhigen Design gibt es keinen Kern, dort sitzt Slimely
+        if Design.calm {
+            SlimeView(mood: c.state == .alert ? .sulky : .calm, level: { c.speaker.level }, talking: c.state == .speaking).padding(4)
+        } else { gauge }
+    }
+    private var gauge: some View {
         Color.clear
             // Im Raum der eigenen Seite gemessen, damit der Kern beim Wischen nicht seitlich wegläuft
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("page")) } action: { f in
@@ -165,7 +171,7 @@ struct MoodStrip: View {
                 for (i, m) in days.enumerated() {
                     let x = CGFloat(i) * step
                     if let m { let h = s.height * CGFloat(m / 5); g.fill(Path(CGRect(x: x, y: s.height - h, width: step * 0.6, height: h)), with: .color(accent.opacity(0.35 + m * 0.13))) }
-                    else { g.fill(Path(CGRect(x: x, y: s.height - 2, width: step * 0.6, height: 2)), with: .color(.white.opacity(0.2))) }
+                    else { g.fill(Path(CGRect(x: x, y: s.height - 2, width: step * 0.6, height: 2)), with: .color(Ink.primary.opacity(0.2))) }
                 }
             }.frame(height: 48)
             Text("Stimmung, letzte 30 Tage").font(.small).foregroundStyle(Ink.muted)

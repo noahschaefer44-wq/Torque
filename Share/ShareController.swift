@@ -125,7 +125,7 @@ import UniformTypeIdentifiers
             if data != nil { p.file = p.id.uuidString + (type == .pdf ? ".pdf" : ".bild") }
             if (try? p.post(data)) != nil {
                 if let u = TorqueLink.inbox.url, await open(u) { return nil }
-                return "Liegt bereit. Mach Torque auf, dann geht es dort weiter."
+                return "Liegt bereit. Mach Timely auf, dann geht es dort weiter."
             }
         }
         if data == nil, item.text.count <= TorqueLink.limit {
@@ -133,10 +133,10 @@ import UniformTypeIdentifiers
         } else {
             clip()
             if let u = TorqueLink.pasted(item.kind, action).url, await open(u) { return nil }
-            return "Ich komme von hier nicht in die App. Es liegt in der Zwischenablage, füg es in Torque ein."
+            return "Ich komme von hier nicht in die App. Es liegt in der Zwischenablage, füg es in Timely ein."
         }
         clip()
-        return "Ich komme von hier nicht in die App. Es liegt in der Zwischenablage, füg es in Torque ein."
+        return "Ich komme von hier nicht in die App. Es liegt in der Zwischenablage, füg es in Timely ein."
     }
     /// Nur auf diesem iPhone und nur zehn Minuten.
     private func clip() {
@@ -189,7 +189,7 @@ private struct ShareFace: View {
                     if desk.phase == .ready || desk.phase == .sending {
                         ForEach(Array(desk.ideas.enumerated()), id: \.element.id) { i, idea in row(idea, first: i == 0) }
                         if desk.usesClipboard {
-                            Text("Deine Signatur erlaubt keinen gemeinsamen Ordner. Deshalb geht das über die Zwischenablage, dein letzter Eintrag dort wird ersetzt. iOS fragt in Torque einmal nach dem Einsetzen.")
+                            Text("Deine Signatur erlaubt keinen gemeinsamen Ordner. Deshalb geht das über die Zwischenablage, dein letzter Eintrag dort wird ersetzt. iOS fragt in Timely einmal nach dem Einsetzen.")
                                 .font(.ui(13)).foregroundStyle(Tone.quiet).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                         }
                     }

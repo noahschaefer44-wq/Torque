@@ -22,7 +22,7 @@ struct ResearchScreen: View {
                     Panel(title: "Dauer", note: length) { Tuner(options: ResearchDepth.allCases.map { ($0, $0.title) }, selection: $depth) }
                     VStack(alignment: .leading, spacing: 10) {
                         ActionButton(title: "Losschicken", icon: "magnifyingglass", filled: true) { typing = false; let q = question; question = ""; research.start(q, depth: depth) }.disabled(!ready).opacity(ready ? 1 : 0.4)
-                        Text(NetGate.shared.allowed ? "Sucht mit \(research.tools.map(\.title).joined(separator: ", ")). Ins Netz gehen nur deine Frage und Suchwörter daraus." : "Dafür braucht Watt das Internet.").font(.small).foregroundStyle(Ink.secondary)
+                        Text(NetGate.shared.allowed ? "Sucht mit \(research.tools.map(\.title).joined(separator: ", ")). Ins Netz gehen nur deine Frage und Suchwörter daraus." : "Dafür braucht Slimely das Internet.").font(.small).foregroundStyle(Ink.secondary)
                         if research.tools.count == 1 { Text("Mit einem Schlüssel für Brave oder Perplexity im Store findet er auch Aktuelles.").font(.small).foregroundStyle(Ink.secondary) }
                     }.fixedSize(horizontal: false, vertical: true)
                 }
@@ -100,7 +100,7 @@ private struct ReportSheet: View {
                     }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(22).padding(.bottom, 20)
                 }
             }
-            .background(Ink.bench).navigationTitle("Bericht").navigationBarTitleDisplayMode(.inline)
+            .background(Ink.sheet).navigationTitle("Bericht").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Menu { Button("Als Word") { export(.word) }; Button("Als PDF") { export(.pdf) } } label: { if exporting { ProgressView() } else { Image(systemName: "square.and.arrow.up") } }.accessibilityLabel("Als Datei").disabled(exporting)
@@ -108,7 +108,7 @@ private struct ReportSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
         }
-        .modifier(Notices()).preferredColorScheme(.dark).quickLookPreview($shown)
+        .modifier(Notices()).preferredColorScheme(Design.calm ? nil : .dark).quickLookPreview($shown)
     }
     private func claim(_ k: ResearchClaim, _ r: ResearchReport) -> some View {
         let on = unfolded.contains(k.id)

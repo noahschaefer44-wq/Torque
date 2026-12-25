@@ -8,7 +8,7 @@ enum NetError: LocalizedError, Equatable {
     case offlineMode, noNetwork
     var errorDescription: String? {
         switch self {
-        case .offlineMode: "Der Offline-Modus ist an. Dafür braucht Torque das Internet."
+        case .offlineMode: "Der Offline-Modus ist an. Dafür braucht Timely das Internet."
         case .noNetwork: "Keine Internetverbindung."
         }
     }

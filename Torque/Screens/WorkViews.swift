@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Laufende Funkwelle. Zeigt auf einen Blick, dass Watt arbeitet und die App nicht hängt.
+/// Laufende Funkwelle. Zeigt auf einen Blick, dass Slimely arbeitet und die App nicht hängt.
 struct SignalWave: View {
     @Environment(\.accent) private var accent
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -35,7 +35,7 @@ struct Elapsed: View {
     }
 }
 
-/// Im Gespräch, solange noch kein Wort da ist: Watt am Sender, was er tut, wie lange schon, und der Weg hinaus.
+/// Im Gespräch, solange noch kein Wort da ist: Slimely am Sender, was er tut, wie lange schon, und der Weg hinaus.
 struct WorkRow: View {
     @Environment(Conductor.self) private var c
     var body: some View {
@@ -64,10 +64,10 @@ struct WorkBadge: View {
             Button { c.open(.chat) } label: {
                 HStack(spacing: 10) {
                     SignalWave(height: 14).frame(width: 60)
-                    Text(c.step ?? "Watt arbeitet").font(.small).foregroundStyle(Ink.primary).lineLimit(1)
+                    Text(c.step ?? "Slimely arbeitet").font(.small).foregroundStyle(Ink.primary).lineLimit(1)
                     if let s = c.workSince { Elapsed(since: s) }
-                }.padding(.horizontal, 16).frame(minHeight: 44).glassEffect(.regular.tint(.black.opacity(0.55)), in: .capsule)
-            }.buttonStyle(PressStyle()).padding(.horizontal, 20).transition(.move(edge: .top).combined(with: .opacity)).accessibilityLabel("Watt arbeitet. Zum Gespräch")
+                }.padding(.horizontal, 16).frame(minHeight: 44).glassEffect(Design.calm ? .regular : .regular.tint(.black.opacity(0.55)), in: .capsule)
+            }.buttonStyle(PressStyle()).padding(.horizontal, 20).transition(.move(edge: .top).combined(with: .opacity)).accessibilityLabel("Slimely arbeitet. Zum Gespräch")
         }
     }
 }

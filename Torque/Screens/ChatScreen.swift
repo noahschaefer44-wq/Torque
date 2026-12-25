@@ -39,7 +39,7 @@ struct ChatScreen: View {
     private var empty: some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
-            if c.rig.watt { WattFigure(pose: c.state == .listening ? .listen : .idle).frame(height: 230).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 6) }
+            if c.rig.watt, !Design.calm { WattFigure(pose: c.state == .listening ? .listen : .idle).frame(height: 230).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 6) }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(starters, id: \.self) { s in
                     Button { c.submit(s) } label: { HStack { Text(s).font(.ui(17)).foregroundStyle(Ink.primary).multilineTextAlignment(.leading); Spacer(); Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(c.accent) }.frame(minHeight: 50).contentShape(Rectangle()) }.buttonStyle(PressStyle())
@@ -112,7 +112,7 @@ struct MessageRow: View {
                 if !message.text.isEmpty {
                     Text(message.text).font(.read).lineSpacing(3).foregroundStyle(Ink.primary).textSelection(.enabled)
                         .padding(.horizontal, 16).padding(.vertical, 11)
-                        .background(Color.white.opacity(0.11), in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22, bottomTrailingRadius: 6, topTrailingRadius: 22, style: .continuous))
+                        .background(Ink.primary.opacity(0.11), in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22, bottomTrailingRadius: 6, topTrailingRadius: 22, style: .continuous))
                 }
             }.frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 56)
         } else {
@@ -133,7 +133,7 @@ struct MessageRow: View {
     }
 }
 
-/// Die neueste Antwort spricht Watt selbst, ältere stehen ruhig da.
+/// Die neueste Antwort spricht Slimely selbst, ältere stehen ruhig da.
 struct AnswerRow: View {
     @Environment(Conductor.self) private var c
     var text: String
@@ -274,7 +274,7 @@ struct AttachSheet: View {
         let sees = c.brain.canSeeImages
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
-                PhotosPicker(selection: $photo, matching: .images) { row("photo.on.rectangle", "Foto", sees ? "Watt schaut es sich an" : "Deine KI kann keine Bilder sehen, nur Text darin") }
+                PhotosPicker(selection: $photo, matching: .images) { row("photo.on.rectangle", "Foto", sees ? "Slimely schaut es sich an" : "Deine KI kann keine Bilder sehen, nur Text darin") }
                 Button { files = true } label: { row("folder", "Datei", "PDF, Text oder Code") }
                 Button { dismiss(); c.open(.documents) } label: { row("doc.viewfinder", "Papier scannen", "Landet bei deinen Dokumenten") }
                 if !linux.isEmpty {
@@ -283,7 +283,7 @@ struct AttachSheet: View {
                 }
             }.padding(24).padding(.top, 12)
         }
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
         .fileImporter(isPresented: $files, allowedContentTypes: [.pdf, .text, .sourceCode, .json, .commaSeparatedText]) { r in
             guard case .success(let u) = r else { return }
             let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
@@ -328,7 +328,7 @@ struct HistorySheet: View {
             .searchable(text: $query, prompt: "In allen Gesprächen suchen")
             .navigationTitle("Gespräche").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
-        }.preferredColorScheme(.dark)
+        }.preferredColorScheme(Design.calm ? nil : .dark)
     }
     private func row(_ chat: Chat, _ note: String) -> some View {
         Button { c.openChat(chat); dismiss() } label: {

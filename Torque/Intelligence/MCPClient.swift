@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Werkzeug eines MCP-Servers, auf das gekürzt, was Torque braucht. Alle Texte stammen vom Server und gelten als fremd.
+/// Werkzeug eines MCP-Servers, auf das gekürzt, was Timely braucht. Alle Texte stammen vom Server und gelten als fremd.
 struct MCPTool: Codable, Hashable, Sendable {
     struct Param: Codable, Hashable, Sendable {
         enum Kind: String, Codable, Sendable { case string, integer, number, boolean }
@@ -217,7 +217,7 @@ actor MCPClient {
         }
     }
 
-    private static let clientInfo: [String: Any] = ["name": "Torque", "version": "1.0"]
+    private static let clientInfo: [String: Any] = ["name": "Timely", "version": "1.0"]
 
     private func remember(_ box: [String: Any]?, key: String) {
         let name = (box?[key] as? [String: Any])?["title"] as? String ?? (box?[key] as? [String: Any])?["name"] as? String

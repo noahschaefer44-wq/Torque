@@ -6,7 +6,7 @@ public enum OfficeError: LocalizedError, Equatable {
         switch self {
         case .notOffice: "Das ist keine Word-, Excel- oder PowerPoint-Datei. Alte Formate wie .doc speicherst du vorher als .docx."
         case .tooBig: "Die Datei ist zu groß. Bis 60 MB geht es."
-        case .encoding: "Die Datei benutzt eine Zeichenkodierung, die Torque nicht kennt."
+        case .encoding: "Die Datei benutzt eine Zeichenkodierung, die Timely nicht kennt."
         case .broken(let part): "Die Datei ist beschädigt (\(part))."
         case .plan(let why): why
         }

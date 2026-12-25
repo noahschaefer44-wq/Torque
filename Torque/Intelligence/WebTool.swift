@@ -42,7 +42,7 @@ enum WebTool: String, CaseIterable, Sendable {
             // URLComponents lässt + stehen, der Server läse es als Leerzeichen
             parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
             var request = URLRequest(url: parts.url!)
-            request.setValue("Torque/1.0 (iOS app; personal assistant)", forHTTPHeaderField: "User-Agent")
+            request.setValue("Timely/1.0 (iOS app; personal assistant)", forHTTPHeaderField: "User-Agent")
             request.timeoutInterval = 15
             return request
         case .brave:

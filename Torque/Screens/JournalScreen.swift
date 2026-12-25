@@ -12,7 +12,7 @@ struct JournalScreen: View {
         .animation(.torque, value: c.recording)
         .sheet(item: $open) { e in
             JournalDetail(entry: e).environment(c).environment(\.accent, c.accent)
-                .presentationBackground(Color.black.opacity(0.9)).presentationDragIndicator(.visible).presentationCornerRadius(20)
+                .presentationBackground(Ink.sheet).presentationDragIndicator(.visible).presentationCornerRadius(20)
         }
     }
     private var count: String { let n = c.journal.entries.count; return n == 0 ? "Noch leer" : n == 1 ? "1 Eintrag" : "\(n) Einträge" }
@@ -42,7 +42,7 @@ struct JournalScreen: View {
                         Button { open = e } label: { row(e) }.buttonStyle(PressStyle())
                     }
                     if c.journal.entries.isEmpty {
-                        Text("Sprich deinen Tag ein. Torque macht daraus einen lesbaren Eintrag und behält den Originaltext.")
+                        Text("Sprich deinen Tag ein. Timely macht daraus einen lesbaren Eintrag und behält den Originaltext.")
                             .font(.read).lineSpacing(4).foregroundStyle(Ink.secondary).padding(20)
                     }
                 }.padding(.bottom, 24)
@@ -84,7 +84,7 @@ struct MoodMark: View {
     @Environment(\.accent) private var accent
     var mood: Int
     var body: some View {
-        HStack(alignment: .bottom, spacing: 2) { ForEach(1..<6) { i in Rectangle().fill(i <= mood ? accent : Color.white.opacity(0.18)).frame(width: 3, height: CGFloat(4 + i * 2)) } }
+        HStack(alignment: .bottom, spacing: 2) { ForEach(1..<6) { i in Rectangle().fill(i <= mood ? accent : Ink.primary.opacity(0.18)).frame(width: 3, height: CGFloat(4 + i * 2)) } }
             .accessibilityElement().accessibilityLabel("Stimmung \(mood) von 5")
     }
 }

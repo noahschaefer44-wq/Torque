@@ -7,8 +7,8 @@ enum ConsolePage: String, Identifiable, CaseIterable {
     var title: String {
         switch self {
         case .profile: "Profil"; case .lock: "Sperre"; case .data: "Daten"
-        case .brain: "KI"; case .packs: "Downloads"; case .store: "Store"; case .watt: "Watt"; case .voice: "Stimme und Töne"; case .look: "Kern und Farbe"
-        case .home: "Startseite"; case .tube: "Bildröhre"; case .rights: "Was Watt darf"; case .nudges: "Mitteilungen"; case .links: "Verbindungen"; case .account: "Konto und Abgleich"; case .device: "Gerät"
+        case .brain: "KI"; case .packs: "Downloads"; case .store: "Store"; case .watt: "Slimely"; case .voice: "Stimme und Töne"; case .look: "Kern und Farbe"
+        case .home: "Startseite"; case .tube: "Bildröhre"; case .rights: "Was Slimely darf"; case .nudges: "Mitteilungen"; case .links: "Verbindungen"; case .account: "Konto und Abgleich"; case .device: "Gerät"
         }
     }
 }
@@ -26,7 +26,7 @@ struct ConsoleScreen: View {
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                             area(.mail, mailNote); area(.journal, note(c.journal.entries.count, "Eintrag", "Einträge"))
                             area(.memory, note(c.memory.graph.nodes.count, "Eintrag", "Einträge")); area(.documents, note(c.documents.documents.count, "Dokument", "Dokumente"))
-                            area(.habits, note(c.habits.habits.count, "Serie", "Serien")); area(.offline, NetGate.shared.offlineMode ? "Alles offline" : "Karten, Wissen, 112")
+                            area(.habits, note(c.habits.habits.count, "Streak", "Streaks")); area(.offline, NetGate.shared.offlineMode ? "Alles offline" : "Karten, Wissen, 112")
                             area(.orders, note(Autopilot.shared.orders.list.count, "Auftrag", "Aufträge")); area(.radio, "\(Autopilot.shared.radio.minutes) Min.")
                             area(.make, "Dateien, Minis")
                             area(.body, c.band.bpm.map { "Puls \($0)" } ?? "Puls, Schlaf")
@@ -37,7 +37,7 @@ struct ConsoleScreen: View {
                     Panel(title: "Du") {
                         jack(.profile, c.dossier.title.isEmpty ? (c.nick.isEmpty ? "Ohne Namen" : c.nick) : c.dossier.title, !c.dossier.text.isEmpty)
                         if c.account.isConfigured { jack(.account, c.account.user?.name ?? "Ohne Konto", c.account.user != nil) }
-                        jack(.data, c.sync.conflicts.isEmpty ? (c.backup.folderName == nil ? "Abgleich, Import, Sicherung" : "Wird gesichert") : "Watt hat eine Frage", !c.sync.conflicts.isEmpty || c.backup.folderName != nil)
+                        jack(.data, c.sync.conflicts.isEmpty ? (c.backup.folderName == nil ? "Abgleich, Import, Sicherung" : "Wird gesichert") : "Slimely hat eine Frage", !c.sync.conflicts.isEmpty || c.backup.folderName != nil)
                         jack(.lock, ["Aus", "Privates", "Ganze App"][min(2, max(0, c.rig.lock))], c.rig.lock > 0)
                     }
                     Panel(title: "Denken") {
@@ -45,7 +45,7 @@ struct ConsoleScreen: View {
                         jack(.packs, "Modelle, Stimmen, Sprachen")
                         jack(.store, c.extensions.activeSkill?.name ?? "Skills, Werkzeuge, MCP", c.extensions.activeSkill != nil)
                     }
-                    Panel(title: "Watt") {
+                    Panel(title: "Slimely") {
                         jack(.watt, Self.bite(c.persona.bite), true)
                         jack(.voice, c.persona.speaks ? "Liest vor" : "Still", c.persona.speaks)
                         jack(.rights, rights)
@@ -73,7 +73,7 @@ struct ConsoleScreen: View {
         Button { c.open(m) } label: {
             VStack(alignment: .leading, spacing: 2) { Text(m.title).font(.wide(17)).foregroundStyle(Ink.primary); Text(note).font(.small).foregroundStyle(Ink.secondary).lineLimit(1) }
                 .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading).padding(.horizontal, 14)
-                .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.42)); RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LinearGradient(colors: [.black, .white.opacity(0.14)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+                .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Design.calm ? Ink.field : .black.opacity(0.42)); RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LinearGradient(colors: Design.calm ? [.clear, .clear] : [.black, Ink.primary.opacity(0.14)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
                 .contentShape(Rectangle())
         }.buttonStyle(PressStyle())
     }
@@ -93,11 +93,11 @@ struct ConsoleSheet: View {
                     ScrollView { VStack(alignment: .leading, spacing: 14) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(16) }.scrollDismissesKeyboard(.interactively)
                 }
             }
-            .background(Color(red: 0.035, green: 0.03, blue: 0.024))
+            .background(Design.calm ? Ink.ground : Color(red: 0.035, green: 0.03, blue: 0.024))
             .navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
-        .toggleStyle(.flip).modifier(Notices()).preferredColorScheme(.dark)
+        .toggleStyle(.flip).modifier(Notices()).preferredColorScheme(Design.calm ? nil : .dark)
     }
     private func percent(_ v: Double) -> String { v < 0.01 ? "Aus" : "\(Int((v * 100).rounded())) %" }
 
@@ -109,7 +109,7 @@ struct ConsoleSheet: View {
         case .profile: ProfileRows()
         case .data: DataRows()
         case .lock:
-            Panel(title: "Face ID", note: "Sperrt, sobald du Torque verlässt.") { Tuner(options: [(0, "Aus"), (1, "Privates"), (2, "Alles")], selection: Binding(get: { c.rig.lock }, set: { v in Task { @MainActor in if await c.unlock() { c.rig.lock = v } } })) }
+            Panel(title: "Face ID", note: "Sperrt, sobald du Timely verlässt.") { Tuner(options: [(0, "Aus"), (1, "Privates"), (2, "Alles")], selection: Binding(get: { c.rig.lock }, set: { v in Task { @MainActor in if await c.unlock() { c.rig.lock = v } } })) }
             Text("Privates sind Tagebuch, Dokumente und Gedächtnis.").font(.small).foregroundStyle(Ink.secondary)
         case .brain:
             Panel { Toggle(isOn: $brain.automatic) { label("Automatisch wählen", "Kurzes erledigt Apple, Schweres das stärkste Modell, das du erlaubst.") } }
@@ -129,18 +129,18 @@ struct ConsoleSheet: View {
             Panel {
                 Toggle("Figur anzeigen", isOn: $c.rig.watt)
                 DatePicker("Dein Geburtstag", selection: Binding(get: { birthday }, set: { c.rig.birthday = String(DayKey.of($0).suffix(5)) }), displayedComponents: .date).font(.read).environment(\.locale, .de).frame(minHeight: 52)
-                Text("Bleibt auf dem iPhone. Watt braucht ihn für die Partymütze.").font(.small).foregroundStyle(Ink.secondary)
+                Text("Bleibt auf dem iPhone. Slimely braucht ihn für die Partymütze.").font(.small).foregroundStyle(Ink.secondary)
             }
         case .voice:
             Panel(title: "Stimme") {
                 Toggle("Antworten vorlesen", isOn: $c.persona.speaks)
                 if !WattVoicePack.shared.isReady { VoiceLoad().padding(.vertical, 8) }
-                Toggle(isOn: $c.persona.radio) { label("Funkknacken", "Ein Klacken, bevor er spricht und wenn er fertig ist") }
-                Picker("Stimme", selection: Binding(get: { c.speaker.voiceID ?? "" }, set: { c.speaker.voiceID = $0.isEmpty ? nil : $0; c.speaker.speak("Watt hier. So klinge ich also.") })) {
+                Toggle(isOn: $c.persona.radio) { label("Blubbern", "Zwei Blasen, bevor er spricht und wenn er fertig ist") }
+                Picker("Stimme", selection: Binding(get: { c.speaker.voiceID ?? "" }, set: { c.speaker.voiceID = $0.isEmpty ? nil : $0; c.speaker.speak("Ich bin Slimely. So klinge ich also.") })) {
                     Text("Beste vorhandene").tag("")
                     ForEach(c.speaker.voices, id: \.id) { v in Text(v.name).tag(v.id) }
                 }.pickerStyle(.navigationLink).font(.read).frame(minHeight: 52)
-                ActionButton(title: "Probe hören") { c.speaker.speak("Watt hier. Die Leitung steht. Was hast du wieder vergessen?") }
+                ActionButton(title: "Probe hören") { c.speaker.speak("Hey, ich bin Slimely. Was hast du heute wieder vergessen?") }
             }
             Panel(title: "Klicks") {
                 Toggle("Töne", isOn: Binding(get: { c.sounds.enabled }, set: { c.sounds.enabled = $0; c.rig.clicks = c.rig.clicks }))
@@ -163,7 +163,7 @@ struct ConsoleSheet: View {
                 Toggle("Bei Fokus fast weiß", isOn: $c.rig.focusWhite)
                 Toggle("Im Notfall rot", isOn: $c.rig.emergencyRed)
                 Toggle("Startsequenz", isOn: $c.rig.intro)
-                Toggle("Watt grüßt beim Öffnen", isOn: $c.rig.greet)
+                Toggle("Slimely grüßt beim Öffnen", isOn: $c.rig.greet)
             }
             Panel(title: "App-Symbol") { IconShelf() }
         case .home:
@@ -193,20 +193,21 @@ struct ConsoleSheet: View {
                     .confirmationDialog(c.sync.enabled ? "Alle Einträge im Gedächtnis löschen, auch auf deinen anderen Geräten?" : "Alle Einträge im Gedächtnis löschen?", isPresented: $erasing, titleVisibility: .visible) { Button("Alles löschen", role: .destructive) { c.memory.eraseAll() } }
             }
         case .nudges:
-            Panel(title: "Watt meldet sich") {
+            Panel(title: "Slimely meldet sich") {
                 Toggle("Termin beginnt gleich", isOn: allowed(\.eventSoon))
                 Toggle("Du schiebst etwas vor dir her", isOn: allowed(\.postponed))
-                Toggle("Eine Serie droht zu reißen", isOn: allowed(\.streaks))
+                Toggle("Ein Streak droht zu reißen", isOn: allowed(\.streaks))
                 Toggle("Abends eine Frage zum Tag", isOn: allowed(\.evening))
                 if c.nudges.evening { clock("Uhrzeit", Binding(get: { c.nudges.eveningMinutes }, set: { c.nudges.eveningMinutes = $0; Task { await c.replan() } })) }
             }
             LimitPanel()
-            Panel(title: "Morgenlage", note: "Ist jetzt ein Dauerauftrag, zusammen mit allem, was Watt von selbst macht.") { Jack(title: "Daueraufträge", value: "Öffnen") { dismiss(); Autopilot.shared.tab = .orders; c.open(.orders) } }
+            Panel(title: "Morgenlage", note: "Ist jetzt ein Dauerauftrag, zusammen mit allem, was Slimely von selbst macht.") { Jack(title: "Daueraufträge", value: "Öffnen") { dismiss(); Autopilot.shared.tab = .orders; c.open(.orders) } }
             Panel(title: "Sperrbildschirm") { Toggle(isOn: Binding(get: { Island.enabled }, set: { Island.enabled = $0; Task { await Island.update(events: c.agenda.events) } })) { label("Nächster Termin mit Countdown", "Auch in der Dynamic Island. Geht nur, wenn deine Installation Erweiterungen erlaubt.") } }
         case .links: LinkRows()
         case .account:
             Panel { AccountRows() }
         case .device:
+            if Design.calm { Panel(title: "App-Symbol") { IconShelf() } }
             Gauges(v: c.system.vitals)
             Text("Wetterdaten: Open-Meteo.com").font(.small).foregroundStyle(Ink.muted).padding(.top, 12)
         }
@@ -220,7 +221,7 @@ struct ConsoleSheet: View {
     private func allowed(_ k: ReferenceWritableKeyPath<Nudges, Bool>) -> Binding<Bool> {
         Binding(get: { c.nudges[keyPath: k] }, set: { on in
             Task { @MainActor in
-                if on, await !Notifier.allow() { c.say("Erlaube Mitteilungen in den iOS-Einstellungen unter Torque."); return }
+                if on, await !Notifier.allow() { c.say("Erlaube Mitteilungen in den iOS-Einstellungen unter Timely."); return }
                 c.nudges[keyPath: k] = on; await c.replan()
             }
         })
@@ -250,9 +251,9 @@ struct PackShelf: View {
     private func name(_ k: PackKind) -> String { switch k { case .language: "Denken"; case .listening: "Zuhören"; case .voice: "Stimmen"; case .translation: "Sprachen" } }
     private var hint: String {
         switch kind {
-        case .language: "Laufen ganz auf dem iPhone. Lass Torque beim Laden offen."
+        case .language: "Laufen ganz auf dem iPhone. Lass Timely beim Laden offen."
         case .listening: "Wandelt Gesprochenes ohne Netz in Text um."
-        case .voice: "Watts Stimme lädst du hier. Weitere lädt iOS selbst, in den Einstellungen unter Bedienungshilfen."
+        case .voice: "Slimelys Stimme lädst du hier. Weitere lädt iOS selbst, in den Einstellungen unter Bedienungshilfen."
         case .translation: "Übersetzen ohne Netz."
         }
     }
@@ -323,7 +324,7 @@ struct LinkRows: View {
 
 struct IconShelf: View {
     @Environment(Conductor.self) private var c
-    private let icons = [("AppIcon", "Kern"), ("IconWatt", "Watt"), ("IconRoehre", "Röhre"), ("IconBlitz", "Blitz")]
+    private let icons = [("AppIcon", "Slimely"), ("IconMuetze", "Mit Mütze"), ("IconNacht", "Schläft")]
     var body: some View {
         HStack(spacing: 12) {
             ForEach(icons, id: \.0) { id, name in
@@ -350,7 +351,7 @@ struct Gauges: View {
         VStack(spacing: 20) {
             line("Akku", "\(Int((v.battery * 100).rounded()))", "%", v.battery, v.charging ? "lädt" : v.lowPower ? "Stromsparmodus" : "", warn: v.battery < 0.2 && !v.charging, 0)
             line("Speicher frei", v.storageFree.formatted(.number.locale(.de).precision(.fractionLength(0))), "GB", v.storageUsedFraction, "\(Int(v.storageUsedFraction * 100)) % belegt", warn: v.storageUsedFraction > 0.92, 1)
-            line("Arbeitsspeicher", v.memoryUsed.formatted(.number.locale(.de).precision(.fractionLength(0))), "MB", v.memoryFraction, "von Torque benutzt", warn: v.memoryFraction > 0.85, 2)
+            line("Arbeitsspeicher", v.memoryUsed.formatted(.number.locale(.de).precision(.fractionLength(0))), "MB", v.memoryFraction, "von Timely benutzt", warn: v.memoryFraction > 0.85, 2)
             HStack {
                 Label(v.network, systemImage: v.network == "Offline" ? "wifi.slash" : v.network == "WLAN" ? "wifi" : "antenna.radiowaves.left.and.right")
                 Spacer()
@@ -381,7 +382,7 @@ struct Scale: View, Animatable {
             for i in 0..<n {
                 let on = Double(i) / Double(n) < fraction
                 let h = i % 10 == 0 ? s.height : s.height * 0.6
-                g.fill(Path(CGRect(x: CGFloat(i) * step, y: s.height - h, width: 2, height: h)), with: .color(on ? color : .white.opacity(0.18)))
+                g.fill(Path(CGRect(x: CGFloat(i) * step, y: s.height - h, width: 2, height: h)), with: .color(on ? color : Ink.primary.opacity(0.18)))
             }
         }
     }
@@ -400,7 +401,7 @@ struct AccountRows: View {
                     Button("Konto löschen", role: .destructive) { asking = true }.frame(minHeight: 44)
                 }
             } else {
-                Text("Du nutzt Torque ohne Konto.").font(.read).foregroundStyle(Ink.secondary)
+                Text("Du nutzt Timely ohne Konto.").font(.read).foregroundStyle(Ink.secondary)
                 ActionButton(title: "Anmelden oder registrieren") {
                     // Erst das Sheet schließen, sonst verschwindet unter ihm der Screen, der es zeigt
                     dismiss()
@@ -445,7 +446,7 @@ struct SyncRows: View {
             case .needsCode:
                 Text("Zu diesem Konto gibt es schon Daten. Gib den Code von deinem anderen Gerät ein.").font(.small).foregroundStyle(Ink.secondary)
                 TextField("", text: $code, prompt: Text("Wiederherstellungscode").foregroundStyle(Ink.muted)).textInputAutocapitalization(.characters).autocorrectionDisabled().font(.system(size: 15, design: .monospaced))
-                    .padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) }
+                    .padding(12).background { Plate(cut: 8).fill(Ink.primary.opacity(0.07)) }
                 HStack(spacing: 12) {
                     if CodeScanner.works { ActionButton(title: "QR-Code scannen", filled: true) { scanning = true } }
                     ActionButton(title: "Übernehmen") { attempt { try await c.sync.enterCode(code); code = "" } }.disabled(code.isEmpty)
@@ -460,7 +461,7 @@ struct SyncRows: View {
             if let secret = c.sync.recoveryCode {
                 if showing {
                     Text("Schreib diesen Code auf. Ohne ihn und ohne dieses iPhone kann niemand deine Daten auf dem Server lesen, auch wir nicht.").font(.small).foregroundStyle(Ink.secondary)
-                    Text(secret).font(.system(size: 16, weight: .medium, design: .monospaced)).foregroundStyle(Ink.primary).textSelection(.enabled).padding(12).frame(maxWidth: .infinity, alignment: .leading).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) }.privacySensitive()
+                    Text(secret).font(.system(size: 16, weight: .medium, design: .monospaced)).foregroundStyle(Ink.primary).textSelection(.enabled).padding(12).frame(maxWidth: .infinity, alignment: .leading).background { Plate(cut: 8).fill(Ink.primary.opacity(0.07)) }.privacySensitive()
                 }
                 ActionButton(title: showing ? "Code verbergen" : "Wiederherstellungscode zeigen") { showing.toggle() }
             }

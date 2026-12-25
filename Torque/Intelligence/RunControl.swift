@@ -156,7 +156,7 @@ enum BrainError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .missing: "Es ist noch keine KI bereit. Lade ein Modell oder schalte Apple Intelligence ein."
-        case .background: "Unterbrochen, weil Torque in den Hintergrund ging."
+        case .background: "Unterbrochen, weil Timely in den Hintergrund ging."
         case .tooLong: "Der Text ist zu lang für das aktive Modell. Kürz ihn oder teil ihn auf."
         case .refused: "Apple Intelligence beantwortet das nicht. Mit einem geladenen Modell geht es vielleicht."
         case .language: "Apple Intelligence unterstützt diese Sprache hier noch nicht."

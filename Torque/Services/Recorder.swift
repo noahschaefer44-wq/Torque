@@ -174,7 +174,7 @@ enum TapeError: LocalizedError {
     }
 
     private func follow(_ feed: TapeFeed, for id: UUID) {
-        live = feed.run(words: ["Torque"] + vocabulary.prefix(90)) { [weak self] update in
+        live = feed.run(words: ["Timely"] + vocabulary.prefix(90)) { [weak self] update in
             guard let self, self.current == id else { return }
             switch update {
             case .tail(let text): self.tail = text
@@ -248,7 +248,7 @@ enum TapeError: LocalizedError {
                 if (try? await resume()) != nil { return }
             }
             guard phase == .held(byUser: false), UIApplication.shared.applicationState != .active else { return }
-            await Signals.shared.post("recorder.held", title: "Die Aufnahme steht", body: "Nach der Unterbrechung kam das Mikrofon nicht zurück. Öffne Torque, dann geht es weiter.", rank: .order)
+            await Signals.shared.post("recorder.held", title: "Die Aufnahme steht", body: "Nach der Unterbrechung kam das Mikrofon nicht zurück. Öffne Timely, dann geht es weiter.", rank: .order)
         }
     }
 
@@ -458,7 +458,7 @@ enum TapeError: LocalizedError {
         sweep()
     }
 
-    /// Torque wurde während der Aufnahme beendet. Alle geschlossenen Teile sind noch da.
+    /// Timely wurde während der Aufnahme beendet. Alle geschlossenen Teile sind noch da.
     private func rescue(_ rec: Recording) {
         let files = (try? FileManager.default.contentsOfDirectory(at: home(rec.id), includingPropertiesForKeys: nil)) ?? []
         var parts = rec.parts
@@ -497,7 +497,7 @@ enum TapeError: LocalizedError {
         guard let i = recordings.firstIndex(where: { $0.id == id }) else { return }
         edit(&recordings[i])
         guard saving else { return }
-        do { try LocalFiles.write(recordings[i], to: note(id)) } catch { say("Der Speicher nimmt gerade nichts an. Schaffe Platz und lass Torque offen.") }
+        do { try LocalFiles.write(recordings[i], to: note(id)) } catch { say("Der Speicher nimmt gerade nichts an. Schaffe Platz und lass Timely offen.") }
     }
 
     private nonisolated static func freeSpace() -> Int64 {

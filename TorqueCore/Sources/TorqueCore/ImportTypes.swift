@@ -64,10 +64,10 @@ public enum ImportError: LocalizedError, Equatable {
         let unpack = "Tippe in der Dateien-App auf die ZIP-Datei, dann wird sie entpackt. Wähle danach den Ordner aus."
         switch self {
         case .zipBroken: return "Die ZIP-Datei ist beschädigt oder unvollständig. Lade sie noch einmal herunter."
-        case .zipKind: return "Diese Art von ZIP-Datei kann Torque nicht öffnen. " + unpack
+        case .zipKind: return "Diese Art von ZIP-Datei kann Timely nicht öffnen. " + unpack
         case .zipLocked: return "Die ZIP-Datei ist mit einem Passwort geschützt. " + unpack
         case .tooBig: return "Die Datei ist zu groß, um sie auf dem iPhone einzulesen."
-        case .unknown: return "Dieses Format kennt Torque nicht."
+        case .unknown: return "Dieses Format kennt Timely nicht."
         case .noDate: return "In der Tabelle gibt es keine Spalte mit einem Datum."
         }
     }

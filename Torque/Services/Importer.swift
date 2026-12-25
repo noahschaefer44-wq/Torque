@@ -8,7 +8,7 @@ enum ImporterError: LocalizedError {
         switch self {
         case .locked: "Entsperre das iPhone und versuche es noch einmal."
         case .storage: "Es konnte nicht alles gespeichert werden. Prüfe den freien Speicher und starte den Import noch einmal, Vorhandenes wird übersprungen."
-        case .nothing: "In der Auswahl ist nichts, was Torque lesen kann."
+        case .nothing: "In der Auswahl ist nichts, was Timely lesen kann."
         }
     }
 }

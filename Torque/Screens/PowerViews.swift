@@ -1,7 +1,7 @@
 import SwiftUI
 import TorqueCore
 
-/// Watt fragt, wie es bei Hitze weitergeht. Erscheint von selbst, solange eine Frage offen ist.
+/// Slimely fragt, wie es bei Hitze weitergeht. Erscheint von selbst, solange eine Frage offen ist.
 struct HeatCard: View {
     @Environment(Conductor.self) private var c
     private var room: EngineRoom { c.brain.room }
@@ -42,7 +42,7 @@ struct HeatCard: View {
     }
 }
 
-/// „Watt arbeitet, noch etwa 12 s“. Ohne verlässliches Tempo steht nur da, was er tut.
+/// „Slimely arbeitet, noch etwa 12 s“. Ohne verlässliches Tempo steht nur da, was er tut.
 struct WorkLine: View {
     @Environment(Conductor.self) private var c
 
@@ -60,7 +60,7 @@ struct WorkLine: View {
         }
     }
     private static func phase(_ phase: EngineRoom.Work.Phase?) -> String {
-        switch phase { case .loading: "Watt holt das Modell"; case .writing: "Watt schreibt"; case .reading, nil: "Watt arbeitet" }
+        switch phase { case .loading: "Slimely holt das Modell"; case .writing: "Slimely schreibt"; case .reading, nil: "Slimely arbeitet" }
     }
 }
 
@@ -163,7 +163,7 @@ struct ReadingCard: View {
                 } else if let summary = document.summary {
                     Text(summary).font(.read).lineSpacing(4).foregroundStyle(Ink.primary).textSelection(.enabled)
                     if let r = document.readings?.first(where: { $0.question == nil }) {
-                        Text(r.unreadable == 0 ? "Watt hat den ganzen Text gelesen." : "\(r.unreadable) von \(r.total) Abschnitten ließen sich nicht lesen.").font(.small).foregroundStyle(Ink.secondary)
+                        Text(r.unreadable == 0 ? "Slimely hat den ganzen Text gelesen." : "\(r.unreadable) von \(r.total) Abschnitten ließen sich nicht lesen.").font(.small).foregroundStyle(Ink.secondary)
                     }
                 } else {
                     let resume = reader.resumePoint(document)

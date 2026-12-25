@@ -101,7 +101,7 @@ import WebKit
 
     /// Schaltet die Röhre ein oder aus, mit Strich und Aufklappen.
     func show(_ on: Bool) { call("machine.tube.show(on)", ["on": on]) }
-    /// Watt kommt ins Bild und sagt etwas. Ohne Haltung geht er wieder.
+    /// Slimely kommt ins Bild und sagt etwas. Ohne Haltung geht er wieder.
     func watt(_ pose: String, _ text: String = "") { call("machine.tube.watt(pose, text)", ["pose": pose, "text": text]) }
     func tube(tint: SIMD3<Float>, hot: SIMD3<Float>, curve: Double, text: Int) {
         let size = [11, 14.667, 18.333][min(2, max(0, text))]

@@ -4,7 +4,7 @@ import TorqueCore
 import UIKit
 import WebKit
 
-/// Kleine Werkzeuge, die Watt baut. Jedes ist eine HTML-Datei und läuft ohne Netz in einem abgeschotteten WKWebView.
+/// Kleine Werkzeuge, die Slimely baut. Jedes ist eine HTML-Datei und läuft ohne Netz in einem abgeschotteten WKWebView.
 @Observable @MainActor final class Minis {
     static let shared = Minis()
 

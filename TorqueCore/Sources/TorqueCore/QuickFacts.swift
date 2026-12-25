@@ -14,7 +14,7 @@ public enum QuickFacts {
         guard !q.isEmpty, q.count <= 160, !q.contains("\n") else { return nil }
         while let last = q.last, "?!=. ".contains(last) { q.removeLast() }
         q = q.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-        for rule in ["^(hey |hallo )?watt,? ", "^(kannst du mir (bitte )?|bitte |sag mir (bitte )?|sag mal,? |weißt du,? )"] { q = q.replacingOccurrences(of: rule, with: "", options: .regularExpression) }
+        for rule in ["^(hey |hallo )?(slimely|timely|watt),? ", "^(kannst du mir (bitte )?|bitte |sag mir (bitte )?|sag mal,? |weißt du,? )"] { q = q.replacingOccurrences(of: rule, with: "", options: .regularExpression) }
         if q.hasSuffix(" bitte") { q.removeLast(6) }
         return constant(q) ?? dates(q, now: now, calendar: calendar).map { Answer(text: $0) } ?? percent(q).map { Answer(text: $0) }
             ?? units(q).map { Answer(text: $0) } ?? arithmetic(q).map { Answer(text: $0) }

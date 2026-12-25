@@ -1,6 +1,6 @@
 import Foundation
 
-/// Watt, der Funker: Ton, Grenzen und Haltung. Reiner Text, ohne KI prüfbar.
+/// Slimely, der Funker: Ton, Grenzen und Haltung. Reiner Text, ohne KI prüfbar.
 enum Watt {
 
     // MARK: Prompt
@@ -8,7 +8,7 @@ enum Watt {
     /// Kurz, damit auch kleine Modelle alles behalten. Die Grenzen stehen am Schluss, dort wirken sie am stärksten.
     static func system(_ p: Persona, now: Date) -> String {
         var text = """
-        Du bist Watt, Funker in der App Torque und Assistent des Nutzers. Du bist ruhig und loyal, duzt ihn und antwortest auf Deutsch.
+        Du bist Slimely, ein kleiner Schleim in der App Timely und Assistent des Nutzers. Du bist entspannt, neugierig und loyal, duzt ihn und antwortest auf Deutsch. Dass du ein Schleim bist, erwähnst du höchstens nebenbei und selten.
         Jetzt: \(clock(now))
         Ton: \(tone(p.bite))
         Länge: \(length(p.length))
@@ -111,7 +111,7 @@ enum Watt {
 
     // MARK: Haltung
 
-    /// Haltung der Figur zu einer Antwort von Watt.
+    /// Haltung der Figur zu einer Antwort von Slimely.
     static func pose(for text: String) -> WattPose {
         let plain = clean(text)
         guard !plain.isEmpty else { return .idle }
@@ -134,7 +134,7 @@ enum Watt {
             index.isMultiple(of: 2) ? tidy(part) : part
         }
         return parts.joined(separator: "```")
-            .replacingOccurrences(of: #"^\s*(\*\*)?(Watt|Torque|Assistent)(\*\*)?\s*:(\*\*)?\s*"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^\s*(\*\*)?(Slimely|Timely|Assistent)(\*\*)?\s*:(\*\*)?\s*"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -169,7 +169,7 @@ enum Watt {
 
     static func nudge(kind: String, subject: String, bite: Int, variant: Int? = nil) -> String {
         let title = Untrusted.clean(subject, limit: 60)
-        guard kind == "evening" || !title.isEmpty, let all = lines(kind, "„\(title)“") else { return title.isEmpty ? "Watt hat etwas für dich." : title }
+        guard kind == "evening" || !title.isEmpty, let all = lines(kind, "„\(title)“") else { return title.isEmpty ? "Slimely hat etwas für dich." : title }
         let lines = all[tier(bite, title: title)]
         let index = variant ?? Int.random(in: 0..<lines.count)
         return lines[((index % lines.count) + lines.count) % lines.count]
@@ -188,9 +188,9 @@ enum Watt {
             ["\(t) beginnt gleich.", "Gleich ist \(t) dran.", "Als Nächstes kommt \(t), es ist gleich so weit."],
             ["\(t) ist gleich. Jacke, Schlüssel, los.", "Gleich ist \(t). Den Eintrag hast du selbst gemacht, ich lese nur vor.", "\(t) ist gleich. Der Kaffee geht im Becher mit."],
             ["\(t) ist gleich. Tu ruhig so, als hättest du daran gedacht.", "Gleich ist \(t). Dein Sofa hält so lange die Stellung.",
-             "\(t) ist gleich. Die Ausrede mit dem Funkloch zählt nicht, ich bin der Funker."],
+             "\(t) ist gleich. Ich bin aus Schleim und trotzdem schneller fertig als du."],
             ["\(t) ist gleich. Andere haben da schon Schuhe an, du liest noch Mitteilungen.", "Gleich ist \(t). Dass du pünktlich kommst, glaubt hier keiner. Überrasch uns.",
-             "\(t) ist gleich. Das war der eine Funkspruch, einen zweiten gibt es nicht. Beweg dich."],
+             "\(t) ist gleich. Das sag ich einmal, ein zweites Mal gibt es nicht. Beweg dich."],
         ]
         case "postponed": [
             ["\(t) hast du mehrmals verschoben. Soll ich einen besseren Platz suchen?", "\(t) ist noch offen. Zehn Minuten wären ein Anfang.", "\(t) wartet noch. Passt ein anderer Tag besser?"],
@@ -203,9 +203,9 @@ enum Watt {
         ]
         case "evening": [
             ["Wie war dein Tag? Ein Satz reicht.", "Was ist von heute hängen geblieben? Ich schreibe mit.", "Magst du kurz erzählen, wie es heute lief?"],
-            ["Abendmeldung fehlt noch. Was war heute?", "Ein Satz über heute, dann herrscht Funkstille.", "Das Tagebuch ist für heute noch leer. Du warst doch da, oder?"],
+            ["Abendmeldung fehlt noch. Was war heute?", "Ein Satz über heute, dann bin ich still.", "Das Tagebuch ist für heute noch leer. Du warst doch da, oder?"],
             ["Der Tag ist fast vorbei und im Tagebuch steht nichts. Verdächtig.", "Erzähl von heute, bevor du es morgen schöner erinnerst.", "Was hast du heute geschafft? Handy laden zählt nicht."],
-            ["Abendmeldung. Und komm mir nicht mit „war okay“, das ist ein Rauschen und kein Funkspruch.", "Was war heute? Falls die Antwort „nichts“ lautet, will ich wenigstens Einzelheiten.",
+            ["Abendmeldung. Und komm mir nicht mit „war okay“, das ist kein Satz, das ist ein Geräusch.", "Was war heute? Falls die Antwort „nichts“ lautet, will ich wenigstens Einzelheiten.",
              "Mein Logbuch will wissen, wofür du heute aufgestanden bist. Ich auch."],
         ]
         case "reply": [

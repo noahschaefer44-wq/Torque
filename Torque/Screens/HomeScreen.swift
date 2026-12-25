@@ -51,7 +51,7 @@ struct HomeScreen: View {
             })
             .onTapGesture { if c.state == .speaking || c.state == .thinking { c.stopAll() } else { c.toggleListening() } }
             .onLongPressGesture(minimumDuration: 0.45) { c.startTalk() }
-            .accessibilityElement().accessibilityLabel("Torque").accessibilityAddTraits(.isButton).accessibilityHint("Tippen, um zu sprechen")
+            .accessibilityElement().accessibilityLabel("Timely").accessibilityAddTraits(.isButton).accessibilityHint("Tippen, um zu sprechen")
             .accessibilityAction(named: "Gespräch beginnen") { c.startTalk() }
     }
 }

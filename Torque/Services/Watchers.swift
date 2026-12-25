@@ -150,7 +150,7 @@ struct Watcher: Codable, Identifiable, Hashable, Sendable {
         let r = try await PageFetch.load(address, accept: "text/plain")
         // RFC 9309: Fehlt die Datei, ist alles erlaubt. Streikt der Server, wird gewartet.
         if r.status == 429 || r.status >= 500 { throw PageFetch.Failure(outcome: .server, status: r.status) }
-        let found = (200..<300).contains(r.status) ? RobotRules(String(decoding: r.body, as: UTF8.self), agent: "Torque") : .open
+        let found = (200..<300).contains(r.status) ? RobotRules(String(decoding: r.body, as: UTF8.self), agent: "Timely") : .open
         robots[host] = (found, .now)
         return found
     }
@@ -206,7 +206,7 @@ struct Watcher: Codable, Identifiable, Hashable, Sendable {
             request.timeoutInterval = 12
             request.setValue(accept, forHTTPHeaderField: "Accept")
             request.setValue("de, en;q=0.7", forHTTPHeaderField: "Accept-Language")
-            request.setValue("Torque/1.0 (iOS app; personal assistant)", forHTTPHeaderField: "User-Agent")
+            request.setValue("Timely/1.0 (iOS app; personal assistant)", forHTTPHeaderField: "User-Agent")
             let transfer = HTTPTransfer()
             let (status, chunks) = try await transfer.start(request)
             let head = transfer.response

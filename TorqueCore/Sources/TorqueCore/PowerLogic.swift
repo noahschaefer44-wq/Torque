@@ -30,7 +30,7 @@ public enum PowerRules {
 
 public enum HeatChoice: String, CaseIterable, Sendable { case goOn, slower, smaller, stop }
 
-/// Entscheidet, wann Watt wegen Hitze fragt. Stufen wie bei iOS: 0 normal, 1 warm, 2 heiß, 3 kritisch.
+/// Entscheidet, wann Slimely wegen Hitze fragt. Stufen wie bei iOS: 0 normal, 1 warm, 2 heiß, 3 kritisch.
 public struct HeatLogic: Equatable, Sendable {
     public enum Step: Equatable, Sendable { case nothing, ask([HeatChoice]), halt, close }
 

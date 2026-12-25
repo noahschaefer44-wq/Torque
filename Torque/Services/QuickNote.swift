@@ -167,6 +167,11 @@ import UIKit
         return out
     }
     private func allDay(_ title: String, from: Date, to: Date) throws -> String {
+        if Planbook.shared.owns {
+            let days = max(1, (Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: from), to: Calendar.current.startOfDay(for: to)).day ?? 0) + 1)
+            let i = Planbook.shared.save(PlanItem(title: title, kind: .event, start: from, minutes: days * 1440, hasTime: false, allDay: true))
+            return "plan.\(i.id.uuidString).\(HabitLogic.key(from))"
+        }
         guard let calendar = store.defaultCalendarForNewEvents else { throw AgendaError.noCalendar }
         let e = EKEvent(eventStore: store)
         e.calendar = calendar; e.title = title; e.isAllDay = true; e.startDate = from; e.endDate = max(from, to)
@@ -176,6 +181,10 @@ import UIKit
 
     /// Entfernt nur, was diese Notiz selbst angelegt hat.
     private func remove(_ f: Filed) throws {
+        switch f.place {
+        case .reminder(let id), .event(let id): if let p = PlanHit.parse(id) { Planbook.shared.delete(p.item); recent.removeAll { $0.id == f.id }; return }
+        default: break
+        }
         switch f.place {
         case .reminder(let id):
             if let r = store.calendarItem(withIdentifier: id) as? EKReminder { try store.remove(r, commit: true) }

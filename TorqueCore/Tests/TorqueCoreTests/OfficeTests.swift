@@ -97,10 +97,10 @@ final class OfficeTests: XCTestCase {
         let file = OfficeZip.pack([.init("word/document.xml", xml), .init("word/x.bin", Data([1, 2, 3]))])
         let fields = try OfficeTemplate.fields(in: file, kind: .word)
         XCTAssertEqual(fields.map(\.label), ["Name", "Tag", "Unterschrift"])
-        let out = try OfficeTemplate.fill(file, kind: .word, values: ["mark:name": "Ä & Co\nZeile 2", fields[2].id: "Watt"])
+        let out = try OfficeTemplate.fill(file, kind: .word, values: ["mark:name": "Ä & Co\nZeile 2", fields[2].id: "Slimely"])
         let done = try part(out, "word/document.xml")
         XCTAssertTrue(done.contains("<w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">Hallo Ä &amp; Co</w:t><w:br/><w:t xml:space=\"preserve\">Zeile 2</w:t></w:r>"), done)
-        XCTAssertTrue(done.contains(">, bis {{ Tag }}!</w:t>")); XCTAssertTrue(done.contains("Unterschrift: Watt<")); XCTAssertTrue(done.contains("Kapitel ........... 3"))
+        XCTAssertTrue(done.contains(">, bis {{ Tag }}!</w:t>")); XCTAssertTrue(done.contains("Unterschrift: Slimely<")); XCTAssertTrue(done.contains("Kapitel ........... 3"))
         XCTAssertEqual(try OfficeZip.open(out).read("word/x.bin"), Data([1, 2, 3]))
         XCTAssertEqual(try OfficeTemplate.fill(file, kind: .word, values: ["mark:name": "  "]), file)
     }

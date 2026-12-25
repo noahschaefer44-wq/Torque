@@ -1,7 +1,7 @@
 import AVFoundation
 import Observation
 
-/// Liest Antworten vor: mit Watts eigener Stimme, und solange die nicht geladen ist, mit der besten Männerstimme von iOS.
+/// Liest Antworten vor: mit Slimelys eigener Stimme, und solange die nicht geladen ist, mit der besten Männerstimme von iOS.
 @Observable @MainActor
 final class Speaker: SpeakerProtocol {
     /// Setzt der Conductor. Steuert hier nur das Knacken, ob überhaupt gesprochen wird, prüft er selbst.
@@ -27,7 +27,7 @@ final class Speaker: SpeakerProtocol {
     // Funk
     @ObservationIgnored private var radioVoice: RadioVoice?
     @ObservationIgnored private var onRadio = false        // diese Antwort läuft über den eigenen Abspieler
-    @ObservationIgnored private var own = false            // und zwar mit Watts eigener Stimme
+    @ObservationIgnored private var own = false            // und zwar mit Slimelys eigener Stimme
     @ObservationIgnored private var ownFailures = 0
     @ObservationIgnored private var signingOff: Date?
     @ObservationIgnored private var reroutes = 0
@@ -77,7 +77,7 @@ final class Speaker: SpeakerProtocol {
         if finished { endStream() }
     }
 
-    /// Watts Stimme schon laden, während die KI noch nachdenkt.
+    /// Slimelys Stimme schon laden, während die KI noch nachdenkt.
     func warm() { if ownFailures < 2, VoiceShelf.shared.usesOwn { VoiceEngine.shared.warm() } }
 
     func stop() {
@@ -216,7 +216,7 @@ final class Speaker: SpeakerProtocol {
 
     private func observeSystem() {
         let center = NotificationCenter.default
-        // Nach einem Anruf spricht Watt nicht ungefragt weiter
+        // Nach einem Anruf spricht Slimely nicht ungefragt weiter
         center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
             guard raw == AVAudioSession.InterruptionType.began.rawValue else { return }
@@ -282,8 +282,8 @@ final class VoiceShelf {
     struct Voice: Identifiable, Equatable { var id: String; var name: String; var premium: Bool }
 
     private var installed: [Voice] = []
-    /// Beste zuerst. Watts eigene steht vorn, sobald sie geladen ist.
-    var voices: [Voice] { (WattVoicePack.shared.isReady ? [Voice(id: WattVoicePack.id, name: "Watt", premium: true)] : []) + installed }
+    /// Beste zuerst. Slimelys eigene steht vorn, sobald sie geladen ist.
+    var voices: [Voice] { (WattVoicePack.shared.isReady ? [Voice(id: WattVoicePack.id, name: "Slimely", premium: true)] : []) + installed }
     /// Die Stimmen von iOS
     var system: [Voice] { installed }
     /// `nil` nimmt automatisch die beste.
@@ -302,7 +302,7 @@ final class VoiceShelf {
 
     var usesOwn: Bool { activeID == WattVoicePack.id }
 
-    /// Die Stimme von iOS, auch als Ersatz, falls Watts eigene ausfällt
+    /// Die Stimme von iOS, auch als Ersatz, falls Slimelys eigene ausfällt
     var voice: AVSpeechSynthesisVoice? {
         let id = activeID == WattVoicePack.id ? installed.first?.id : activeID
         return id.flatMap { AVSpeechSynthesisVoice(identifier: $0) } ?? AVSpeechSynthesisVoice(language: "de-DE")
@@ -315,7 +315,7 @@ final class VoiceShelf {
         func rank(_ voice: AVSpeechSynthesisVoice) -> Int {
             // Eloquence klingt blechern und steht deshalb hinten
             let base = voice.identifier.contains("eloquence") ? -10 : voice.quality.rawValue * 10
-            // Watt ist ein Mann. Lieber eine einfache Männerstimme als eine gute Frauenstimme.
+            // Slimely ist ein Mann. Lieber eine einfache Männerstimme als eine gute Frauenstimme.
             return base + (voice.language == "de-DE" ? 1 : 0) + (voice.gender == .male ? 100 : 0)
         }
         installed = german.sorted { (rank($0), $1.name) > (rank($1), $0.name) }.map { voice in

@@ -4,7 +4,7 @@ import TorqueCore
 /// Zustand des Kerns. Steuert Partikelform, Farbe und Ton.
 enum CoreState: Int, Sendable { case idle = 0, listening = 1, thinking = 2, speaking = 3, alert = 4 }
 
-// MARK: Intelligence (Torque/Intelligence)
+// MARK: Intelligence (Timely/Intelligence)
 
 /// Einheitliche Schnittstelle auf die lokale KI. Implementierung: `Brain`.
 @MainActor protocol BrainProtocol: AnyObject {
@@ -63,7 +63,7 @@ struct ModelOption: Identifiable, Hashable, Codable, Sendable {
     func stop()
 }
 
-// MARK: Services (Torque/Services)
+// MARK: Services (Timely/Services)
 
 struct DayEvent: Identifiable, Hashable, Sendable {
     var id: String; var title: String; var start: Date; var end: Date
@@ -249,7 +249,7 @@ struct ExtensionItem: Identifiable, Codable, Hashable, Sendable {
 
 // MARK: - v2
 
-/// Watts Ton. Für neue Nutzer 4. Ab 8 mit Schimpfwörtern.
+/// Slimelys Ton. Für neue Nutzer 4. Ab 8 mit Schimpfwörtern.
 struct Persona: Codable, Equatable, Sendable {
     var bite = 4                 // 0 höflich … 10 gnadenlos
     var speaks = true            // Antworten vorlesen
@@ -299,7 +299,7 @@ struct BrainRequest: Sendable {
     var maxTokens = 600; var personal: Bool
 }
 @MainActor protocol BrainV2Protocol: AnyObject {
-    /// true: Torque wählt je Aufgabe. Kurzes Apple, Schweres das stärkste erlaubte Modell.
+    /// true: Timely wählt je Aufgabe. Kurzes Apple, Schweres das stärkste erlaubte Modell.
     var automatic: Bool { get set }
     func run(_ request: BrainRequest) -> AsyncThrowingStream<String, Error>
     func finish(_ request: BrainRequest) async throws -> String
@@ -325,7 +325,7 @@ struct TorqueDocument: Identifiable, Codable, Hashable, Sendable {
     var id = UUID(); var title: String; var added = Date(); var file: String; var pages: Int
     var text: String; var findings: [DocumentFinding] = []
     var readings: [DocumentReading]?     // Zusammenfassung und Zwischenstände, optional wegen älterer Dateien
-    /// Zusammenfassung des ganzen Dokuments, falls Watt es schon gelesen hat
+    /// Zusammenfassung des ganzen Dokuments, falls Slimely es schon gelesen hat
     var summary: String? { readings?.first { $0.question == nil }?.result }
 }
 @MainActor protocol DocumentsProtocol: AnyObject {
@@ -355,7 +355,7 @@ struct Habit: Identifiable, Codable, Hashable, Sendable {
 struct Workout: Hashable, Sendable { var name: String; var start: Date; var minutes: Int; var kcal: Int }
 struct HealthDay: Hashable, Sendable { var steps: Int; var sleepHours: Double?; var workouts: [Workout] }
 struct Birthday: Identifiable, Hashable, Sendable { var id: String; var name: String; var next: Date; var turns: Int? }
-struct TodoTask: Identifiable, Hashable, Sendable { var id: String; var title: String; var due: Date?; var hasTime: Bool; var recurring: Bool; var priority: Int }
+struct TodoTask: Identifiable, Hashable, Sendable { var id: String; var title: String; var due: Date?; var hasTime: Bool; var recurring: Bool; var priority: Int; var every = "" }
 struct RepoStatus: Identifiable, Hashable, Sendable { var id: String; var name: String; var run: String; var state: String; var updated: Date; var url: String }
 @MainActor protocol LinksProtocol: AnyObject {
     var health: HealthDay? { get }; var healthProblem: String? { get }
@@ -386,7 +386,7 @@ struct EmergencyCard: Codable, Hashable, Sendable {
 // Kennenlernen
 struct QuizQuestion: Codable, Hashable, Sendable { var text: String; var options: [String]; var topic: String }
 
-// Watt meldet sich
+// Slimely meldet sich
 @MainActor protocol NudgesProtocol: AnyObject {
     var eventSoon: Bool { get set }; var postponed: Bool { get set }; var evening: Bool { get set }
     var eveningMinutes: Int { get set }

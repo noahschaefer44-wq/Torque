@@ -22,7 +22,7 @@ public enum RelayRules {
         }
         var talk: [String] = []
         for l in before.reversed() where left > 200 {
-            let t = (l.fromUser ? "Nutzer: " : "Watt: ") + l.text
+            let t = (l.fromUser ? "Nutzer: " : "Slimely: ") + l.text
             guard t.count < left else { break }
             talk.insert(t, at: 0); left -= t.count + 2
         }

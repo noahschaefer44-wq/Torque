@@ -60,10 +60,10 @@ final class WatchTests: XCTestCase {
         for o in [WatchLogic.Outcome.fine, .network, .gone, .refused, .limited(retryAfter: 1), .server, .unreadable] { XCTAssertGreaterThanOrEqual(WatchLogic.wait(o, everyHours: 1, fails: 1).seconds, 3600) }
     }
     func testRobots() {
-        let r = RobotRules("User-agent: *\nDisallow: /suche\nDisallow: /*.pdf$\nAllow: /suche/hilfe\n\nUser-agent: Boese\nUser-agent: Schlimm\nDisallow: /", agent: "Torque")
+        let r = RobotRules("User-agent: *\nDisallow: /suche\nDisallow: /*.pdf$\nAllow: /suche/hilfe\n\nUser-agent: Boese\nUser-agent: Schlimm\nDisallow: /", agent: "Timely")
         XCTAssertTrue(r.allows("/")); XCTAssertTrue(r.allows("")); XCTAssertFalse(r.allows("/suche?q=a")); XCTAssertTrue(r.allows("/suche/hilfe/a")); XCTAssertFalse(r.allows("/a/b.pdf")); XCTAssertTrue(r.allows("/a/b.pdf?x"))
-        XCTAssertFalse(RobotRules("User-agent: Boese\nUser-agent: Torque\nDisallow: /", agent: "Torque").allows("/a")); XCTAssertTrue(RobotRules("User-agent: *\nDisallow: /\nUser-agent: torque\nDisallow:", agent: "Torque").allows("/a"))
-        XCTAssertFalse(RobotRules("User-agent: *\r\nDisallow: /typo3/ # intern\r\n", agent: "Torque").allows("/typo3/x")); XCTAssertTrue(RobotRules("", agent: "Torque").allows("/a")); XCTAssertTrue(RobotRules("<html>404</html>", agent: "Torque").allows("/a"))
+        XCTAssertFalse(RobotRules("User-agent: Boese\nUser-agent: Timely\nDisallow: /", agent: "Timely").allows("/a")); XCTAssertTrue(RobotRules("User-agent: *\nDisallow: /\nUser-agent: timely\nDisallow:", agent: "Timely").allows("/a"))
+        XCTAssertFalse(RobotRules("User-agent: *\r\nDisallow: /typo3/ # intern\r\n", agent: "Timely").allows("/typo3/x")); XCTAssertTrue(RobotRules("", agent: "Timely").allows("/a")); XCTAssertTrue(RobotRules("<html>404</html>", agent: "Timely").allows("/a"))
         XCTAssertFalse(RobotRules("User-agent: *\nDisallow: /a*b*c", agent: "T").allows("/axxbxxc")); XCTAssertTrue(RobotRules("User-agent: *\nDisallow: /a*b*c", agent: "T").allows("/axxcxxb"))
     }
 }

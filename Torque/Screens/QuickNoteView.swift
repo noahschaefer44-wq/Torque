@@ -46,7 +46,7 @@ struct QuickNoteView: View {
         }
         .animation(calm ? .quick : .torque, value: note.filed)
         .sensoryFeedback(.success, trigger: note.filed) { _, new in new != nil }
-        .presentationDetents([.medium, .large]).presentationBackground(Color.black.opacity(0.94)).presentationDragIndicator(.visible).presentationCornerRadius(20)
+        .presentationDetents([.medium, .large]).presentationBackground(Ink.sheet).presentationDragIndicator(.visible).presentationCornerRadius(20)
         .onAppear { if speakNow, note.draft.isEmpty { note.listen() } }
         .onDisappear { note.close() }
     }

@@ -11,10 +11,10 @@ struct Panel<V: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
                 HStack(spacing: 10) {
-                    Screw(turn: 24)
+                    if !Design.calm { Screw(turn: 24) }
                     Text(title).font(.wide(17, .semibold)).foregroundStyle(Ink.primary)
                     Spacer()
-                    Screw(turn: -38)
+                    if !Design.calm { Screw(turn: -38) }
                 }.padding(.bottom, note == nil ? 10 : 4)
                 if let note { Text(note).font(.small).foregroundStyle(Ink.secondary).padding(.bottom, 12) }
             }
@@ -22,8 +22,10 @@ struct Panel<V: View>: View {
         }
         .padding(16)
         .background {
-            Plate(cut: 12).fill(LinearGradient(colors: [Color(red: 0.115, green: 0.098, blue: 0.08), Color(red: 0.07, green: 0.058, blue: 0.046)], startPoint: .top, endPoint: .bottom))
-            Plate(cut: 12).strokeBorder(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.03)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            if Design.calm { RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ink.plate) } else {
+                Plate(cut: 12).fill(LinearGradient(colors: [Color(red: 0.115, green: 0.098, blue: 0.08), Color(red: 0.07, green: 0.058, blue: 0.046)], startPoint: .top, endPoint: .bottom))
+                Plate(cut: 12).strokeBorder(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.03)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            }
         }
     }
 }
@@ -41,6 +43,9 @@ struct Lamp: View {
     var on: Bool
     var color: Color?
     var body: some View {
+        if Design.calm { Circle().fill(on ? (color ?? accent) : Ink.line).frame(width: 9, height: 9).animation(.quick, value: on).accessibilityHidden(true) } else { bulb }
+    }
+    @ViewBuilder private var bulb: some View {
         let c = color ?? accent
         Circle().fill(on ? AnyShapeStyle(RadialGradient(colors: [.white, c, c.opacity(0.6)], center: .init(x: 0.4, y: 0.35), startRadius: 0, endRadius: 6)) : AnyShapeStyle(Color.white.opacity(0.10)))
             .overlay { Circle().strokeBorder(.black.opacity(0.6), lineWidth: 1) }
@@ -52,6 +57,11 @@ struct Lamp: View {
 /// Kippschalter mit Lampe. Der Hebel fällt um, die Lampe geht an.
 struct FlipStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
+        if Design.calm {
+            Toggle(isOn: configuration.$isOn) { configuration.label.font(.read).foregroundStyle(Ink.primary) }.toggleStyle(.switch).tint(Tint.green).frame(minHeight: 48)
+        } else { lever(configuration) }
+    }
+    private func lever(_ configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 14) {
                 Lamp(on: configuration.isOn)
@@ -98,6 +108,14 @@ struct Knob: View {
     private var angle: Double { -135 + 270 * f }
 
     var body: some View {
+        if Design.calm {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack { Text(title).font(.read).foregroundStyle(Ink.primary); Spacer(); Text(show(value)).font(.small).foregroundStyle(Ink.secondary).monospacedDigit().contentTransition(.numericText()) }
+                Slider(value: Binding(get: { value }, set: { set($0) }), in: range).tint(accent).accessibilityLabel(title).accessibilityValue(show(value))
+            }.frame(maxWidth: .infinity).sensoryFeedback(.selection, trigger: value)
+        } else { dial }
+    }
+    private var dial: some View {
         VStack(spacing: 8) {
             ZStack {
                 Canvas { g, s in
@@ -160,6 +178,12 @@ struct Tuner<T: Hashable>: View {
     @Binding var selection: T
     private var index: Int { options.firstIndex { $0.value == selection } ?? 0 }
     var body: some View {
+        if Design.calm {
+            Picker("", selection: Binding(get: { index }, set: { selection = options[$0].value })) { ForEach(options.indices, id: \.self) { Text(options[$0].name).tag($0) } }
+                .pickerStyle(.segmented).labelsHidden().padding(.vertical, 8).sensoryFeedback(.selection, trigger: selection)
+        } else { scale }
+    }
+    private var scale: some View {
         GeometryReader { geo in
             let w = geo.size.width / CGFloat(max(1, options.count))
             ZStack(alignment: .topLeading) {

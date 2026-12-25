@@ -1,12 +1,24 @@
 import SwiftUI
 import TorqueCore
+import UIKit
 
 // Die Bildsprache der App in klein, für Widgets und Teilen-Menü. Theme.swift hängt am Kern und passt deshalb nicht hierher.
 
 enum Tone {
-    static let paper = Color(red: 0.965, green: 0.95, blue: 0.925)
-    static let quiet = paper.opacity(0.68)
-    static let faint = paper.opacity(0.22)
+    /// Folgt Hell und Dunkel. Das Teilen-Menü bleibt dunkel und bekommt so weiter Hell auf Schwarz.
+    static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { t in
+            let hex = t.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+        })
+    }
+    static let paper = pair(0x1B1B1D, 0xF2F2F4)
+    static let quiet = pair(0x66666C, 0xA2A2A9)
+    static let faint = pair(0xE4E4E7, 0x2A2A2D)
+    static let ground = pair(0xFFFFFF, 0x000000)
+    static func of(_ area: PlanArea) -> Color {
+        switch area { case .haut: pair(0x2B5FD0, 0x8AAEFF); case .gym: pair(0x1B7F4B, 0x53C98A); case .haus, .arbeit: pair(0x5C5C62, 0xB4B4BB); case .bett: pair(0x24407F, 0x9DB4E8); case .familie: pair(0x8A5A0B, 0xF0C88A); case .log: pair(0xA04E00, 0xFFB45C) }
+    }
     static let amber = Color(red: 1, green: 0.72, blue: 0.37)
     static let glut = Color(red: 1, green: 0.42, blue: 0.07)
     static let cold = Color(red: 0.74, green: 0.88, blue: 1)
@@ -27,57 +39,13 @@ extension Date {
     var weekday: String { formatted(.dateTime.locale(Self.de).weekday(.wide)) }
 }
 
-/// Der Kern als Zeichnung: Fäden, die aus der Glut nach außen laufen. Zur Stunde des nächsten Termins hin werden sie lang und hell.
-struct CoreSketch: View {
-    /// Richtung auf dem 24-Stunden-Ring, 0…1. nil = nichts steht an.
-    var aim: Double?
-    /// 0 weit weg … 1 gleich
-    var heat = 0.4
-    var accent = Tone.amber
-    var body: some View {
-        Canvas { g, size in
-            let midX = Double(size.width) / 2, midY = Double(size.height) / 2, full = min(midX, midY), mid = CGPoint(x: midX, y: midY)
-            var seed: UInt64 = 0x9E37_79B9_7F4A_7C15
-            func roll() -> Double { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; return Double(seed % 10_000) / 10_000 }
-            // Vier Helligkeiten sammeln die Fäden, so bleiben es vier Zeichenbefehle
-            var bands = Array(repeating: Path(), count: 4), sparks = Path()
-            for i in 0..<150 {
-                let turn = (Double(i) + roll() * 0.9) / 150, a = (turn - 0.25) * 2 * .pi
-                var near = 0.0
-                if let aim { let d = abs(turn - aim), gap = min(d, 1 - d); near = exp(-gap * gap / 0.006) }
-                let from = 0.20 + roll() * 0.12, to = min(1, 0.46 + roll() * 0.20 + near * (0.18 + 0.22 * heat))
-                let bend = (roll() - 0.5) * 0.34 * (1 - near)
-                func at(_ r: Double, _ off: Double) -> CGPoint {
-                    let dx: Double = cos(a + off) * r * full, dy: Double = sin(a + off) * r * full
-                    return CGPoint(x: midX + dx, y: midY + dy)
-                }
-                let band = min(3, Int(roll() * 2.2 + near * 2.4))
-                bands[band].move(to: at(from, -bend)); bands[band].addQuadCurve(to: at(to, 0), control: at((from + to) / 2, bend))
-                if roll() > 0.55 || near > 0.6 { let r: Double = full * (near > 0.6 ? 0.012 : 0.008); sparks.addEllipse(in: Self.square(at(to, 0), r)) }
-            }
-            let glow = full * 0.62
-            g.fill(Path(ellipseIn: Self.square(mid, glow)),
-                   with: .radialGradient(Gradient(colors: [accent.opacity(0.42 + 0.25 * heat), Tone.glut.opacity(0.16), .clear]), center: mid, startRadius: 0, endRadius: glow))
-            for (i, path) in bands.enumerated() {
-                let tint: Color = [Tone.glut, accent, accent, Tone.paper][i], alpha: Double = [0.45, 0.55, 0.85, 0.95][i], width: Double = [0.007, 0.009, 0.012, 0.015][i]
-                g.stroke(path, with: .color(tint.opacity(alpha)), style: StrokeStyle(lineWidth: max(0.5, full * width), lineCap: .round))
-            }
-            g.fill(sparks, with: .color(Tone.cold.opacity(0.9)))
-            let core = full * 0.17
-            g.fill(Path(ellipseIn: Self.square(mid, core)), with: .radialGradient(Gradient(colors: [.white, accent, accent.opacity(0)]), center: mid, startRadius: 0, endRadius: core))
-        }
-        .accessibilityHidden(true)
-    }
-    private static func square(_ c: CGPoint, _ r: Double) -> CGRect { CGRect(x: Double(c.x) - r, y: Double(c.y) - r, width: r * 2, height: r * 2) }
-}
-
-/// Watt als Bild. In getönten und klaren Widgets bleibt von Flächen nur die Form übrig, ein Bild behält dort seine Zeichnung.
+/// Slimely als Bild. In getönten und klaren Widgets bleibt von Flächen nur die Form übrig, ein Bild behält dort seine Zeichnung.
 @MainActor enum WattPicture {
     private static var made: [String: UIImage] = [:]
     static func make(_ pose: WattPose, height: CGFloat, accent: Color, date: Date) -> UIImage? {
-        let costume = Festive.today(date)?.costume, key = "\(pose.rawValue) \(Int(height)) \(accent) \(costume?.rawValue ?? "")"
+        let look = SlimeWardrobe.shared.look, key = "\(pose.mood.rawValue) \(Int(height)) \(look.color) \(look.gear.rawValue)"
         if let hit = made[key] { return hit }
-        let r = ImageRenderer(content: WattStill(pose: pose, tint: accent, costume: costume).frame(width: height * 0.76, height: height))
+        let r = ImageRenderer(content: SlimeStill(mood: pose.mood, look: look).frame(width: height * 0.92, height: height))
         r.scale = 2; r.isOpaque = false
         guard let image = r.uiImage else { return nil }
         if made.count > 8 { made = [:] }

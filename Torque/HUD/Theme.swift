@@ -31,7 +31,7 @@ enum Theme: String, CaseIterable, Identifiable {
     }
 }
 
-/// Alles, was man an Torque einstellen kann, ohne dass es andere Dienste betrifft.
+/// Alles, was man an Timely einstellen kann, ohne dass es andere Dienste betrifft.
 struct Rig: Codable, Equatable {
     var look = Look()
     var nightRed = true, focusWhite = true, emergencyRed = true
@@ -45,8 +45,8 @@ struct Rig: Codable, Equatable {
     var icon = "AppIcon"
     var lock = 0                      // Face ID: 0 aus, 1 Privates, 2 alles
     var greet = true
-    var birthday = ""                 // MM-TT, damit Watt daran denkt
-    /// Was Watt ohne Nachfrage darf. Mails senden und Löschen gibt es bewusst nicht.
+    var birthday = ""                 // MM-TT, damit Slimely daran denkt
+    /// Was Slimely ohne Nachfrage darf. Mails senden und Löschen gibt es bewusst nicht.
     var maySort = true                // Post von selbst einordnen
     var mayRemind = true, mayPlan = true, mayScript = true
     init() {}
@@ -68,15 +68,31 @@ enum Store {
     static func save<T: Encodable>(_ key: String, _ value: T) { if let d = try? JSONEncoder().encode(value) { UserDefaults.standard.set(d, forKey: key) } }
 }
 
+/// Welches Design gerade gilt. „Ruhig“ folgt Hell und Dunkel von iOS, „Kern“ ist immer dunkel.
+enum Design {
+    nonisolated(unsafe) static var calm = UserDefaults.standard.object(forKey: "look.calm") == nil || UserDefaults.standard.bool(forKey: "look.calm")
+    static func pair(_ light: UInt32, _ dark: UInt32, _ a: CGFloat = 1, _ b: CGFloat = 1) -> Color {
+        Color(uiColor: UIColor { t in
+            let night = t.userInterfaceStyle == .dark, hex = night ? dark : light
+            return UIColor(red: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: night ? b : a)
+        })
+    }
+}
 enum Ink {
-    static let primary = Color(red: 0.965, green: 0.95, blue: 0.925)
-    static let secondary = primary.opacity(0.68)
-    static let muted = primary.opacity(0.54)
-    static let line = Color.white.opacity(0.10)
-    static let plate = Color(red: 0.075, green: 0.063, blue: 0.05).opacity(0.94)
-    static let field = Color.white.opacity(0.07)
-    static let onLight = Color(red: 0.07, green: 0.047, blue: 0.02)
-    static let warn = Color(red: 1, green: 0.55, blue: 0.42)
+    private static let amberWhite = Color(red: 0.965, green: 0.95, blue: 0.925)
+    private static let calmPrimary = Design.pair(0x1B1B1D, 0xF2F2F4), calmSecondary = Design.pair(0x66666C, 0xA2A2A9), calmMuted = Design.pair(0x707076, 0x96969D), calmLine = Design.pair(0xE4E4E7, 0x2A2A2D)
+    private static let calmPlate = Design.pair(0xF2F2F5, 0x1C1C1F), calmField = Design.pair(0xE8E8EC, 0x2C2C30), calmOn = Design.pair(0xFFFFFF, 0x121214), calmWarn = Design.pair(0xB3372B, 0xFF8D78), calmGround = Design.pair(0xFFFFFF, 0x000000)
+    static var primary: Color { Design.calm ? calmPrimary : amberWhite }
+    static var secondary: Color { Design.calm ? calmSecondary : amberWhite.opacity(0.68) }
+    static var muted: Color { Design.calm ? calmMuted : amberWhite.opacity(0.54) }
+    static var line: Color { Design.calm ? calmLine : Color.white.opacity(0.10) }
+    static var plate: Color { Design.calm ? calmPlate : Color(red: 0.075, green: 0.063, blue: 0.05).opacity(0.94) }
+    static var field: Color { Design.calm ? calmField : Color.white.opacity(0.07) }
+    static var onLight: Color { Design.calm ? calmOn : Color(red: 0.07, green: 0.047, blue: 0.02) }
+    static var warn: Color { Design.calm ? calmWarn : Color(red: 1, green: 0.55, blue: 0.42) }
+    /// Grund der ganzen Seite und der Fenster davor
+    static var ground: Color { Design.calm ? calmGround : .black }
+    static var sheet: Color { Design.calm ? calmGround : Color(red: 0.05, green: 0.043, blue: 0.035) }
 }
 
 /// Saira für alles, breit gestellt für Titel und Zahlen. Departure Mono nur für Linux und Code.
@@ -98,7 +114,7 @@ enum Face {
 extension Font {
     /// Folgt der in iOS eingestellten Textgröße, bis zu einer Grenze, die das Layout noch trägt.
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { Face.saira(scaled(size), weight, width: 100) }
-    static func wide(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font { Face.saira(scaled(size), weight, width: size >= 20 ? 125 : 112) }
+    static func wide(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font { Face.saira(scaled(size), weight, width: Design.calm ? 100 : size >= 20 ? 125 : 112) }
     static func pixel(_ size: CGFloat) -> Font { .custom("DepartureMono-Regular", fixedSize: scaled(size)) }
     static var read: Font { ui(17) }
     static var small: Font { ui(15) }

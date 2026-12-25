@@ -8,8 +8,8 @@ enum AgendaError: LocalizedError {
     case noCalendarAccess, noReminderAccess, noCalendar, noReminderList, notFound, eventGone, readOnly(String), badTime
     var errorDescription: String? {
         switch self {
-        case .noCalendarAccess: "Torque darf nicht auf den Kalender zugreifen. Erlaube den vollen Zugriff in den iOS-Einstellungen."
-        case .noReminderAccess: "Torque darf nicht auf Erinnerungen zugreifen. Erlaube es in den iOS-Einstellungen."
+        case .noCalendarAccess: "Timely darf nicht auf den Kalender zugreifen. Erlaube den vollen Zugriff in den iOS-Einstellungen."
+        case .noReminderAccess: "Timely darf nicht auf Erinnerungen zugreifen. Erlaube es in den iOS-Einstellungen."
         case .noCalendar: "Es gibt keinen Standardkalender, in den geschrieben werden kann."
         case .noReminderList: "Es gibt keine Standardliste für Erinnerungen."
         case .notFound: "Diese Erinnerung gibt es nicht mehr."
@@ -38,6 +38,9 @@ enum AgendaError: LocalizedError {
         events.filter { !$0.isAllDay }.map { Busy(title: $0.title, start: $0.start, end: $0.end) }
     }
 
+    /// Der eigene Plan hat Kalender und Erinnerungen abgelöst.
+    private var own: Bool { Planbook.shared.owns }
+
     init() {
         updateAccess()
         for name in [Notification.Name.EKEventStoreChanged, .NSCalendarDayChanged, UIApplication.significantTimeChangeNotification] {
@@ -49,6 +52,7 @@ enum AgendaError: LocalizedError {
     }
 
     func requestAccess() async -> Bool {
+        if own { await refresh(); return true }
         _ = try? await store.requestFullAccessToEvents()
         _ = try? await store.requestFullAccessToReminders()
         // Ein vor der Freigabe erzeugter Store liefert sonst leere Ergebnisse.
@@ -61,6 +65,11 @@ enum AgendaError: LocalizedError {
         #if targetEnvironment(simulator)
         if staged { return }
         #endif
+        if own {
+            access = true; remindersAccess = true; remindersLoaded = Planbook.shared.isLoaded
+            events = Planbook.shared.events; reminders = Planbook.shared.reminders
+            return
+        }
         updateAccess()
         generation += 1
         let current = generation
@@ -95,11 +104,13 @@ enum AgendaError: LocalizedError {
 
     /// Vergangene Termine für den Rückblick, neueste zuletzt. Nur lesen.
     func past(days: Int) -> [DayEvent] {
+        if own { return Planbook.shared.past(days: days) }
         guard access, let start = Calendar.current.date(byAdding: .day, value: -days, to: .now) else { return [] }
         return store.events(matching: store.predicateForEvents(withStart: start, end: .now, calendars: nil)).filter { $0.status != .canceled }.map(Self.map).sorted { ($0.start, $0.title) < ($1.start, $1.title) }
     }
     /// Titel der in den letzten Tagen erledigten Erinnerungen
     func finished(days: Int) async -> [String] {
+        if own { return Planbook.shared.finished(days: days) }
         guard remindersAccess, let start = Calendar.current.date(byAdding: .day, value: -days, to: .now) else { return [] }
         return (await Self.fetch(store, store.predicateForCompletedReminders(withCompletionDateStarting: start, ending: .now, calendars: nil)) ?? []).map(\.title)
     }
@@ -107,6 +118,13 @@ enum AgendaError: LocalizedError {
     func commit(_ plan: [PlacedItem]) async throws -> Int {
         let chosen = plan.filter(\.include)
         guard !chosen.isEmpty else { return 0 }
+        if own {
+            Planbook.shared.add(chosen.map { p in
+                PlanItem(title: p.title, kind: p.kind == .event ? .event : .task, start: p.start, minutes: max(0, Int(p.end.timeIntervalSince(p.start) / 60)), place: p.location ?? "")
+            })
+            await refresh()
+            return chosen.count
+        }
         updateAccess()
         // Alles vorab prüfen, damit nie nur ein Teil gespeichert wird.
         var calendar: EKCalendar?, list: EKCalendar?
@@ -154,6 +172,7 @@ enum AgendaError: LocalizedError {
     }
 
     func toggle(_ reminder: DayReminder) async throws {
+        if own { try Planbook.shared.toggle(reminder.id); await refresh(); return }
         updateAccess()
         guard remindersAccess else { throw AgendaError.noReminderAccess }
         guard let item = store.calendarItem(withIdentifier: reminder.id) as? EKReminder else { throw AgendaError.notFound }
@@ -164,6 +183,7 @@ enum AgendaError: LocalizedError {
 
     /// Verschiebt genau diesen Termin, die Dauer bleibt. Bei Serien ändert sich nur das eine Vorkommen.
     func move(_ event: DayEvent, to start: Date) async throws {
+        if own { try Planbook.shared.move(event.id, to: start); await refresh(); return }
         updateAccess()
         guard access else { throw AgendaError.noCalendarAccess }
         // Über den Zeitraum suchen: Die Kennung allein liefert bei Serien immer das erste Vorkommen.
@@ -179,6 +199,12 @@ enum AgendaError: LocalizedError {
 
     /// Gibt die id zurück, unter der der Termin in `events` steht.
     func addEvent(title: String, start: Date, end: Date) async throws -> String {
+        if own {
+            guard end > start else { throw AgendaError.badTime }
+            let i = Planbook.shared.save(PlanItem(title: title, kind: .event, start: start, minutes: Int(end.timeIntervalSince(start) / 60)))
+            await refresh()
+            return "plan.\(i.id.uuidString).\(HabitLogic.key(start))"
+        }
         updateAccess()
         guard access else { throw AgendaError.noCalendarAccess }
         guard end > start else { throw AgendaError.badTime }
@@ -196,6 +222,11 @@ enum AgendaError: LocalizedError {
 
     /// Gibt die id zurück, unter der die Erinnerung in `reminders` steht.
     func addReminder(title: String, due: Date?, hasTime: Bool) async throws -> String {
+        if own {
+            let at = due ?? .now, i = Planbook.shared.save(PlanItem(title: title, kind: .task, start: at, minutes: 0, hasTime: due != nil && hasTime))
+            await refresh()
+            return "plan.\(i.id.uuidString).\(HabitLogic.key(at))"
+        }
         updateAccess()
         guard remindersAccess else { throw AgendaError.noReminderAccess }
         guard let list = store.defaultCalendarForNewReminders() else { throw AgendaError.noReminderList }
@@ -225,6 +256,7 @@ enum AgendaError: LocalizedError {
     // MARK: Intern
 
     private func updateAccess() {
+        if own { access = true; remindersAccess = true; return }
         access = EKEventStore.authorizationStatus(for: .event) == .fullAccess
         remindersAccess = EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
     }

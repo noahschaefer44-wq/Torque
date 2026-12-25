@@ -1,7 +1,7 @@
 import Foundation
 import MetricKit
 
-/// Legt Absturzberichte von iOS als Datei ab. Sie bleiben auf dem iPhone und sind in der Dateien-App unter Torque zu finden.
+/// Legt Absturzberichte von iOS als Datei ab. Sie bleiben auf dem iPhone und sind in der Dateien-App unter Timely zu finden.
 final class CrashLog: NSObject, MXMetricManagerSubscriber {
     static let shared = CrashLog()
     private var folder: URL { URL.documentsDirectory.appending(path: "Protokolle") }

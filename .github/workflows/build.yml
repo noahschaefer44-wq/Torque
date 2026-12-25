@@ -73,8 +73,8 @@ jobs:
           if gh release view "build-${{ github.run_number }}" >/dev/null 2>&1; then echo "Schon veröffentlicht"; exit 0; fi
           test -d build/Build/Products/Release-iphoneos/Torque.app/Frameworks/CLiteRTLM.framework || { echo "LiteRT fehlt in der App"; exit 1; }
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Torque.app Payload/
-          zip -qry Torque.ipa Payload
+          zip -qry Timely.ipa Payload
           # Zweite Fassung ohne Erweiterung, falls das Zertifikat nur eine App-ID abdeckt
-          rm -rf Payload/Torque.app/PlugIns && zip -qry Torque-ohne-Erweiterungen.ipa Payload
-          gh release create "build-${{ github.run_number }}" Torque.ipa Torque-ohne-Erweiterungen.ipa --title "Torque Build ${{ github.run_number }}" --latest \
-            --notes "Unsignierte IPA. Mit ESign, AltStore, SideStore oder Sideloadly signieren. Lässt sich Torque.ipa nicht installieren, nimm Torque-ohne-Erweiterungen.ipa. Dort fehlen Widgets, Teilen-Menü und Dynamic Island."
+          rm -rf Payload/Torque.app/PlugIns && zip -qry Timely-ohne-Erweiterungen.ipa Payload
+          gh release create "build-${{ github.run_number }}" Timely.ipa Timely-ohne-Erweiterungen.ipa --title "Timely Build ${{ github.run_number }}" --latest \
+            --notes "Unsignierte IPA. Mit ESign, AltStore, SideStore oder Sideloadly signieren. Lässt sich Timely.ipa nicht installieren, nimm Timely-ohne-Erweiterungen.ipa. Dort fehlen Widgets, Teilen-Menü und Dynamic Island."

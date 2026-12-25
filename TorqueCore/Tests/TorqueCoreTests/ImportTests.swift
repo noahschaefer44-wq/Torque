@@ -162,7 +162,7 @@ final class ImportTests: XCTestCase {
     }
     func testOnlyOwnBackupsAreCleanedUp() {
         let days = (10...19).map { BackupFiles.name(day: "2025-03-\($0)", tag: "ab12cd") }
-        let foreign = [BackupFiles.name(day: "2020-01-01", tag: "ffff00"), "Torque 2020-01-01 ab12cd.torquebackup.pdf", "Urlaub.pdf", "Torque.ipa"]
+        let foreign = [BackupFiles.name(day: "2020-01-01", tag: "ffff00"), "Timely 2020-01-01 ab12cd.torquebackup.pdf", "Urlaub.pdf", "Timely.ipa"]
         XCTAssertEqual(BackupFiles.outdated((days + foreign).shuffled(), tag: "ab12cd", keep: 7), Array(days.prefix(3).reversed()))
     }
 }

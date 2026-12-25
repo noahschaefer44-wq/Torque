@@ -20,7 +20,7 @@ enum Web {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 25
         c.httpMaximumConnectionsPerHost = 4
-        c.httpAdditionalHeaders = ["User-Agent": "Torque/1.0 (iOS; app.torque.assistant)"]
+        c.httpAdditionalHeaders = ["User-Agent": "Timely/1.0 (iOS; app.torque.assistant)"]
         c.urlCache = nil
         return URLSession(configuration: c)
     }()

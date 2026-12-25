@@ -9,7 +9,7 @@ enum LinkError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .token: "Der Schlüssel ist leer oder enthält ungültige Zeichen."
-        case .contacts: "Torque darf nicht auf Kontakte zugreifen. Erlaube es in den iOS-Einstellungen."
+        case .contacts: "Timely darf nicht auf Kontakte zugreifen. Erlaube es in den iOS-Einstellungen."
         case .contactsKey: "Diese Installation darf nicht nach Kontakten fragen."
         case .answer(let name): "\(name) hat unverständlich geantwortet."
         case .notConnected: "Dieser Dienst ist nicht verbunden."
@@ -109,7 +109,7 @@ enum LinkError: LocalizedError {
         // Ob das Lesen erlaubt ist, verrät iOS nicht. Ohne Daten bleibt nur der Hinweis.
         if steps == nil, hours == nil, recentWorkouts.isEmpty {
             health = nil
-            healthProblem = "Apple Health liefert keine Daten. Prüfe in der Health-App, ob Torque lesen darf."
+            healthProblem = "Apple Health liefert keine Daten. Prüfe in der Health-App, ob Timely lesen darf."
         } else {
             health = HealthDay(steps: Int(steps ?? 0), sleepHours: hours, workouts: recentWorkouts.filter { $0.start >= today })
             healthProblem = nil
@@ -191,7 +191,7 @@ enum LinkError: LocalizedError {
 
     private struct TodoPage: Decodable {
         struct Item: Decodable { var id: String; var content: String; var due: Due?; var priority: Int? }
-        struct Due: Decodable { var date: String; var is_recurring: Bool? }
+        struct Due: Decodable { var date: String; var is_recurring: Bool?; var string: String? }
         var results: [Item]; var next_cursor: String?
     }
 
@@ -205,7 +205,7 @@ enum LinkError: LocalizedError {
             guard let page = try? JSONDecoder().decode(TodoPage.self, from: data) else { throw LinkError.answer("Todoist") }
             for t in page.results {
                 let due = t.due.flatMap { TodoistDue.parse($0.date) }
-                out.append(TodoTask(id: t.id, title: t.content, due: due?.date, hasTime: due?.hasTime ?? false, recurring: t.due?.is_recurring ?? false, priority: t.priority ?? 1))
+                out.append(TodoTask(id: t.id, title: t.content, due: due?.date, hasTime: due?.hasTime ?? false, recurring: t.due?.is_recurring ?? false, priority: t.priority ?? 1, every: t.due?.string ?? ""))
             }
             guard let next = page.next_cursor, !next.isEmpty, next != cursor else { break }
             cursor = next

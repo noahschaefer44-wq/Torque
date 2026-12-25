@@ -16,7 +16,7 @@ struct ShellTask: Equatable {
     var language = ScriptFile.Language.python
     var code = ""
     var previous: String?             // Fassung vor der Änderung
-    var made = true                   // von Watt geschrieben, er darf es selbst reparieren
+    var made = true                   // von Slimely geschrieben, er darf es selbst reparieren
     var phase = Phase.working
     var steps: [Step] = []
     var round = 0
@@ -28,11 +28,11 @@ struct ShellTask: Equatable {
 }
 
 extension Conductor {
-    private static let rounds = 2     // so oft repariert Watt von selbst
+    private static let rounds = 2     // so oft repariert Slimely von selbst
 
     // MARK: Knöpfe
 
-    /// Watt schreibt ein Programm. Nennt der Wunsch eine Datei aus dem Ordner, ändert er die.
+    /// Slimely schreibt ein Programm. Nennt der Wunsch eine Datei aus dem Ordner, ändert er die.
     func writeScript(for wish: String) {
         let wish = wish.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !wish.isEmpty else { return }
@@ -40,11 +40,11 @@ extension Conductor {
         let code = old.flatMap { try? String(contentsOf: LinuxBox.folder.appending(path: $0), encoding: .utf8) }
         var t = ShellTask(wish: wish)
         if let old, let code { t.name = old; t.previous = code }
-        begin(t, "Watt liest den Auftrag") { c, id in
+        begin(t, "Slimely liest den Auftrag") { c, id in
             try await c.develop(id, draft: Draft(prompt: ScriptPrompt.first(wish: wish, file: code.map { (old ?? "", $0) }), personal: code != nil))
         }
     }
-    /// Startet eine vorhandene Datei. Fremdes ändert Watt erst, wenn der Nutzer „Reparieren“ tippt.
+    /// Startet eine vorhandene Datei. Fremdes ändert Slimely erst, wenn der Nutzer „Reparieren“ tippt.
     func runFile(_ name: String) {
         guard let code = try? String(contentsOf: LinuxBox.folder.appending(path: name), encoding: .utf8) else { say("\(name) lässt sich nicht lesen."); return }
         runCode(code, name: name, wish: "\(name) starten")
@@ -53,11 +53,11 @@ extension Conductor {
     func runCode(_ code: String, language: ScriptFile.Language = .python, name: String? = nil, wish: String, approved: Bool = true, onOutput: ((String) -> Void)? = nil) {
         let file = name ?? ScriptReader.free(ScriptReader.name(for: wish, language), taken: Set(LinuxBox.names()))
         let kind: ScriptFile.Language = file.lowercased().hasSuffix(".sh") ? .shell : .python
-        begin(ShellTask(wish: wish, name: file, language: kind, code: code, made: false), "Watt legt \(file) bereit") { c, id in try await c.develop(id, approved: approved, onOutput: onOutput) }
+        begin(ShellTask(wish: wish, name: file, language: kind, code: code, made: false), "Slimely legt \(file) bereit") { c, id in try await c.develop(id, approved: approved, onOutput: onOutput) }
     }
     func approveScript() {
         guard let t = script, case .approve = t.phase else { return }
-        begin(t, "Watt legt \(t.name) bereit") { c, id in try await c.develop(id, approved: true) }
+        begin(t, "Slimely legt \(t.name) bereit") { c, id in try await c.develop(id, approved: true) }
     }
     func installForScript() {
         guard let t = script, case .install(let packages) = t.phase else { return }
@@ -75,7 +75,7 @@ extension Conductor {
         t.round = 0; t.made = true
         let fault = t.output.map { ScriptFault(output: $0, code: 1, file: t.name).excerpt } ?? { if case .failed(let why) = t.phase { why } else { "" } }()
         if t.code.isEmpty { writeScript(for: t.wish); return }
-        begin(t, "Watt liest den Fehler") { c, id in
+        begin(t, "Slimely liest den Fehler") { c, id in
             try await c.develop(id, draft: Draft(prompt: ScriptPrompt.repair(wish: t.wish, code: t.code, fault: fault), personal: ScriptReader.touchesFiles(t.code)))
         }
     }
@@ -151,12 +151,12 @@ extension Conductor {
             let check = try await inspect(t)
             if let s = check.syntax {
                 let fault = ScriptFault(syntax: s), cut = t.made && check.cutOff(lines: t.code.components(separatedBy: "\n").count)
-                draft = again(fault.excerpt, reading: cut ? "Der Code war abgeschnitten, Watt fasst sich kürzer" : "Watt liest den Fehler in Zeile \(s.line)", cutOff: cut)
+                draft = again(fault.excerpt, reading: cut ? "Der Code war abgeschnitten, Slimely fasst sich kürzer" : "Slimely liest den Fehler in Zeile \(s.line)", cutOff: cut)
                 if draft != nil { continue }
                 throw Problem(fault.sentence)
             }
             if t.made, ScriptReader.installs(t.code) {
-                draft = again("Das Programm installiert selbst etwas. Das ist hier verboten. Nimm nur die Standardbibliothek.", reading: "Watt streicht das Installieren")
+                draft = again("Das Programm installiert selbst etwas. Das ist hier verboten. Nimm nur die Standardbibliothek.", reading: "Slimely streicht das Installieren")
                 if draft != nil { continue }
                 throw Problem("Das Programm will selbst etwas installieren. Das lasse ich nicht laufen.")
             }
@@ -164,7 +164,7 @@ extension Conductor {
                 let list = check.missing.joined(separator: ", ")
                 // Erst ohne fremde Module versuchen, dann das Installieren anbieten
                 if check.packages == nil || t.round == 0, !installed {
-                    draft = again("Diese Module gibt es hier nicht: \(list). Schreibe das Programm nur mit der Standardbibliothek und als Textprogramm ohne Fenster.", reading: "\(list) gibt es hier nicht, Watt schreibt es ohne")
+                    draft = again("Diese Module gibt es hier nicht: \(list). Schreibe das Programm nur mit der Standardbibliothek und als Textprogramm ohne Fenster.", reading: "\(list) gibt es hier nicht, Slimely schreibt es ohne")
                     if draft != nil { continue }
                 }
                 guard let packages = check.packages, !installed else { throw Problem("Es braucht \(list). Das gibt es in diesem Linux nicht.") }
@@ -191,7 +191,7 @@ extension Conductor {
             if let fault, t.language == .shell || !fault.kind.hasPrefix("Exit") {
                 edit(id) { $0.output = r.text; $0.phase = .working }
                 state = .thinking
-                draft = again(fault.excerpt, reading: fault.line.map { "Watt liest den Fehler in Zeile \($0)" } ?? "Watt liest den Fehler")
+                draft = again(fault.excerpt, reading: fault.line.map { "Slimely liest den Fehler in Zeile \($0)" } ?? "Slimely liest den Fehler")
                 if draft != nil { continue }
                 throw Problem(fault.sentence)
             }
@@ -255,7 +255,7 @@ extension Conductor {
         return t.language == .python ? ScriptCheck(python: r.text) : ScriptCheck(shell: r.text, code: r.code, source: t.code)
     }
 
-    /// Watts Satz zum Ergebnis. Bringt die KI nichts Belegbares, bleibt der sichere stehen.
+    /// Slimelys Satz zum Ergebnis. Bringt die KI nichts Belegbares, bleibt der sichere stehen.
     private func comment(_ id: UUID, asked: Bool, _ output: String) async {
         guard let t = script, t.id == id else { return }
         var line = t.say

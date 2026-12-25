@@ -42,7 +42,7 @@ struct CardsScreen: View {
     private var empty: some View {
         VStack(alignment: .leading, spacing: 16) {
             WattFigure(pose: .smirk).frame(height: 210).frame(maxWidth: .infinity)
-            Text("Gib Watt ein Dokument, eine Mitschrift oder ein Foto vom Tafelbild. Er macht Karten daraus und fragt dich ab, bis es sitzt. Freundlich wird er dabei nicht.").font(.read).lineSpacing(4).foregroundStyle(Ink.secondary)
+            Text("Gib Slimely ein Dokument, eine Mitschrift oder ein Foto vom Tafelbild. Er macht Karten daraus und fragt dich ab, bis es sitzt. Freundlich wird er dabei nicht.").font(.read).lineSpacing(4).foregroundStyle(Ink.secondary)
         }.padding(.vertical, 12)
     }
 
@@ -51,7 +51,7 @@ struct CardsScreen: View {
             WattFigure(pose: c.cards.making != nil ? .think : c.cards.problem != nil ? .worry : .point).frame(width: 84, height: 100).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 10) {
                 if let m = c.cards.making {
-                    Text(m.total == 1 ? "Watt schreibt Karten" : "Watt liest Abschnitt \(min(m.done + 1, m.total)) von \(m.total)").font(.read).foregroundStyle(Ink.primary)
+                    Text(m.total == 1 ? "Slimely schreibt Karten" : "Slimely liest Abschnitt \(min(m.done + 1, m.total)) von \(m.total)").font(.read).foregroundStyle(Ink.primary)
                     Meter(fraction: Double(m.done) / Double(max(1, m.total))).accessibilityHidden(true)
                     Button("Anhalten") { c.cards.cancelMaking() }.font(.small).foregroundStyle(Ink.secondary).frame(minHeight: 44)
                 } else {
@@ -85,7 +85,7 @@ struct CardsScreen: View {
                 }
                 Toggle("Eine Woche, drei Tage und einen Tag vorher melden", isOn: Binding(get: { c.cards.reminds }, set: { on in
                     c.cards.reminds = on
-                    Task { if on, !(await Notifier.allow()) { c.cards.reminds = false; c.say("Mitteilungen sind aus. Erlaub sie in den iPhone-Einstellungen unter Torque.") }; await c.cards.remind(events: c.agenda.events, bite: c.persona.bite) }
+                    Task { if on, !(await Notifier.allow()) { c.cards.reminds = false; c.say("Mitteilungen sind aus. Erlaub sie in den iPhone-Einstellungen unter Timely.") }; await c.cards.remind(events: c.agenda.events, bite: c.persona.bite) }
                 })).toggleStyle(.flip)
             }
         }
@@ -110,7 +110,7 @@ private struct DeckRow: View {
                     // Von Hand gestapelt: jede Karte liegt ein wenig anders
                     let off = Double((i * 7 + deck.title.count * 3) % 5) - 2, y = s.height - 8 - Double(i) * 4.4
                     let card = Path(roundedRect: CGRect(x: 4 + off, y: y, width: s.width - 10, height: 3.2), cornerRadius: 1)
-                    g.fill(card, with: .color(i >= n - bright ? accent : .white.opacity(0.22)))
+                    g.fill(card, with: .color(i >= n - bright ? accent : Ink.primary.opacity(0.22)))
                 }
             }.frame(width: 56, height: 64).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
@@ -142,7 +142,7 @@ private struct MakeCards: View {
                 if let source { ready(source) } else if typing { own } else { choose }
             }.padding(24).padding(.top, 16)
         }
-        .scrollDismissesKeyboard(.interactively).modifier(Notices()).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+        .scrollDismissesKeyboard(.interactively).modifier(Notices()).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
         .onChange(of: photos) { _, new in if !new.isEmpty { read(new) } }
     }
 
@@ -196,12 +196,12 @@ private struct MakeCards: View {
                     HStack { Text("Kommt in").foregroundStyle(Ink.secondary); Text(into.flatMap(c.cards.deck)?.title ?? "Neuer Stapel").foregroundStyle(Ink.primary).lineLimit(1); Spacer(); Image(systemName: "chevron.up.chevron.down").foregroundStyle(Ink.muted) }.font(.read).frame(minHeight: 48).contentShape(Rectangle())
                 }
             }
-            Text("Watt behält nur Karten, deren Antwort wirklich im Text steht. Es können also weniger werden.").font(.small).lineSpacing(3).foregroundStyle(Ink.secondary)
+            Text("Slimely behält nur Karten, deren Antwort wirklich im Text steht. Es können also weniger werden.").font(.small).lineSpacing(3).foregroundStyle(Ink.secondary)
             ActionButton(title: "Karten machen", icon: "rectangle.stack.badge.plus", filled: true) {
                 guard let source else { return }
                 c.cards.start(source, count: count, into: into); dismiss()
             }.disabled(c.cards.making != nil).opacity(c.cards.making == nil ? 1 : 0.5)
-            if c.cards.making != nil { Text("Watt schreibt noch am letzten Stapel.").font(.small).foregroundStyle(Ink.secondary) }
+            if c.cards.making != nil { Text("Slimely schreibt noch am letzten Stapel.").font(.small).foregroundStyle(Ink.secondary) }
         }
     }
 
@@ -262,7 +262,7 @@ private struct DeckDetail: View {
                 Button("Stapel löschen", role: .destructive) { deleting = true }.font(.ui(16)).frame(minHeight: 44).padding(.top, 24)
             }.padding(24).padding(.top, 16)
         }
-        .scrollDismissesKeyboard(.interactively).modifier(Notices()).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+        .scrollDismissesKeyboard(.interactively).modifier(Notices()).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
         .onAppear { title = d.title }
         .onDisappear(perform: rename)
         .confirmationDialog(d.cards.count == 1 ? "Stapel mit 1 Karte löschen?" : "Stapel mit \(d.cards.count) Karten löschen?", isPresented: $deleting, titleVisibility: .visible) {
@@ -318,7 +318,7 @@ private struct CardEditor: View {
                 }
             }.padding(24).padding(.top, 16)
         }
-        .scrollDismissesKeyboard(.interactively).modifier(Notices()).presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+        .scrollDismissesKeyboard(.interactively).modifier(Notices()).presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
         .confirmationDialog("Diese Karte löschen?", isPresented: $deleting, titleVisibility: .visible) { Button("Löschen", role: .destructive) { do { try c.cards.remove(card.id, from: deck); dismiss() } catch { c.say(error.localizedDescription) } } }
     }
     private func field(_ name: String, _ text: Binding<String>) -> some View {
@@ -355,7 +355,7 @@ private struct DrillScreen: View {
             else if drill.aloud { SpokenDrill(drill: drill) } else { SwipeDrill(drill: drill) }
         }
         .animation(.torque, value: drill.step == .done)
-        .background(Color.black).modifier(Notices())
+        .background(Ink.ground).modifier(Notices())
         .onAppear { if drill.aloud { KeepAwake.set("drill", true) }; if drill.queue.total > 0, !drill.aloud { c.stopAll() } }
         .onDisappear { drill.close(); KeepAwake.set("drill", false) }
         .onChange(of: drill.problem) { _, new in if let new { c.say(new) } }
@@ -363,14 +363,14 @@ private struct DrillScreen: View {
     private var left: String { let n = drill.queue.waiting.count; return drill.step == .done ? "Runde vorbei" : n == 1 ? "Letzte Karte" : "Noch \(n) Karten" }
 }
 
-/// Watt mit Sprechtext daneben
+/// Slimely mit Sprechtext daneben
 private struct DrillWatt: View {
     var drill: Drill
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
             WattFigure(pose: drill.pose).frame(width: 108, height: 132).accessibilityHidden(true)
             Text(drill.line).font(.ui(17, .medium)).lineSpacing(4).foregroundStyle(Ink.primary).frame(maxWidth: .infinity, alignment: .leading).id(drill.line).transition(.opacity)
-                .accessibilityLabel("Watt sagt: \(drill.line)")
+                .accessibilityLabel("Slimely sagt: \(drill.line)")
         }.animation(.quick, value: drill.line).padding(.horizontal, 24)
     }
 }
@@ -468,7 +468,7 @@ private struct SwipeDrill: View {
     }
 }
 
-/// Mündlich: Watt fragt, hört zu und urteilt.
+/// Mündlich: Slimely fragt, hört zu und urteilt.
 private struct SpokenDrill: View {
     @Environment(Conductor.self) private var c
     var drill: Drill
@@ -476,7 +476,7 @@ private struct SpokenDrill: View {
         VStack(spacing: 0) {
             Button { drill.hurry() } label: {
                 WattFigure(pose: pose, level: voice).frame(maxWidth: .infinity, maxHeight: 280).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel("Watt").accessibilityHint(drill.step == .listening ? "Antwort abschicken" : "Vorlesen überspringen")
+            }.buttonStyle(.plain).accessibilityLabel("Slimely").accessibilityHint(drill.step == .listening ? "Antwort abschicken" : "Vorlesen überspringen")
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let card = shown, drill.step != .stopped { Text(card.front).font(.wide(24, .medium)).lineSpacing(6).foregroundStyle(Ink.primary) }
@@ -515,7 +515,7 @@ private struct SpokenDrill: View {
                 if let knew = drill.knew, drill.step == .answer { Label(knew ? "Gewusst" : "Nicht gewusst", systemImage: knew ? "checkmark" : "xmark").font(.ui(17, .semibold)).foregroundStyle(c.accent) }
                 Text(drill.line).font(.read).lineSpacing(4).foregroundStyle(Ink.primary)
             }
-        case .stopped: Text(drill.needsCare ? drill.line : "Pause. Watt wartet, der Kaffee ist noch warm.").font(.ui(20)).lineSpacing(6).foregroundStyle(Ink.primary).textSelection(.enabled)
+        case .stopped: Text(drill.needsCare ? drill.line : "Pause. Slimely wartet, der Kaffee ist noch warm.").font(.ui(20)).lineSpacing(6).foregroundStyle(Ink.primary).textSelection(.enabled)
         case .question, .done: EmptyView()
         }
     }

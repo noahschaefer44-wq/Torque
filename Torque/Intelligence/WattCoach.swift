@@ -1,7 +1,7 @@
 import Foundation
 import TorqueCore
 
-/// Watts Sätze rund um den Körper. Fest geschrieben, damit sie sofort kommen und kein Wert das iPhone verlässt.
+/// Slimelys Sätze rund um den Körper. Fest geschrieben, damit sie sofort kommen und kein Wert das iPhone verlässt.
 /// Gestichelt wird gegen Trödeln und Schlafmangel. Auffällige Werte bleiben sachlich.
 enum WattCoach {
     private static func pick(_ list: [String], _ turn: Int) -> String { list[abs(turn) % list.count] }
@@ -77,7 +77,7 @@ enum WattCoach {
         case .good: return ["Du bist gut erholt.", "Erholt. Keine Einwände.", "Erholt. Damit fallen deine Ausreden heute aus.", "Ausgeschlafen. Also keine Ausreden, du fauler Hund."][t]
         case .fair: return sentence(why) + [" Lass es etwas ruhiger angehen.", " Plan eine Pause ein.", " Heldentaten verschieben wir.", " Heute kein Rumgeheize."][t]
         case .low:
-            // Liegt es nur am kurzen Schlaf, darf Watt sticheln
+            // Liegt es nur am kurzen Schlaf, darf Slimely sticheln
             let onlySleep = r.reasons.allSatisfy { if case .shortSleep = $0 { true } else { false } }
             return sentence(why) + (onlySleep ? [" Heute besser ruhig.", " Heute besser ruhig.", " Das Handy war wohl wieder spannend.", " Selbst schuld, du Nachteule. Heute langsam."][t] : " Mach heute langsam. Fühlst du dich krank oder bleibt das so, frag einen Arzt.")
         }

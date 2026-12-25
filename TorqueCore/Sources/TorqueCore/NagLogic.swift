@@ -5,7 +5,7 @@ public enum NagLevel: String, Codable, CaseIterable, Sendable {
     public var name: String { switch self { case .gentle: "Sanft"; case .thrice: "3-mal am Tag"; case .hourly: "Stündlich" } }
 }
 
-/// Eine Aufgabe, an die Watt erinnert, bis sie erledigt ist.
+/// Eine Aufgabe, an die Slimely erinnert, bis sie erledigt ist.
 public struct Nag: Codable, Equatable, Identifiable, Sendable {
     public var id: String              // Kennung der Erinnerung oder "todoist." plus Kennung
     public var title: String

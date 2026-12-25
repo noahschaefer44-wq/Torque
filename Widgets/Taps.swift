@@ -15,6 +15,17 @@ import WidgetKit
     }
 }
 
+/// Dasselbe für Aufgaben aus dem eigenen Plan
+@MainActor enum PlanTap {
+    static func toggle(_ id: String) {
+        guard var s = Bridge.read(OutsideSnapshot.self, BridgeName.snapshot), let i = s.plan?.firstIndex(where: { $0.id == id }) else { return }
+        s.plan?[i].done.toggle()
+        Bridge.write(s, BridgeName.snapshot)
+        Bridge.write((Bridge.read([String].self, BridgeName.ticks) ?? []) + [id], BridgeName.ticks)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+}
+
 /// Hakt eine Erinnerung ab, ohne die App zu brauchen.
 struct FinishReminderIntent: AppIntent {
     static let title: LocalizedStringResource = "Aufgabe abhaken"

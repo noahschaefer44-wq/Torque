@@ -6,7 +6,7 @@ public enum ResearchDepth: String, CaseIterable, Codable, Sendable, Identifiable
     public var title: String { switch self { case .short: "Kurz"; case .medium: "Mittel"; case .long: "Lang" } }
     public var queries: Int { switch self { case .short: 2; case .medium: 4; case .long: 7 } }
     public var pages: Int { switch self { case .short: 4; case .medium: 10; case .long: 20 } }
-    /// Obergrenze in Minuten. Ist sie erreicht, schreibt Watt mit dem, was er hat.
+    /// Obergrenze in Minuten. Ist sie erreicht, schreibt Slimely mit dem, was er hat.
     public var minutes: Int { switch self { case .short: 3; case .medium: 10; case .long: 30 } }
 }
 

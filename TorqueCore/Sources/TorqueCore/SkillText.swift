@@ -82,7 +82,7 @@ public enum SkillCheck {
             }
         }
         let hidden = raw.unicodeScalars.filter { ($0.properties.generalCategory == .format && $0.value != 0x200D && $0.value != 0xFEFF && $0.value != 0xAD) || (0xE0000...0xE007F).contains($0.value) }.count
-        if hidden > 0 { out.append(Finding(why: "Enthält unsichtbare Zeichen", quote: "\(hidden) Stück, Torque entfernt sie")) }
+        if hidden > 0 { out.append(Finding(why: "Enthält unsichtbare Zeichen", quote: "\(hidden) Stück, Timely entfernt sie")) }
         return out
     }
 }
@@ -101,7 +101,7 @@ public struct SkillDraft: Equatable, Sendable {
     public static func prompt(_ turns: [(fromUser: Bool, text: String)], limit: Int = 9000) -> String {
         var lines: [String] = [], size = 0
         for t in turns.reversed() {
-            let line = (t.fromUser ? "Nutzer: " : "Watt: ") + String(t.text.prefix(t.fromUser ? 2000 : 1500))
+            let line = (t.fromUser ? "Nutzer: " : "Slimely: ") + String(t.text.prefix(t.fromUser ? 2000 : 1500))
             size += line.count
             if size > limit, !lines.isEmpty { break }
             lines.insert(line, at: 0)

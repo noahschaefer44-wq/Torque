@@ -30,7 +30,7 @@ struct EmergencyScreen: View {
         }
         .sheet(item: $sheet) { p in
             Group { switch p { case .card: CardEditor(); case .map: MapSheet(); case .articles: ArticleSheet() } }
-                .environment(c).environment(\.accent, c.accent).modifier(Notices()).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+                .environment(c).environment(\.accent, c.accent).modifier(Notices()).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
         }
     }
 }
@@ -89,7 +89,7 @@ private struct ArticleSheet: View {
                     Text(a.text).font(.read).lineSpacing(6).foregroundStyle(Ink.primary.opacity(0.88)).textSelection(.enabled)
                     if let u = URL(string: a.url) { Link(a.credit, destination: u).font(.small) }
                 }.padding(24).padding(.top, 16)
-            }.presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+            }.presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
         }
     }
 }
@@ -148,7 +148,7 @@ private struct MapSheet: View {
     }
 }
 
-/// Zeichnet die gespeicherten Kacheln selbst, in den Farben von Torque.
+/// Zeichnet die gespeicherten Kacheln selbst, in den Farben von Timely.
 private struct OfflineMap: View {
     @Environment(Conductor.self) private var c
     var region: MapRegion
@@ -211,7 +211,7 @@ private struct OfflineMap: View {
         for kind in [MapAreaKind.forest, .water, .building] {
             var path = Path()
             for a in t.areas where a.kind == kind { for r in a.rings where r.count > 2 { path.addLines(r.map(pt)); path.closeSubpath() } }
-            let col: Color = switch kind { case .water: Color(red: 0.10, green: 0.20, blue: 0.28); case .forest: Color(red: 0.07, green: 0.11, blue: 0.06); case .building: Color.white.opacity(0.07) }
+            let col: Color = switch kind { case .water: Color(red: 0.10, green: 0.20, blue: 0.28); case .forest: Color(red: 0.07, green: 0.11, blue: 0.06); case .building: Ink.primary.opacity(0.07) }
             h.fill(path, with: .color(col), style: FillStyle(eoFill: true))
         }
         let k = max(0.6, (zoom - 10) / 3)

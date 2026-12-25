@@ -1,6 +1,6 @@
 import Foundation
 
-/// Watts Sprüche beim Lernen. Er spottet über Aufschieben, Raten und Vergessen, nie über den Menschen dahinter.
+/// Slimelys Sprüche beim Lernen. Er spottet über Aufschieben, Raten und Vergessen, nie über den Menschen dahinter.
 public enum DrillLines {
     public enum Moment: String, CaseIterable, Sendable { case start, right, run, wrong, again, pass, unsure, good, bad, silence }
 

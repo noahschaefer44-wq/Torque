@@ -15,7 +15,7 @@ enum BackupError: LocalizedError {
         case .locked: "Entsperre das iPhone und versuche es noch einmal."
         case .empty: "Es gibt noch nichts zu sichern."
         case .storage: "Es konnte nicht alles wiederhergestellt werden. Prüfe den freien Speicher und versuche es noch einmal."
-        case .newer: "Diese Sicherung stammt aus einer neueren Fassung von Torque. Aktualisiere die App."
+        case .newer: "Diese Sicherung stammt aus einer neueren Fassung von Timely. Aktualisiere die App."
         }
     }
 }

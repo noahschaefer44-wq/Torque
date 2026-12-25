@@ -6,7 +6,7 @@ import TorqueCore
 @Observable @MainActor final class SkillMaker {
     static let shared = SkillMaker()
 
-    /// Gespräch, zu dem Watt einen Skill vorschlägt. Die Karte dazu steht unter der letzten Antwort.
+    /// Gespräch, zu dem Slimely einen Skill vorschlägt. Die Karte dazu steht unter der letzten Antwort.
     private(set) var offer: UUID?
     var draft: SkillDraft?
     private(set) var working = false
@@ -114,7 +114,7 @@ import TorqueCore
         try NetGate.shared.check()
         var request = URLRequest(url: url)
         request.timeoutInterval = 25
-        request.setValue("Torque/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("Timely/1.0", forHTTPHeaderField: "User-Agent")
         if url.host == "api.github.com" { request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept") }
         let reply: HTTPTransfer.Reply
         do { reply = try await HTTPTransfer.load(request, limit: limit) } catch { throw ExtensionError.from(error) }

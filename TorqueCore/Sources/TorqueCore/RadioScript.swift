@@ -66,7 +66,7 @@ public enum RadioScript {
         let f = DateFormatter(); f.locale = Locale(identifier: "de_DE"); f.calendar = cal; f.timeZone = cal.timeZone; f.dateFormat = "EEEE, 'der' d. MMMM"
         let tail = i.bite <= 2 ? "Schön, dass du zuhörst." : i.bite <= 7 ? pick(["Ich habe die Nacht über mitgehört, du offenbar nicht.", "Der Kaffee ist heiß, die Leitung steht.", "Ein Hörer reicht mir."], i.date)
             : pick(["Du bist wach. Damit hat hier keiner gerechnet.", "Setz dich hin und hör zu, ich sage alles nur einmal.", "Die gute Nachricht zuerst: Du musst nur zuhören."], i.date)
-        return "\(hello)\(i.name.isEmpty ? "" : ", \(i.name)"). Hier ist Radio Watt. Heute ist \(f.string(from: i.date)). \(tail)"
+        return "\(hello)\(i.name.isEmpty ? "" : ", \(i.name)"). Hier ist Radio Slimely. Heute ist \(f.string(from: i.date)). \(tail)"
     }
     private static func degrees(_ n: Int) -> String { n < 0 ? "minus \(-n)" : "\(n)" }
     private static func weather(_ w: RadioInput.Weather, _ size: Int) -> String {
@@ -107,8 +107,8 @@ public enum RadioScript {
         return RadioPart(kind, s, sources: items.map { .init(title: "\($0.source): \($0.title)", url: $0.link) })
     }
     private static func closing(_ i: RadioInput) -> String {
-        i.bite <= 2 ? "Das war Radio Watt. Ich wünsche dir einen guten Tag." : i.bite <= 7 ? pick(["Das war Radio Watt. Ich gehe wieder ans Gerät, du an die Arbeit.", "Radio Watt, Ende. Der Tag gehört dir, mach was damit."], i.date)
-            : pick(["Das war Radio Watt. Jetzt hoch mit dir, das Sofa hat genug gelitten.", "Radio Watt, Ende. Weniger Ausreden, mehr Tag."], i.date)
+        i.bite <= 2 ? "Das war Radio Slimely. Ich wünsche dir einen guten Tag." : i.bite <= 7 ? pick(["Das war Radio Slimely. Ich gehe wieder ans Gerät, du an die Arbeit.", "Radio Slimely, Ende. Der Tag gehört dir, mach was damit."], i.date)
+            : pick(["Das war Radio Slimely. Jetzt hoch mit dir, das Sofa hat genug gelitten.", "Radio Slimely, Ende. Weniger Ausreden, mehr Tag."], i.date)
     }
 
     static func clean(_ s: String) -> String { s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).replacingOccurrences(of: #"^(?i:(?:re|aw|fwd?|wg): )+"#, with: "", options: .regularExpression).trimmingCharacters(in: CharacterSet(charactersIn: " .")) }

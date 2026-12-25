@@ -3,7 +3,7 @@ import Foundation
 public struct ParsedOrder: Equatable, Sendable {
     public var schedule: Schedule
     public var task: String
-    /// Keine Uhrzeit genannt, der Vorschlag stammt von Torque.
+    /// Keine Uhrzeit genannt, der Vorschlag stammt von Timely.
     public var guessedTime: Bool
 }
 

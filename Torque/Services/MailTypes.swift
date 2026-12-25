@@ -27,7 +27,7 @@ enum MailUnsubscribeResult: Hashable, Sendable {
     case open(URL)               // Abmeldeseite, im Browser öffnen
 }
 
-/// Beleg für ein Tippen auf „Senden“. NUR in der Aktion dieses Knopfs erzeugen (Torque/Screens), nie aus KI-Text,
+/// Beleg für ein Tippen auf „Senden“. NUR in der Aktion dieses Knopfs erzeugen (Timely/Screens), nie aus KI-Text,
 /// Router, Werkzeugen, Timern oder Aufgaben. Ein Test in TorqueCore bricht, wenn der Name woanders auftaucht.
 /// Gilt einmal, eine Minute und nur für genau die gezeigte Mail.
 @MainActor final class SendTap {
@@ -53,8 +53,8 @@ enum MailError: LocalizedError, Equatable {
         case .noWindow: "Das Anmeldefenster konnte nicht geöffnet werden."
         case .denied: "Google hat den Zugriff nicht erlaubt. Prüfe, ob dein Konto für das Projekt zugelassen ist."
         case .state: "Die Antwort von Google passte nicht zur Anfrage. Bitte noch einmal anmelden."
-        case .scopes: "Bitte setze bei der Anmeldung das Häkchen für Gmail. Ohne diese Erlaubnis kann Torque nicht sortieren und nicht antworten."
-        case .renew: "Torque kann Gmail jetzt auch sortieren und auf dein Tippen senden. Dafür braucht Google einmal deine neue Zustimmung. Melde dich bitte neu an."
+        case .scopes: "Bitte setze bei der Anmeldung das Häkchen für Gmail. Ohne diese Erlaubnis kann Timely nicht sortieren und nicht antworten."
+        case .renew: "Timely kann Gmail jetzt auch sortieren und auf dein Tippen senden. Dafür braucht Google einmal deine neue Zustimmung. Melde dich bitte neu an."
         case .notSignedIn: "Es ist kein Postfach verbunden."
         case .expired: "Die Gmail-Anmeldung ist abgelaufen. Bitte melde dich neu an. Im Google-Status „Testing“ passiert das alle 7 Tage."
         case .apiDisabled: "Die Gmail API ist in deinem Google-Projekt noch nicht aktiviert."
@@ -65,7 +65,7 @@ enum MailError: LocalizedError, Equatable {
         case .noRecipient: "Diese Mail hat keine gültige Empfängeradresse."
         case .address: "Bitte gib eine gültige Mailadresse ein."
         case .password: "Der Server nimmt Adresse oder Passwort nicht an. Du brauchst ein app-spezifisches Passwort, nicht dein normales."
-        case .tls: "Es kam keine sichere Verbindung zustande. Torque hat nichts übertragen."
+        case .tls: "Es kam keine sichere Verbindung zustande. Timely hat nichts übertragen."
         case .timeout: "Der Mailserver antwortet nicht. Versuche es später noch einmal."
         case .refused: "Der Mailserver hat das abgelehnt."
         case .noFolder: "Der passende Ordner fehlt in diesem Postfach."

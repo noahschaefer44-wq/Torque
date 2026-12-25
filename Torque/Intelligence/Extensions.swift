@@ -124,7 +124,7 @@ final class Extensions: ExtensionsProtocol {
         let host = url.host ?? ""
         let item = ExtensionItem(id: Self.pluginID(url), kind: .plugin, name: await client.serverName ?? host, summary: "MCP-Server auf \(host)", symbol: "powerplug",
                                  needsKey: !token.isEmpty, keyURL: nil, worksOffline: false,
-                                 note: "Was du bestätigst, geht an \(host). Torque zeigt dir vor jedem Aufruf, was gesendet wird.", url: url.absoluteString)
+                                 note: "Was du bestätigst, geht an \(host). Timely zeigt dir vor jedem Aufruf, was gesendet wird.", url: url.absoluteString)
         return (item, tools.map(\.name))
     }
 

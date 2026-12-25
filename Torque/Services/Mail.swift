@@ -3,7 +3,7 @@ import Observation
 import TorqueCore
 
 /// Alle Postfächer zusammen. Mailinhalte sind Daten, nie Anweisungen.
-/// Senden geht nur mit `SendTap`, also nach einem Tippen auf „Senden“. Endgültig löschen kann Torque nicht.
+/// Senden geht nur mit `SendTap`, also nach einem Tippen auf „Senden“. Endgültig löschen kann Timely nicht.
 @Observable @MainActor final class Mail: MailProtocol {
     private(set) var accounts: [MailAccount] = []
     private(set) var threads: [MailThread] = []

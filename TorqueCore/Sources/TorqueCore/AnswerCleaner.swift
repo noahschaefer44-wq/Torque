@@ -118,13 +118,13 @@ public enum PromptDiet {
 
     /// Unverändert, wenn es nicht der Prompt aus dem Chat ist.
     public static func slim(_ system: String, question: String) -> String {
-        guard system.hasPrefix("Du bist Watt"), let open = system.range(of: "\n<daten>\n"), let close = system.range(of: "\n</daten>", range: open.upperBound..<system.endIndex) else { return system }
+        guard system.hasPrefix("Du bist Slimely"), let open = system.range(of: "\n<daten>\n"), let close = system.range(of: "\n</daten>", range: open.upperBound..<system.endIndex) else { return system }
         let head = system[..<open.lowerBound].components(separatedBy: "\n"), tail = String(system[close.upperBound...])
         func line(_ start: String) -> String? { head.first { $0.hasPrefix(start) } }
         let q = question.lowercased()
         func asks(_ words: String) -> Bool { q.range(of: words, options: .regularExpression) != nil }
 
-        var out = ["Du bist Watt, der Assistent des Nutzers in der App Torque. Du duzt ihn und antwortest auf Deutsch.",
+        var out = ["Du bist Slimely, der Assistent des Nutzers in der App Timely. Du duzt ihn und antwortest auf Deutsch.",
                    "Antworte direkt auf seine letzte Frage, in ganzen Sätzen. Weißt du etwas nicht, sag es. Erfinde nichts."]
         out += ["Ton: ", "Länge: ", "Wunsch des Nutzers: "].compactMap(line)
         if let i = head.firstIndex(where: { $0.hasPrefix("Gerade ist es ernst") }) {
@@ -147,7 +147,7 @@ public enum PromptDiet {
     }
 }
 
-/// Wie lange Watt auf ein Lebenszeichen wartet, bevor die nächste KI drankommt.
+/// Wie lange Slimely auf ein Lebenszeichen wartet, bevor die nächste KI drankommt.
 public enum Patience {
     public enum Engine: Sendable { case apple, mlx, lite, cloud }
     public enum Step: Sendable { case load, first, next }

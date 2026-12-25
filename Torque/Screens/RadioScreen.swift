@@ -1,7 +1,7 @@
 import SwiftUI
 import TorqueCore
 
-/// Watt am Mikrofon. Abschnitte lassen sich antippen und überspringen.
+/// Slimely am Mikrofon. Abschnitte lassen sich antippen und überspringen.
 struct RadioScreen: View {
     @Environment(Conductor.self) private var c
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -62,7 +62,7 @@ struct RadioScreen: View {
 
     @ViewBuilder private var controls: some View {
         if preparing {
-            HStack(spacing: 12) { ProgressView(); Text("Watt sortiert seine Zettel").font(.read).foregroundStyle(Ink.secondary); Spacer(); ActionButton(title: "Abbrechen") { r.cancel() } }
+            HStack(spacing: 12) { ProgressView(); Text("Slimely sortiert seine Zettel").font(.read).foregroundStyle(Ink.secondary); Spacer(); ActionButton(title: "Abbrechen") { r.cancel() } }
         } else if r.parts.isEmpty {
             ActionButton(title: "Sendung starten", icon: "play.fill", filled: true) { r.prepare() }.frame(maxWidth: .infinity)
         } else {
@@ -100,7 +100,7 @@ struct RadioScreen: View {
     private var settings: some View {
         Panel(title: "Sendung", note: r.parts.isEmpty ? nil : "Gilt ab der nächsten Sendung.") {
             Tuner(options: [(1, "1 Minute"), (3, "3 Minuten"), (5, "5 Minuten")], selection: Binding(get: { r.minutes }, set: { r.minutes = $0 }))
-            Toggle("Watt moderiert mit eigenen Worten", isOn: Binding(get: { r.moderated }, set: { r.moderated = $0 })).toggleStyle(.flip).padding(.top, 8)
+            Toggle("Slimely moderiert mit eigenen Worten", isOn: Binding(get: { r.moderated }, set: { r.moderated = $0 })).toggleStyle(.flip).padding(.top, 8)
             Text("Nachrichten: tagesschau.de und Presse Augsburg. Vorgelesen werden Überschrift und höchstens ein Satz.").font(.small).foregroundStyle(Ink.secondary).padding(.top, 8)
         }
     }

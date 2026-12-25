@@ -1,6 +1,8 @@
-# Torque
+# Timely
 
-Assistent fürs iPhone, mit Watt am Funkgerät. Termine auf einem Ring verschieben, Dokumente scannen und befragen, Serien halten, Linux auf einer Bildröhre, Karten und Wissen ohne Netz. Die KI läuft auf dem Gerät oder über einen eigenen API-Schlüssel.
+Tagesplan, Streaks, Skincare, Gym und Logbuch in einer App. Slimely, ein kleiner Schleim, schreibt mit, erinnert und ist beleidigt, wenn etwas liegen bleibt. Die KI läuft auf dem Gerät oder über einen eigenen API-Schlüssel, zum Beispiel den kostenlosen von Google.
+
+Das alte Design mit dem Energiekern steckt weiter drin: Einstellungen, Design, „Kern“. Früher hieß die App Torque. Ordner, Klassen und die Kennung `app.torque.assistant` heißen noch so, sonst gingen beim Update alle Daten verloren.
 
 Braucht iOS 26. Lokale Modelle brauchen je nach Größe ein iPhone mit 8 oder 12 GB Arbeitsspeicher.
 
@@ -8,8 +10,8 @@ Braucht iOS 26. Lokale Modelle brauchen je nach Größe ein iPhone mit 8 oder 12
 
 Jeder Push auf `main` baut eine unsignierte IPA und legt sie unter Releases ab. Signieren mit ESign, AltStore, SideStore oder Sideloadly.
 
-- `Torque.ipa` enthält die Erweiterung für Sperrbildschirm und Dynamic Island. Sie braucht eine eigene App-ID im Zertifikat.
-- `Torque-ohne-Island.ipa` ist dieselbe App ohne die Erweiterung. Nimm sie, wenn die erste sich nicht installieren lässt.
+- `Timely.ipa` enthält die Erweiterung für Sperrbildschirm und Dynamic Island. Sie braucht eine eigene App-ID im Zertifikat.
+- `Timely-ohne-Erweiterungen.ipa` ist dieselbe App ohne die Erweiterung. Nimm sie, wenn die erste sich nicht installieren lässt.
 
 Apple Health geht nur, wenn das Zertifikat die Berechtigung HealthKit hat. Sonst sagt die App das und läuft normal weiter.
 
@@ -17,22 +19,22 @@ Bricht der Build mit „not acquired by Runner“ ab, hatte GitHub keinen freien
 
 ## Post verbinden
 
-Am schnellsten mit einem app-spezifischen Passwort: für Gmail unter https://myaccount.google.com/apppasswords, für iCloud unter https://account.apple.com. In Torque unter Post das Postfach wählen und beides eintragen.
+Am schnellsten mit einem app-spezifischen Passwort: für Gmail unter https://myaccount.google.com/apppasswords, für iCloud unter https://account.apple.com. In Timely unter Post das Postfach wählen und beides eintragen.
 
 Mit dem Google-Fenster:
 
 1. Auf https://console.cloud.google.com/auth/overview/personal ein Projekt anlegen und die Gmail API einschalten.
 2. Unter Zielgruppe die eigene Adresse als Testnutzer eintragen.
 3. Unter Clients einen Client vom Typ iOS anlegen. Bundle-ID: `app.torque.assistant`. Ändert dein Installationsprogramm die Bundle-ID, trag die geänderte ein.
-4. Die Client-ID in Torque unter Post einfügen.
+4. Die Client-ID in Timely unter Post einfügen.
 
-Für fremde Nutzer verlangt Google eine Prüfung der App, weil `gmail.modify` ein eingeschränkter Zugriff ist. Torque sendet Mails nur nach Tippen auf „Senden“ und löscht nie endgültig.
+Für fremde Nutzer verlangt Google eine Prüfung der App, weil `gmail.modify` ein eingeschränkter Zugriff ist. Timely sendet Mails nur nach Tippen auf „Senden“ und löscht nie endgültig.
 
 ## Konto und Server
 
 Anmeldung und Abgleich laufen über das Supabase-Projekt, das in `project.yml` eingetragen ist. Der Schlüssel dort ist öffentlich und darf im Repo stehen. Schema und Funktionen liegen in `supabase/`.
 
-Abgeglichen werden Serien, Spitzname und Farbe, auf Wunsch auch Gespräche, Gedächtnis, Tagebuch und die Liste der Dokumente. Alles wird vor dem Hochladen auf dem iPhone verschlüsselt. Termine, Mails, Dateien, Notrufkarte und Schlüssel gehen nicht zum Server.
+Abgeglichen werden Streaks, Spitzname und Farbe, auf Wunsch auch Gespräche, Gedächtnis, Tagebuch und die Liste der Dokumente. Alles wird vor dem Hochladen auf dem iPhone verschlüsselt. Termine, Mails, Dateien, Notrufkarte und Schlüssel gehen nicht zum Server.
 
 ### Anmeldung mit Google einschalten
 
@@ -53,7 +55,8 @@ Gemeinsamer Ordner: „Linux“ in der Dateien-App, im Terminal `/ablage`. Insta
 ## Aufbau
 
 - `Torque/Core` Energiekern in Metal. Die Formeln stehen in `CoreMath.h`.
-- `Torque/Watt` die Figur, komplett gezeichnet
+- `Torque/Watt` Slimely und die kleinen Bilder als Ansicht, gezeichnet wird in `TorqueCore` (`SlimeArt`, `PictureBook`). `tools/art/katalog.py` erzeugt den Katalog.
+- `Torque/Calm` das ruhige Design mit fünf Tabs
 - `Widgets`, `Shared` nächster Termin auf dem Sperrbildschirm
 - `Torque/HUD`, `Torque/Screens` Oberfläche
 - `Torque/Intelligence` KI, Zuhören, Sprechen

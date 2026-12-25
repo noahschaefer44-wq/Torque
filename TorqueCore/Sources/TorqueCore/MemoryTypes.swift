@@ -15,7 +15,7 @@ public struct MemoryEdge: Codable, Hashable, Sendable {
     public let a: UUID; public let b: UUID
     public init(_ x: UUID, _ y: UUID) { if x.uuidString < y.uuidString { a = x; b = y } else { a = y; b = x } }
 }
-/// Eine Verbindung, die Watt vorgeschlagen hat, mit seinem Grund. Die Enden dürfen auch Termine oder Dokumente sein.
+/// Eine Verbindung, die Slimely vorgeschlagen hat, mit seinem Grund. Die Enden dürfen auch Termine oder Dokumente sein.
 public struct MemoryGuess: Codable, Hashable, Sendable {
     public var edge: MemoryEdge; public var reason: String; public var made: Date
     public init(_ edge: MemoryEdge, reason: String, made: Date = Date()) { self.edge = edge; self.reason = reason; self.made = made }

@@ -161,7 +161,7 @@ import TorqueCore
         await refresh(force: true)
     }
     func leaveGoogle() { google.signOut(); googleOn = false; googleProblem = nil; saved.google = .distantPast }
-    /// Vergisst alles, was Torque gelesen hat. In Apple Health und bei Google bleibt es.
+    /// Vergisst alles, was Timely gelesen hat. In Apple Health und bei Google bleibt es.
     func erase() {
         saved = Saved(); pulse = []
         try? FileManager.default.removeItem(at: file)
@@ -199,7 +199,7 @@ import TorqueCore
                 let key = DayKey.of(day), turn = cal.component(.day, from: day)
                 let text = WattCoach.bed(at: bed.at.clock, first: bed.first.map { "\($0.start.clock) \($0.title)" }, bite: bite, turn: turn)
                 let at = bed.at.addingTimeInterval(-1800)
-                if at > now { list.append(Notice(id: "bed." + key, at: at, title: "Watt", body: text, rank: .nag, info: ["kind": "bed"])) }
+                if at > now { list.append(Notice(id: "bed." + key, at: at, title: "Slimely", body: text, rank: .nag, info: ["kind": "bed"])) }
             }
         }
         await Signals.shared.plan(["bed": list])

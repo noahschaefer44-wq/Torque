@@ -3,7 +3,7 @@ import Observation
 import TorqueCore
 import UserNotifications
 
-/// Einzige Stelle, die Watts Mitteilungen plant und schickt. Hält die Tagesgrenze und die 64 Plätze von iOS ein.
+/// Einzige Stelle, die Slimelys Mitteilungen plant und schickt. Hält die Tagesgrenze und die 64 Plätze von iOS ein.
 /// Nicht dabei: das Fokusende, das ist ein Wecker, den der Nutzer selbst stellt.
 @Observable @MainActor final class Signals: NSObject {
     static let shared = Signals()
@@ -35,7 +35,7 @@ import UserNotifications
         center.delegate = self
         center.setNotificationCategories([UNNotificationCategory(identifier: Self.taskCategory, actions: [
             UNNotificationAction(identifier: Self.done, title: "Erledigt"),
-            UNNotificationAction(identifier: Self.later, title: "Später"),
+            UNNotificationAction(identifier: Self.later, title: "In 20 Minuten"),
         ], intentIdentifiers: [])])
     }
 
@@ -62,12 +62,22 @@ import UserNotifications
         await apply()
     }
 
+    /// Neu einsortieren, wenn sich Ruhezeit oder Schlaf geändert haben.
+    func settle() async { await apply() }
+
     /// Schickt sofort, wenn heute noch Platz ist. false: Grenze erreicht oder nicht erlaubt.
     @discardableResult func post(_ id: String, title: String, body: String, rank: Notice.Rank, category: String? = nil, info: [String: String] = [:]) async -> Bool {
         await queue?.value
         guard isLoaded, await mayNotify() else { return false }
         let now = Date.now, center = UNUserNotificationCenter.current()
         let wish = Notice(id: id, at: now.addingTimeInterval(1), title: title, body: body, rank: rank, category: category, info: info)
+        // In der Ruhezeit wartet es bis danach
+        if rank != .order, let end = Quiet.shared.end(now) {
+            wishes["ruhe", default: []].removeAll { $0.id == id }
+            wishes["ruhe", default: []].append(Notice(id: id, at: end.addingTimeInterval(120), title: title, body: body, rank: rank, category: category, info: info))
+            await apply()
+            return true
+        }
         let places = await locationCount()
         ledger.settle(now: now)
         // Wichtigeres von heute Abend behält seinen Platz
@@ -116,7 +126,7 @@ import UserNotifications
         let mine = pending.filter { $0.id.hasPrefix(Self.prefix) && !$0.isPlace }, others = pending.count - mine.count - stale.count
         guard await mayNotify() else { ledger.replace(planned: []); try? LocalFiles.write(ledger, to: ledgerFile); return }
 
-        let chosen = NoticeBudget.pick(wishes.values.flatMap { $0 }, perDay: limit - reserve(pending.filter(\.isPlace).count), sent: sentToday, slots: max(0, NoticeBudget.system - others - 2), now: now)
+        let chosen = NoticeBudget.pick(Quiet.shared.sift(wishes.values.flatMap { $0 }), perDay: limit - reserve(pending.filter(\.isPlace).count), sent: sentToday, slots: max(0, NoticeBudget.system - others - 2), now: now)
         let marks = Dictionary(chosen.map { (Self.prefix + $0.id, Self.mark($0)) }, uniquingKeysWith: { a, _ in a })
         let have = Dictionary(mine.map { ($0.id, $0.mark) }, uniquingKeysWith: { a, _ in a })
         center.removePendingNotificationRequests(withIdentifiers: mine.filter { marks[$0.id] != $0.mark }.map(\.id))
@@ -170,7 +180,7 @@ import UserNotifications
 extension Signals: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .list, .sound])
-        // Wird ein Auftrag bei offener App fällig, fängt Watt gleich an
+        // Wird ein Auftrag bei offener App fällig, fängt Slimely gleich an
         if notification.request.content.userInfo["kind"] as? String == "order" { Task { @MainActor in await Autopilot.shared.orders.runDue() } }
     }
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {

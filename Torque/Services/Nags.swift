@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import TorqueCore
 
-/// Hartnäckige Erinnerungen: Watt bleibt an einer Aufgabe dran, bis sie erledigt ist.
+/// Hartnäckige Erinnerungen: Slimely bleibt an einer Aufgabe dran, bis sie erledigt ist.
 @Observable @MainActor final class Nags {
     private(set) var list: [Nag] = []
     private(set) var isLoaded = false
@@ -77,7 +77,7 @@ import TorqueCore
     func notices(now: Date, bite: Int) -> [Notice] {
         list.flatMap { nag in
             NagLogic.plan(nag, now: now).map { p in
-                Notice(id: "nag.\(nag.id).\(Int(p.at.timeIntervalSince1970))", at: p.at, title: "Watt", body: NagLogic.text(nag.title, count: p.count, bite: Watt.serious(nag.title) ? 0 : bite),
+                Notice(id: "nag.\(nag.id).\(Int(p.at.timeIntervalSince1970))", at: p.at, title: "Slimely", body: NagLogic.text(nag.title, count: p.count, bite: Watt.serious(nag.title) ? 0 : bite),
                        rank: .nag, turn: p.turn, category: Signals.taskCategory, info: ["kind": "nag", "id": nag.id, "title": nag.title])
             }
         }

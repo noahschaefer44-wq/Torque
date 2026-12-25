@@ -32,7 +32,7 @@ import TorqueCore
     func search() {
         guard !staged else { return }
         wanted = true; found = []; seen = [:]
-        if central == nil { central = CBCentralManager(delegate: self, queue: .main) } else { begin() }
+        if central == nil { central = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionRestoreIdentifierKey: "app.torque.band"]) } else { begin() }
     }
     func choose(_ f: Found) {
         guard let p = seen[f.id] else { return }
@@ -44,7 +44,7 @@ import TorqueCore
         rest(); name = nil; battery = nil
         UserDefaults.standard.removeObject(forKey: "band.id")
     }
-    /// Verbindet ein bekanntes Band wieder, sobald Torque offen ist.
+    /// Verbindet ein bekanntes Band wieder, sobald Timely offen ist.
     func wake() { if name != nil, !wanted { search() } }
     /// Im Hintergrund ohne Training trennen, das schont den Akku am Band.
     func rest() {
@@ -97,6 +97,8 @@ import TorqueCore
 
     // MARK: Ereignisse
 
+    fileprivate func adopt(_ p: CBPeripheral) { wanted = true; device = p; p.delegate = self; state = p.state == .connected ? .live : .connecting; if p.state == .connected { p.discoverServices([Self.heart, Self.power]) } }
+
     fileprivate func connected(_ p: CBPeripheral) {
         guard p === device else { central?.cancelPeripheralConnection(p); return }
         central?.stopScan(); found = []; state = .live
@@ -122,6 +124,10 @@ import TorqueCore
 }
 
 extension PulseBand: @preconcurrency CBCentralManagerDelegate, @preconcurrency CBPeripheralDelegate {
+    /// iOS hat die App für das Band neu gestartet, etwa nachts.
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        if let p = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first { adopt(p) }
+    }
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state != .poweredOn { put(nil) }
         begin()

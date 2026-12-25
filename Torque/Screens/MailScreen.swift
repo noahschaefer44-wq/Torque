@@ -26,10 +26,10 @@ struct MailScreen: View {
         }
         .sheet(item: $open) { t in
             MailDetail(thread: t).environment(c).environment(\.accent, c.accent)
-                .presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035)).presentationDragIndicator(.visible)
+                .presentationBackground(Ink.sheet).presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $manage) {
-            MailBoxes().environment(c).environment(\.accent, c.accent).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035)).presentationDragIndicator(.visible)
+            MailBoxes().environment(c).environment(\.accent, c.accent).presentationBackground(Ink.sheet).presentationDragIndicator(.visible)
         }
         .confirmationDialog(question, isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { a in
             switch a {
@@ -118,7 +118,7 @@ struct MailScreen: View {
     private func act(_ w: @escaping @MainActor () async throws -> Void) { Task { @MainActor in do { try await w() } catch { c.say(error.localizedDescription) } } }
 }
 
-/// Ein Brief. Was Watt darin gefunden hat, steht gleich darunter.
+/// Ein Brief. Was Slimely darin gefunden hat, steht gleich darunter.
 private struct Letter: View {
     @Environment(Conductor.self) private var c
     var thread: MailThread
@@ -142,8 +142,8 @@ private struct Letter: View {
         .background {
             RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(red: 0.10, green: 0.086, blue: 0.07))
             // Umschlagklappe, nur angedeutet
-            EnvelopeFlap().stroke(Color.white.opacity(0.07), lineWidth: 1.5)
-            RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.13), lineWidth: 1)
+            EnvelopeFlap().stroke(Ink.primary.opacity(0.07), lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Ink.primary.opacity(0.13), lineWidth: 1)
         }
         .contentShape(Rectangle())
         .task(id: top) { if top, finds.isEmpty { finds = (try? await c.mail.finds(in: thread)) ?? [] } }
@@ -165,7 +165,7 @@ struct FindRow: View {
             VStack(alignment: .leading, spacing: 1) { Text(head).font(.ui(17, .medium)).foregroundStyle(Ink.primary).lineLimit(1); Text(note).font(.small).foregroundStyle(Ink.secondary).lineLimit(1) }
             Spacer(minLength: 6)
             if let label { Button(done ? "Fertig" : label, action: act).font(.ui(16, .semibold)).foregroundStyle(done ? Ink.muted : c.accent).frame(minHeight: 44).disabled(done) }
-        }.padding(.horizontal, 14).frame(minHeight: 60).background(.black.opacity(0.4), in: .rect(cornerRadius: 16))
+        }.padding(.horizontal, 14).frame(minHeight: 60).background(Design.calm ? Ink.plate : .black.opacity(0.4), in: .rect(cornerRadius: 16))
     }
     private var icon: String { switch find.kind { case .appointment: "calendar"; case .deadline: "flag"; case .parcel: "shippingbox"; case .invoice: "eurosign"; case .subscription: "arrow.triangle.2.circlepath"; case .code: "key" } }
     private var when: String? {
@@ -233,7 +233,7 @@ struct MailSetup: View {
                     VStack(alignment: .leading, spacing: 16) {
                         if google {
                             step(1, "2-Faktor-Authentifizierung einschalten", "Der wichtigste Schritt. Google fragt nach deiner Telefonnummer oder deinem iPhone. Steht oben „Aktiviert“, ist alles gut.", "Bei Google öffnen", "https://myaccount.google.com/signinoptions/twosv")
-                            step(2, "App-Passwort erstellen", "Als Namen „Torque“ eintippen, dann auf Erstellen. Google zeigt 16 Buchstaben, kopiere sie.", "App-Passwörter öffnen", "https://myaccount.google.com/apppasswords")
+                            step(2, "App-Passwort erstellen", "Als Namen „Timely“ eintippen, dann auf Erstellen. Google zeigt 16 Buchstaben, kopiere sie.", "App-Passwörter öffnen", "https://myaccount.google.com/apppasswords")
                             DisclosureGroup {
                                 VStack(alignment: .leading, spacing: 10) {
                                     reason("Schritt 1 fehlt noch.", "Das ist fast immer der Grund. Schalte die 2-Faktor-Authentifizierung ein und öffne die Seite danach neu.")
@@ -244,7 +244,7 @@ struct MailSetup: View {
                             } label: { Text("Google sagt „nicht verfügbar“?").font(.ui(16, .medium)).foregroundStyle(c.accent).frame(minHeight: 44) }
                         } else {
                             step(1, "Beim Apple Account anmelden", "Unter „Anmeldung und Sicherheit“ steht „App-spezifische Passwörter“.", "Apple Account öffnen", "https://account.apple.com/account/manage")
-                            step(2, "Passwort erstellen", "Auf Plus tippen, als Namen „Torque“ eingeben und das Passwort kopieren.", nil, "")
+                            step(2, "Passwort erstellen", "Auf Plus tippen, als Namen „Timely“ eingeben und das Passwort kopieren.", nil, "")
                         }
                         step(3, "Hier einsetzen", nil, nil, "")
                         TextField("", text: $address, prompt: Text(google ? "name@gmail.com" : "name@icloud.com").foregroundStyle(Ink.muted)).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().modifier(FieldLook(on: false)).accessibilityLabel("E-Mail-Adresse")
@@ -258,7 +258,7 @@ struct MailSetup: View {
                         if working { SignalWave() }
                     }
                 }
-                Panel(title: "Was Watt dann darf", note: "Lesen, sortieren und Entwürfe schreiben. Abgeschickt wird erst, wenn du auf Senden tippst. Gelöscht wird nie, höchstens in den Papierkorb gelegt. Das App-Passwort liegt im Schlüsselbund und lässt sich bei Google oder Apple jederzeit sperren.") { EmptyView() }
+                Panel(title: "Was Slimely dann darf", note: "Lesen, sortieren und Entwürfe schreiben. Abgeschickt wird erst, wenn du auf Senden tippst. Gelöscht wird nie, höchstens in den Papierkorb gelegt. Das App-Passwort liegt im Schlüsselbund und lässt sich bei Google oder Apple jederzeit sperren.") { EmptyView() }
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Für Entwickler: Mit einer eigenen Client-ID aus der Google Cloud Console geht auch das Google-Fenster. Die Anleitung steht im Repo.").font(.small).foregroundStyle(Ink.secondary)
@@ -295,7 +295,7 @@ struct MailSetup: View {
     }
 }
 
-/// Postfächer und Regeln, nach denen Watt von selbst sortiert.
+/// Postfächer und Regeln, nach denen Slimely von selbst sortiert.
 struct MailBoxes: View {
     @Environment(Conductor.self) private var c
     @State private var adding = false
@@ -312,7 +312,7 @@ struct MailBoxes: View {
                     ActionButton(title: "Weiteres Postfach") { withAnimation(.torque) { adding.toggle() } }.padding(.top, 8)
                 }
                 if adding { MailSetup().frame(minHeight: 420) }
-                Panel(title: "Watt sortiert", note: "Legt Ordner an und räumt ein. Wer auf Antwort wartet, bleibt liegen.") {
+                Panel(title: "Slimely sortiert", note: "Legt Ordner an und räumt ein. Wer auf Antwort wartet, bleibt liegen.") {
                     Toggle("Von selbst sortieren", isOn: $c.rig.maySort).toggleStyle(.flip)
                     ForEach(c.mail.rules) { r in
                         HStack { Text(r.sender).lineLimit(1).foregroundStyle(Ink.primary); Spacer(); Text(r.folder).foregroundStyle(Ink.secondary); Button { c.mail.removeRule(r.id) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.muted).frame(width: 40, height: 44) }.accessibilityLabel("Regel löschen") }.font(.read)
@@ -353,7 +353,7 @@ struct SendSheet: View {
                     }
                 }
             }
-        }.padding(24).padding(.top, 12).presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+        }.padding(24).padding(.top, 12).presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
     }
 }
 
@@ -399,11 +399,11 @@ struct MailDetail: View {
         VStack(alignment: .leading, spacing: 12) {
             if reply.isEmpty {
                 TextField("", text: $wish, prompt: Text("Was willst du antworten? Kann leer bleiben").foregroundStyle(Ink.muted), axis: .vertical)
-                    .font(.read).padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.06)) }
+                    .font(.read).padding(12).background { Plate(cut: 8).fill(Ink.primary.opacity(0.06)) }
                 ActionButton(title: "Antwort schreiben", icon: "arrowshape.turn.up.left") { c.mailTask(mail, reply: wish) { reply = $0 } }.disabled(c.busy)
             } else {
                 TextEditor(text: $reply).font(.read).scrollContentBackground(.hidden).frame(minHeight: 180).padding(8)
-                    .background { Plate(cut: 8).fill(Color.white.opacity(0.06)) }.disabled(c.state == .speaking)
+                    .background { Plate(cut: 8).fill(Ink.primary.opacity(0.06)) }.disabled(c.state == .speaking)
                 HStack(spacing: 12) {
                     ActionButton(title: "Neu") { reply = ""; saved = false }
                     ActionButton(title: saved ? "Gespeichert" : "Entwurf") {

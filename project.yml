@@ -55,39 +55,39 @@ targets:
     info:
       path: Torque/Info.plist
       properties:
-        CFBundleDisplayName: Torque
-        CFBundleShortVersionString: "3.0"
+        CFBundleDisplayName: Timely
+        CFBundleShortVersionString: "4.0"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDevelopmentRegion: de
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen:
           UIColorName: LaunchBlack
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIUserInterfaceStyle: Dark
         TorqueAuthURL: "$(TORQUE_AUTH_URL)"
         TorqueAuthKey: "$(TORQUE_AUTH_KEY)"
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: Torque verbindet sich mit deinem eigenen KI-Server im Heimnetz.
+        NSLocalNetworkUsageDescription: Timely verbindet sich mit deinem eigenen KI-Server im Heimnetz.
         UIAppFonts: [Saira.ttf, DepartureMono.otf]
         NSSupportsLiveActivities: true
         UIBackgroundModes: [fetch, processing, audio, bluetooth-central]
-        NSBluetoothAlwaysUsageDescription: Torque empfängt deinen Puls live von der Fitbit Air oder einem Brustgurt.
+        NSBluetoothAlwaysUsageDescription: Timely empfängt deinen Puls live von der Fitbit Air oder einem Brustgurt.
         BGTaskSchedulerPermittedIdentifiers: [app.torque.rounds, app.torque.night]
         CFBundleURLTypes:
           - CFBundleURLName: app.torque.auth
             CFBundleURLSchemes: [torque]
-        NSFaceIDUsageDescription: Face ID entsperrt Torque, wenn du die Sperre einschaltest.
-        NSCameraUsageDescription: Torque scannt Papier zu Dokumenten, wenn du auf Scannen tippst.
-        NSContactsUsageDescription: Torque liest Geburtstage aus deinen Kontakten. Sie bleiben auf dem iPhone.
-        NSHealthShareUsageDescription: Torque zeigt Puls, Schlaf, Schritte und Trainings, zählt Trainings für deine Serien und schlägt dir ruhigere Tage vor. Die Werte bleiben auf dem iPhone.
+        NSFaceIDUsageDescription: Face ID entsperrt Timely, wenn du die Sperre einschaltest.
+        NSCameraUsageDescription: Timely scannt Papier zu Dokumenten, wenn du auf Scannen tippst.
+        NSContactsUsageDescription: Timely liest Geburtstage aus deinen Kontakten. Sie bleiben auf dem iPhone.
+        NSHealthShareUsageDescription: Timely zeigt Puls, Schlaf, Schritte und Trainings, zählt Trainings für deine Streaks und schlägt dir ruhigere Tage vor. Die Werte bleiben auf dem iPhone.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
-        NSMicrophoneUsageDescription: Torque hört zu, wenn du sprichst, Tagebuch führst oder eine Aufnahme startest.
+        NSMicrophoneUsageDescription: Timely hört zu, wenn du sprichst, vom Tag erzählst oder eine Aufnahme startest.
         NSSpeechRecognitionUsageDescription: Deine Sprache wird auf dem iPhone in Text umgewandelt.
-        NSCalendarsFullAccessUsageDescription: Torque zeigt deine Termine und trägt neue ein, wenn du sie bestätigst.
-        NSRemindersFullAccessUsageDescription: Torque zeigt deine Erinnerungen und legt neue an, wenn du sie bestätigst.
+        NSAlarmKitUsageDescription: Timely weckt dich zu der Zeit, die du einstellst.
+        NSCalendarsFullAccessUsageDescription: Timely zeigt deine Termine und trägt neue ein, wenn du sie bestätigst.
+        NSRemindersFullAccessUsageDescription: Timely zeigt deine Erinnerungen und legt neue an, wenn du sie bestätigst.
         NSLocationWhenInUseUsageDescription: Dein Ort wird für Wetter, gespeicherte Karten und Erinnerungen an Orten benutzt.
         NSMotionUsageDescription: Der Kern reagiert auf die Neigung des iPhones.
     entitlements:
@@ -105,7 +105,7 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: IconWatt IconRoehre IconBlitz
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: IconMuetze IconNacht
         MTL_FAST_MATH: YES
         ENABLE_USER_SCRIPT_SANDBOXING: NO
   TorqueWidgets:
@@ -126,8 +126,8 @@ targets:
     info:
       path: Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Torque
-        CFBundleShortVersionString: "3.0"
+        CFBundleDisplayName: Timely
+        CFBundleShortVersionString: "4.0"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDevelopmentRegion: de
         NSSupportsLiveActivities: true
@@ -163,8 +163,8 @@ targets:
     info:
       path: Share/Info.plist
       properties:
-        CFBundleDisplayName: Torque
-        CFBundleShortVersionString: "3.0"
+        CFBundleDisplayName: Timely
+        CFBundleShortVersionString: "4.0"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDevelopmentRegion: de
         UIAppFonts: [TorqueWide-SemiBold.ttf, TorqueText-Medium.ttf]

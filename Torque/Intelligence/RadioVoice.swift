@@ -1,7 +1,7 @@
 import AVFoundation
 import TorqueCore
 
-/// Spielt Watts Stimme ab. Die Sprache kommt aus `VoiceEngine` oder, solange die nicht geladen ist, von iOS.
+/// Spielt Slimelys Stimme ab. Die Sprache kommt aus `VoiceEngine` oder, solange die nicht geladen ist, von iOS.
 /// Vom Funk bleibt ein Knacken am Anfang und am Ende.
 /// Steuerung vom Hauptthread, alles an der Engine läuft auf der Audio-Warteschlange.
 final class RadioVoice: @unchecked Sendable {
@@ -39,7 +39,7 @@ final class RadioVoice: @unchecked Sendable {
 
     // MARK: Steuerung
 
-    /// `own`: Watts eigene Stimme statt der von iOS.
+    /// `own`: Slimelys eigene Stimme statt der von iOS.
     func play(_ utterance: AVSpeechUtterance, run: Int, own: Bool, clicks: Bool) {
         lock.withLock { liveRun = run }
         let job = Job(utterance, run: run, own: own, clicks: clicks)
@@ -227,16 +227,7 @@ final class RadioVoice: @unchecked Sendable {
 
     /// Das Funkgerät schaltet: vorn ein Klacken mit kurzem Zischen dahinter, am Ende umgekehrt. Dazwischen bleibt die Stimme sauber.
     private static func click(_ format: AVAudioFormat, opening: Bool) -> AVAudioPCMBuffer? {
-        let rate = format.sampleRate, start = opening ? 0 : 0.085
-        var soft: Float = 0, low: Float = 0
-        return fill(format, seconds: opening ? 0.16 : 0.13) { index, _ in
-            let time = Double(index) / rate, local = time - start
-            soft += 0.38 * (Float.random(in: -1...1) - soft); low += 0.06 * (soft - low)
-            var hiss = 0.0
-            if opening { let t = time - 0.012; if t >= 0, t < 0.075 { hiss = min(1, t / 0.004) * exp(-t / 0.03) } } else if time < 0.085 { hiss = min(1, time / 0.006) * 0.75 }
-            var knock = 0.0
-            if local >= 0 { knock = sin(2 * .pi * 1900 * local) * exp(-local / 0.0022) * 0.5 + sin(2 * .pi * 420 * local) * exp(-local / 0.006) * 0.35 }
-            return Float(knock) + (soft - low) * Float(hiss) * 0.55
-        }
+        let s = SlimeVoice.plop(rate: format.sampleRate, opening: opening)
+        return fill(format, seconds: Double(s.count) / format.sampleRate) { index, _ in index < s.count ? s[index] * 0.55 : 0 }
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Eine Mitteilung, die Watt gern schicken würde. Ob sie rausgeht, entscheidet `NoticeBudget`.
+/// Eine Mitteilung, die Slimely gern schicken würde. Ob sie rausgeht, entscheidet `NoticeBudget`.
 public struct Notice: Codable, Equatable, Sendable {
     /// Niedriger ist wichtiger.
     public enum Rank: Int, Codable, Sendable { case order = 0, soon, nag, chatter }

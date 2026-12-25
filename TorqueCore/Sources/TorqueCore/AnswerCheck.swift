@@ -9,7 +9,7 @@ public enum AnswerCheck {
     public static func reply(_ said: String, expected: String) -> Reply {
         let s = MemoryText.words(said).trimmingCharacters(in: .whitespaces)
         guard !s.isEmpty else { return .silence }
-        func has(_ p: String) -> Bool { s.range(of: "^(?:(?:\(filler)) )*(?:\(p))(?: (?:bitte|watt|mal|jetzt|es))*$", options: .regularExpression) != nil }
+        func has(_ p: String) -> Bool { s.range(of: "^(?:(?:\(filler)) )*(?:\(p))(?: (?:bitte|slimely|watt|mal|jetzt|es))*$", options: .regularExpression) != nil }
         if s == MemoryText.words(expected).trimmingCharacters(in: .whitespaces) { return .answer }
         if has("stopp?|aufhoren|hor auf|schluss|ende|pause|genug|beenden|ich will aufhoren") { return .stop }
         if has("noch ?mal|wiederhol(?:e|en)?|wiederhol(?:e)? (?:die )?frage|wie bitte|was war die frage|frage wiederholen|noch einmal") { return .again }

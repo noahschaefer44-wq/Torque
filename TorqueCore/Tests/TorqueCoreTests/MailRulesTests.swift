@@ -39,9 +39,9 @@ final class MailRulesTests: XCTestCase {
     }
     /// Senden darf nur die Oberfläche auslösen.
     func testOnlyScreensCreateSendTap() throws {
-        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Torque")
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Timely")
         guard let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil) else { return }
-        for case let f as URL in files where f.pathExtension == "swift" && !f.path.contains("/Torque/Screens/") {
+        for case let f as URL in files where f.pathExtension == "swift" && !f.path.contains("/Timely/Screens/") {
             let code = try String(contentsOf: f, encoding: .utf8).components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
             XCTAssertFalse(code.contains("SendTap("), f.lastPathComponent); XCTAssertFalse(code.contains("SendTap.init"), f.lastPathComponent)
         }

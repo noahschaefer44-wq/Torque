@@ -11,7 +11,7 @@ enum MakeArea: String, CaseIterable, Identifiable {
     var title: String { switch self { case .files: "Dateien"; case .minis: "Minis"; case .browser: "Browser"; case .research: "Recherche"; case .skills: "Skills" } }
 }
 
-/// Einstieg: Watt an der Werkbank, darunter, was er bauen kann und woran er gerade sitzt.
+/// Einstieg: Slimely an der Werkbank, darunter, was er bauen kann und woran er gerade sitzt.
 struct MakeScreen: View {
     @Environment(Conductor.self) private var c
     @State private var area: MakeArea?
@@ -20,7 +20,7 @@ struct MakeScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ModuleHeader(module: .make, sub: works ? "Watt arbeitet" : "Was soll es werden?", core: 84)
+            ModuleHeader(module: .make, sub: works ? "Slimely arbeitet" : "Was soll es werden?", core: 84)
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(alignment: .bottom, spacing: 4) {
@@ -65,7 +65,7 @@ struct MakeScreen: View {
         switch a {
         case .files: shop.busy ? "Wird gebaut" : "Word, Excel, PowerPoint, PDF"
         case .minis: minis.building ? "Wird gebaut" : minis.minis.isEmpty ? "Kleine Werkzeuge" : minis.minis.count == 1 ? "1 Werkzeug" : "\(minis.minis.count) Werkzeuge"
-        case .browser: pilot.phase.waits ? "Wartet auf dich" : pilot.phase.runs ? "Watt klickt" : pilot.driver == nil ? "Nur lesen" : "Klicken und ausfüllen"
+        case .browser: pilot.phase.waits ? "Wartet auf dich" : pilot.phase.runs ? "Slimely klickt" : pilot.driver == nil ? "Nur lesen" : "Klicken und ausfüllen"
         case .research: research.active != nil ? "Läuft" : research.runs.isEmpty ? "Bericht mit Quellen" : research.runs.count == 1 ? "1 Bericht" : "\(research.runs.count) Berichte"
         case .skills: "Eigene und von GitHub"
         }
@@ -91,11 +91,11 @@ struct MakeStage: View {
                 case .skills: SkillScreen()
                 }
             }
-            .background(Ink.bench.ignoresSafeArea())
+            .background(Ink.sheet.ignoresSafeArea())
             .navigationTitle(area.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
-        .toggleStyle(.flip).modifier(Notices()).preferredColorScheme(.dark).tint(c.accent)
+        .toggleStyle(.flip).modifier(Notices()).preferredColorScheme(Design.calm ? nil : .dark).tint(c.accent)
     }
 }
 
@@ -115,7 +115,7 @@ struct WishField: View {
             .accessibilityLabel(prompt)
     }
 }
-/// Watt bei der Arbeit, mit einem Knopf zum Aufhören
+/// Slimely bei der Arbeit, mit einem Knopf zum Aufhören
 struct WorkBench: View {
     var line: String
     var note: String?
@@ -271,7 +271,7 @@ struct WorkshopScreen: View {
     }
 
     private var templates: some View {
-        Panel(title: "Eigene Vorlagen", note: "Eine Word-, Excel- oder PowerPoint-Datei mit deinem Aufbau. Watt findet {{Platzhalter}}, Linien zum Ausfüllen und leere Tabellenzellen.") {
+        Panel(title: "Eigene Vorlagen", note: "Eine Word-, Excel- oder PowerPoint-Datei mit deinem Aufbau. Slimely findet {{Platzhalter}}, Linien zum Ausfüllen und leere Tabellenzellen.") {
             ForEach(shop.templates) { t in
                 HStack(spacing: 0) {
                     Jack(title: t.name, value: t.kind.title) { shop.open(t) }
@@ -288,7 +288,7 @@ struct WorkshopScreen: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 14, alignment: .top)], alignment: .leading, spacing: 20) {
                     ForEach(shop.items) { item in Button { open = item } label: { FileCard(url: shop.url(of: item), title: item.title, kind: item.kind) }.buttonStyle(PressStyle()) }
                 }
-                Text("Liegt auch in der Dateien-App unter Torque, Werkstatt.").font(.small).foregroundStyle(Ink.muted)
+                Text("Liegt auch in der Dateien-App unter Timely, Werkstatt.").font(.small).foregroundStyle(Ink.muted)
             }
         }
     }
@@ -327,14 +327,14 @@ private struct ItemSheet: View {
                 Button("In den Papierkorb", role: .destructive) { sure = true }.font(.ui(16)).frame(minHeight: 44)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24).padding(.top, 12)
         }
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.bench)
+        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
         .confirmationDialog("„\(item.title)“ in den Papierkorb der Dateien-App legen?", isPresented: $sure, titleVisibility: .visible) { Button("Weglegen", role: .destructive) { shop.delete(item); dismiss() } }
         .quickLookPreview($shown)
     }
     private var other: OfficeKind? { switch item.kind { case .word: .pdf; case .pdf: .word; default: nil } }
 }
 
-/// Vorlage ausfüllen: Watt schlägt vor, jedes Feld lässt sich ändern.
+/// Vorlage ausfüllen: Slimely schlägt vor, jedes Feld lässt sich ändern.
 private struct FillSheet: View {
     @Environment(\.dismiss) private var dismiss
     var done: (Workshop.Item) -> Void
@@ -347,8 +347,8 @@ private struct FillSheet: View {
                 if let f = shop.filling {
                     VStack(alignment: .leading, spacing: 18) {
                         if let step = shop.step { WorkBench(line: step) { shop.stop() } } else {
-                            WishField(prompt: "Erzähl, was hineinsoll. Watt verteilt es auf die Felder.", text: $notes, lines: 3...10)
-                            ActionButton(title: "Watt ausfüllen lassen", icon: "wand.and.stars") { shop.suggest(from: notes) }.disabled(notes.trimmingCharacters(in: .whitespacesAndNewlines).count < 4)
+                            WishField(prompt: "Erzähl, was hineinsoll. Slimely verteilt es auf die Felder.", text: $notes, lines: 3...10)
+                            ActionButton(title: "Slimely ausfüllen lassen", icon: "wand.and.stars") { shop.suggest(from: notes) }.disabled(notes.trimmingCharacters(in: .whitespacesAndNewlines).count < 4)
                         }
                         ProblemLine(text: shop.problem)
                         LazyVStack(alignment: .leading, spacing: 14) {
@@ -362,14 +362,14 @@ private struct FillSheet: View {
                     }.padding(20)
                 }
             }
-            .scrollDismissesKeyboard(.interactively).background(Ink.bench)
+            .scrollDismissesKeyboard(.interactively).background(Ink.sheet)
             .safeAreaInset(edge: .bottom) {
                 HStack { Text("\(filled) von \(shop.filling?.fields.count ?? 0) ausgefüllt").font(.small).foregroundStyle(Ink.secondary).contentTransition(.numericText()); Spacer(); ActionButton(title: "Datei bauen", filled: true) { shop.fill(done: done) }.disabled(filled == 0 || shop.busy).opacity(filled == 0 ? 0.4 : 1) }
-                    .padding(.horizontal, 20).padding(.vertical, 10).background(Ink.bench.opacity(0.96))
+                    .padding(.horizontal, 20).padding(.vertical, 10).background(Ink.sheet.opacity(0.96))
             }
             .navigationTitle(shop.filling?.name ?? "Vorlage").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { shop.stop(); shop.filling = nil; dismiss() } } }
-        }.preferredColorScheme(.dark)
+        }.preferredColorScheme(Design.calm ? nil : .dark)
     }
     private func binding(_ id: String) -> Binding<String> { Binding(get: { shop.filling?.values[id] ?? "" }, set: { shop.filling?.values[id] = $0 }) }
 }
@@ -386,10 +386,10 @@ struct SkillScreen: View {
         let own = c.extensions.catalog.filter { $0.kind == .skill && $0.id.hasPrefix("import.") }
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Panel(title: "Aus dem Gespräch", note: c.chat.messages.count < 2 ? "Führ zuerst ein Gespräch, das gut gelaufen ist. Watt macht daraus eine Anleitung." : "Watt schreibt aus „\(c.chat.title)“ eine Anleitung, die du vorher liest.") {
+                Panel(title: "Aus dem Gespräch", note: c.chat.messages.count < 2 ? "Führ zuerst ein Gespräch, das gut gelaufen ist. Slimely macht daraus eine Anleitung." : "Slimely schreibt aus „\(c.chat.title)“ eine Anleitung, die du vorher liest.") {
                     ActionButton(title: maker.working && maker.place == nil ? "Moment" : "Anleitung schreiben") { maker.makeDraft(from: c.chat) }.disabled(maker.working || c.chat.messages.count < 2)
                 }
-                Panel(title: "Von GitHub", note: "Adresse eines Projekts, eines Ordners oder einer SKILL.md. Torque übernimmt nur den Text und führt nichts aus.") {
+                Panel(title: "Von GitHub", note: "Adresse eines Projekts, eines Ordners oder einer SKILL.md. Timely übernimmt nur den Text und führt nichts aus.") {
                     TextField("", text: $address, prompt: Text("besitzer/projekt").foregroundStyle(Ink.muted)).focused($typing).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
                         .font(.read).foregroundStyle(Ink.primary).padding(14).background { Plate(cut: 8).fill(Ink.field) }.onSubmit(look)
                     HStack(spacing: 12) { ActionButton(title: "Nachsehen", filled: true, action: look).disabled(address.count < 3 || maker.working); if maker.working { ProgressView() } }.padding(.top, 10)
@@ -436,13 +436,13 @@ private struct SkillPreview: View {
                         ForEach(preview.findings) { f in VStack(alignment: .leading, spacing: 2) { Label(f.why, systemImage: "exclamationmark.triangle").font(.ui(16, .medium)).foregroundStyle(Ink.warn); Text(f.quote).font(.small).foregroundStyle(Ink.secondary) } }
                     }.padding(16).plate(strong: true)
                 } else { Text("Mir fällt nichts Verdächtiges auf. Lies trotzdem drüber, ich finde nicht alles.").font(.small).foregroundStyle(Ink.secondary) }
-                if !preview.extras.isEmpty { Text("Im Ordner liegen noch \(preview.extras.prefix(6).joined(separator: ", "))\(preview.extras.count > 6 ? " und mehr" : ""). Torque lädt das nicht. Verweist der Text darauf, fehlt dieser Teil.").font(.small).foregroundStyle(Ink.secondary) }
+                if !preview.extras.isEmpty { Text("Im Ordner liegen noch \(preview.extras.prefix(6).joined(separator: ", "))\(preview.extras.count > 6 ? " und mehr" : ""). Timely lädt das nicht. Verweist der Text darauf, fehlt dieser Teil.").font(.small).foregroundStyle(Ink.secondary) }
                 ProblemLine(text: problem)
                 ActionButton(title: here ? "Ist installiert" : "Installieren", filled: !here) { if preview.findings.isEmpty { install() } else { sure = true } }.disabled(here)
-                Text(item.instructions ?? "").font(.ui(15)).lineSpacing(3).foregroundStyle(Ink.secondary).textSelection(.enabled).padding(14).frame(maxWidth: .infinity, alignment: .leading).background { Plate(cut: 8).fill(Color.white.opacity(0.05)) }
+                Text(item.instructions ?? "").font(.ui(15)).lineSpacing(3).foregroundStyle(Ink.secondary).textSelection(.enabled).padding(14).frame(maxWidth: .infinity, alignment: .leading).background { Plate(cut: 8).fill(Ink.primary.opacity(0.05)) }
             }.fixedSize(horizontal: false, vertical: true).padding(24).padding(.top, 10)
         }
-        .presentationDragIndicator(.visible).presentationBackground(Ink.bench).preferredColorScheme(.dark)
+        .presentationDragIndicator(.visible).presentationBackground(Ink.sheet).preferredColorScheme(Design.calm ? nil : .dark)
         .confirmationDialog("Trotz der Warnungen einbauen?", isPresented: $sure, titleVisibility: .visible) { Button("Einbauen", role: .destructive) { install() }; Button("Lieber nicht", role: .cancel) {} }
     }
     private func install() {
@@ -470,7 +470,7 @@ private struct DraftSheet: View {
                 }
             }.padding(24).padding(.top, 10)
         }
-        .scrollDismissesKeyboard(.interactively).presentationDragIndicator(.visible).presentationBackground(Ink.bench).preferredColorScheme(.dark)
+        .scrollDismissesKeyboard(.interactively).presentationDragIndicator(.visible).presentationBackground(Ink.sheet).preferredColorScheme(Design.calm ? nil : .dark)
         .onAppear { if let d = SkillMaker.shared.draft { draft = d } }
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Schreibt Zahlen, Zeiten, Beträge und Abkürzungen aus. Watts Stimme liest Wörter sicher, Ziffern nicht.
+/// Schreibt Zahlen, Zeiten, Beträge und Abkürzungen aus. Slimelys Stimme liest Wörter sicher, Ziffern nicht.
 public enum SpokenGerman {
     public static func text(_ input: String) -> String {
         var t = input
@@ -111,7 +111,7 @@ public enum SpokenGerman {
     ]
     private static let units = [
         (#"°\s?C"#, "Grad"), ("°", "Grad"), ("%", "Prozent"), (#"km/h"#, "Kilometer pro Stunde"), ("km", "Kilometer"), ("cm", "Zentimeter"), ("mm", "Millimeter"), ("m²", "Quadratmeter"), ("m", "Meter"),
-        ("kg", "Kilo"), ("g", "Gramm"), ("GB", "Gigabyte"), ("MB", "Megabyte"), ("kWh", "Kilowattstunden"), ("W", "Watt"), ("h", "Stunden"), ("min", "Minuten"), ("s", "Sekunden"), ("ml", "Milliliter"), ("l", "Liter"),
+        ("kg", "Kilo"), ("g", "Gramm"), ("GB", "Gigabyte"), ("MB", "Megabyte"), ("kWh", "Kilowattstunden"), ("W", "Slimely"), ("h", "Stunden"), ("min", "Minuten"), ("s", "Sekunden"), ("ml", "Milliliter"), ("l", "Liter"),
     ]
     private static let spelled = [("KI", "Ka I"), ("KIs", "Ka Is"), ("WLAN", "We Lan"), ("PDF", "Pe De Eff"), ("PDFs", "Pe De Effs"), ("USB", "U Es Be"), ("VPN", "Vau Pe En"), ("SMS", "Es Em Es"), ("PC", "Pe Ce"), ("URL", "U Er El")]
     /// Einheiten zählen nur direkt hinter einem Zahlwort, sonst würde aus jedem einzelnen „m“ ein Meter.

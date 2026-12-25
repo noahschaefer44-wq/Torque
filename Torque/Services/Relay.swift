@@ -10,7 +10,7 @@ import Observation
         case account, full, tooLong
         var errorDescription: String? {
             switch self {
-            case .account: "Dafür brauchst du ein Torque-Konto. Über den Server findet Claude deine Aufgaben."
+            case .account: "Dafür brauchst du ein Timely-Konto. Über den Server findet Claude deine Aufgaben."
             case .full: "Es warten schon 50 Aufgaben auf Claude. Lass erst welche lösen."
             case .tooLong: "Das ist zu viel Text für eine Aufgabe."
             }
@@ -18,7 +18,7 @@ import Observation
     }
 
     private(set) var pending: [Pending] { didSet { Store.save("relay", pending) } }
-    /// Ist in Torque ein Anschluss eingerichtet, und wann hat Claude ihn zuletzt benutzt?
+    /// Ist in Timely ein Anschluss eingerichtet, und wann hat Claude ihn zuletzt benutzt?
     private(set) var connected = false
     private(set) var lastUse: Date?
     /// Speichert die Lösung im Gespräch. Erst danach verschwindet die Aufgabe vom Server.
@@ -26,7 +26,7 @@ import Observation
     @ObservationIgnored private let account: Account
     @ObservationIgnored private var watch: Task<Void, Never>?
 
-    static let phrase = "Erledige meine Torque-Aufgaben"
+    static let phrase = "Erledige meine Timely-Aufgaben"
     static let connectors = URL(string: "https://claude.ai/customize/connectors")!
     static var claude: URL { var u = URLComponents(string: "https://claude.ai/new")!; u.queryItems = [URLQueryItem(name: "q", value: phrase)]; return u.url! }
     var address: String { (Bundle.main.object(forInfoDictionaryKey: "TorqueAuthURL") as? String ?? "") + "/functions/v1/relay" }
@@ -73,7 +73,7 @@ import Observation
         pending.removeAll { $0.id == p.id }
     }
 
-    /// Holt fertige Lösungen ab. `quiet` aus: im Hintergrund meldet sich Watt mit einer Mitteilung.
+    /// Holt fertige Lösungen ab. `quiet` aus: im Hintergrund meldet sich Slimely mit einer Mitteilung.
     @discardableResult func collect(notify: Bool = false) async -> Int {
         guard !pending.isEmpty, let id = account.user?.id else { return 0 }
         struct Row: Decodable { var id: UUID; var answer: String }
@@ -92,7 +92,7 @@ import Observation
         return count
     }
 
-    /// Solange etwas offen und Torque vorne ist, alle 20 Sekunden nachsehen.
+    /// Solange etwas offen und Timely vorne ist, alle 20 Sekunden nachsehen.
     func keepWatch() {
         guard watch == nil, !pending.isEmpty else { return }
         watch = Task { [weak self] in

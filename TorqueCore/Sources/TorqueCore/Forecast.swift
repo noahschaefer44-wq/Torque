@@ -99,7 +99,7 @@ public enum AppHelp {
             return "Entwerfen ja, abschicken nein. Auf „Senden“ tippst immer du." + (s.mailConnected ? "" : " Dafür muss erst ein Postfach verbunden sein. " + mailSteps)
         }
         if has("^(kannst|darfst) du (meinen |in meinen |auf meinen )?(kalender|termine|meine termine)( auch)? (lesen|sehen|ansehen|zugreifen|eintragen)$|^hast du zugriff auf (meinen kalender|meine termine)$") {
-            return s.calendar ? "Ja. Ich sehe die nächsten 14 Tage und trage Termine ein. Sag zum Beispiel: Trag morgen 9 Uhr Zahnarzt ein." : "Noch nicht, mir fehlt die Erlaubnis. Schalte sie in den iOS-Einstellungen unter Torque bei Kalender ein."
+            return s.calendar ? "Ja. Ich sehe die nächsten 14 Tage und trage Termine ein. Sag zum Beispiel: Trag morgen 9 Uhr Zahnarzt ein." : "Noch nicht, mir fehlt die Erlaubnis. Schalte sie in den iOS-Einstellungen unter Timely bei Kalender ein."
         }
         guard has("^(was|wobei|womit) kannst du( alles| so| mir| für mich| eigentlich| alles für mich)*( machen| tun| helfen)?$|^(hilfe|wer bist du|was bist du|was geht hier|welche funktionen hast du)$") else { return nil }
         var can = ["Fragen beantworten und rechnen", "Aufgaben, Tagebuch und Dokumente verwalten"]
@@ -113,7 +113,7 @@ public enum AppHelp {
         if !s.calendar { off.append("der Kalender ist nicht freigegeben") }
         if !s.images { off.append("für Bilder fehlt ein Modell") }
         if !s.online { off.append("gerade ist kein Netz da") }
-        var text = "Ich bin Watt. Das geht gerade: \(can.joined(separator: ", "))."
+        var text = "Ich bin Slimely. Das geht gerade: \(can.joined(separator: ", "))."
         if !off.isEmpty { text += " Was fehlt: \(off.joined(separator: ", "))." }
         if !s.mailConnected { text += " Frag „Kannst du meine Mails lesen?“, dann erkläre ich dir das Verbinden." }
         return text

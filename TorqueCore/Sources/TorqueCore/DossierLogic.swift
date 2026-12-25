@@ -1,6 +1,6 @@
 import Foundation
 
-/// Watts Akte über den Menschen. Der Name kommt aus der App, der Text wird geprüft, bevor ihn jemand sieht.
+/// Slimelys Akte über den Menschen. Der Name kommt aus der App, der Text wird geprüft, bevor ihn jemand sieht.
 public enum DossierLogic {
     public static let version = 2
     static let maxSentences = 6, maxLength = 700
@@ -14,8 +14,8 @@ public enum DossierLogic {
         let who = subject(name)
         let said = usable(answers).map { "- Frage: \(PlanPrompt.clean($0.question.text)) Antwort von \(who): \(PlanPrompt.clean(String($0.answer.prefix(200))))" }.joined(separator: "\n")
         return ("""
-        Du schreibst eine kurze Personalakte über einen Menschen. Dieser Mensch heißt \(who). Der Verfasser heißt Watt, ein Funker mit trockenem Humor.
-        Schreib in der dritten Person über \(who) und benutze dabei diesen Namen statt „er“, „sie“ oder „du“. Watt kommt im Text nicht vor.
+        Du schreibst eine kurze Personalakte über einen Menschen. Dieser Mensch heißt \(who). Der Verfasser heißt Slimely, ein Funker mit trockenem Humor.
+        Schreib in der dritten Person über \(who) und benutze dabei diesen Namen statt „er“, „sie“ oder „du“. Slimely kommt im Text nicht vor.
         Erste Zeile: ein erfundener Spitzname oder Dienstgrad für \(who), höchstens fünf Wörter. Danach vier bis sechs kurze Sätze, sarkastisch und lustig.
         Jeder Satz greift eine andere Antwort auf. Keine Wiederholung. Nach dem letzten Satz hörst du auf.
         Benutze nur, was in den Antworten steht. Nichts über Aussehen, Herkunft, Gesundheit, Familie, Religion oder Sexualität. Kein Markdown.
@@ -82,10 +82,10 @@ public enum DossierLogic {
     /// Kleine Modelle nennen den Menschen wie den Verfasser.
     static func rename(_ s: String, name: String) -> String {
         let who = subject(name)
-        guard MemoryText.key(who) != "watt" else { return s }
+        guard MemoryText.key(who) != "slimely" else { return s }
         let genitive = who.last.map { "sßxz".contains($0.lowercased()) } == true ? who + "’" : who + "s"
         let isNamed = who != "Die Zielperson"
-        return s.replacing(#/\bWatts\b/#, with: isNamed ? genitive : "Der Zielperson").replacing(#/\bWatt\b/#, with: who)
+        return s.replacing(#/\bSlimelys\b/#, with: isNamed ? genitive : "Der Zielperson").replacing(#/\bSlimely\b/#, with: who)
     }
 
     // MARK: Ohne KI

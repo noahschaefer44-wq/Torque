@@ -25,7 +25,7 @@ enum BuiltInExtensions {
 
     private static func skill(_ id: String, _ name: String, _ summary: String, _ symbol: String, _ instructions: String) -> ExtensionItem {
         ExtensionItem(id: "skill." + id, kind: .skill, name: name, summary: summary, symbol: symbol, needsKey: false, keyURL: nil, worksOffline: true,
-                      note: "Kostenlos. Ändert nur, wie Torque antwortet, und schickt selbst nichts ins Netz.", instructions: instructions)
+                      note: "Kostenlos. Ändert nur, wie Timely antwortet, und schickt selbst nichts ins Netz.", instructions: instructions)
     }
 
     static let skills: [ExtensionItem] = [

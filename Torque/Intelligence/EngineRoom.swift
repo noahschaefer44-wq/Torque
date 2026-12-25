@@ -26,7 +26,7 @@ final class EngineRoom {
     private(set) var battery: Double?
     private(set) var onPower = false
     private var heat = HeatLogic()
-    /// Watt fragt gerade, wie es trotz Hitze weitergeht. Leer heißt: keine Frage offen.
+    /// Slimely fragt gerade, wie es trotz Hitze weitergeht. Leer heißt: keine Frage offen.
     private(set) var question: [HeatChoice] = []
     /// Was die KI auf dem iPhone gerade tut. nil bei Ruhe und bei einer Cloud.
     private(set) var work: Work?

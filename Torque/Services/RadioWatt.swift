@@ -71,7 +71,7 @@ extension RadioInput {
     }
 }
 
-/// Radio Watt: baut die Sendung und liest sie Abschnitt für Abschnitt vor.
+/// Radio Slimely: baut die Sendung und liest sie Abschnitt für Abschnitt vor.
 @Observable @MainActor final class RadioShow {
     enum Phase: Equatable { case idle, preparing(String), ready, playing, paused, ended, failed(String) }
     private(set) var phase = Phase.idle
@@ -83,7 +83,7 @@ extension RadioInput {
     private(set) var note: String?
 
     var minutes: Int { didSet { UserDefaults.standard.set(minutes, forKey: "radio.minutes") } }
-    /// Watt formuliert selbst. Aus: feste Sätze.
+    /// Slimely formuliert selbst. Aus: feste Sätze.
     var moderated: Bool { didSet { UserDefaults.standard.set(moderated, forKey: "radio.moderated") } }
 
     @ObservationIgnored private var job: Task<Void, Never>?
@@ -147,7 +147,7 @@ extension RadioInput {
         let c = Conductor.shared, mine = show.filter { RadioScript.rewritable.contains($0.kind) }
         let system = Watt.system(c.persona, now: .now) + """
 
-        Du moderierst Radio Watt und sprichst die Abschnitte in <daten> in deinem Ton neu ein. Antworte nur in dieser Form, für jeden Abschnitt mit seinem Kürzel:
+        Du moderierst Radio Slimely und sprichst die Abschnitte in <daten> in deinem Ton neu ein. Antworte nur in dieser Form, für jeden Abschnitt mit seinem Kürzel:
         ## weather
         Text
         Gleich lang wie die Vorlage, zum Vorlesen, ohne Markdown und ohne Geräusche. Behalte alle Zahlen, Uhrzeiten und Namen, erfinde nichts dazu.

@@ -14,13 +14,13 @@ extension Conductor {
     func unlock() async -> Bool {
         let box = LAContext()
         guard box.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { unlocked = true; return true }
-        let ok = (try? await box.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Torque öffnen")) ?? false
+        let ok = (try? await box.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Timely öffnen")) ?? false
         if ok { withAnimation(.torque) { unlocked = true } }
         return ok
     }
 }
 
-/// Verdeckt alles, bis Face ID ja sagt. Watt schaut solange weg.
+/// Verdeckt alles, bis Face ID ja sagt. Slimely schaut solange weg.
 struct LockView: View {
     @Environment(Conductor.self) private var c
     var body: some View {
@@ -30,7 +30,7 @@ struct LockView: View {
             Text("Wer da?").font(.wide(30)).foregroundStyle(Ink.primary)
             ActionButton(title: "Entsperren", filled: true) { Task { _ = await c.unlock() } }
             Spacer()
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black).task { _ = await c.unlock() }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Ink.ground).task { _ = await c.unlock() }
     }
 }
 
@@ -55,7 +55,7 @@ struct ProfileRows: View {
                     }
                 }
             }
-            Panel(title: "Watts Akte über dich") {
+            Panel(title: "Slimelys Akte über dich") {
                 if c.writingDossier { HStack(spacing: 12) { ProgressView(); Text("Er tippt noch.").font(.read).foregroundStyle(Ink.secondary) }.frame(minHeight: 60) }
                 else if c.dossier.text.isEmpty {
                     Text(c.meet.answered < 3 ? "Leer. Beantworte ihm ein paar Fragen, dann schreibt er." : "Noch nicht geschrieben.").font(.read).foregroundStyle(Ink.secondary).padding(.bottom, 12)
@@ -71,7 +71,7 @@ struct ProfileRows: View {
         .onChange(of: pick) { _, p in Task { if let d = try? await p?.loadTransferable(type: Data.self), let i = UIImage(data: d)?.preparingThumbnail(of: CGSize(width: 600, height: 600)), let j = i.jpegData(compressionQuality: 0.85) { try? j.write(to: Conductor.faceFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]); face = i } } }
     }
     private var second: some View {
-        Panel(title: "Zweiter Faktor", note: c.account.hasSecond ? "An. Beim Anmelden fragt Torque nach dem Code aus deiner App." : "Beim Anmelden zusätzlich ein Code aus einer Authenticator-App, zum Beispiel Apple Passwörter.") {
+        Panel(title: "Zweiter Faktor", note: c.account.hasSecond ? "An. Beim Anmelden fragt Timely nach dem Code aus deiner App." : "Beim Anmelden zusätzlich ein Code aus einer Authenticator-App, zum Beispiel Apple Passwörter.") {
             if let e = enrol {
                 VStack(alignment: .leading, spacing: 14) {
                     if let u = URL(string: e.uri) { Link("In Passwörter-App öffnen", destination: u).font(.ui(17, .medium)).frame(minHeight: 44) }
@@ -102,7 +102,7 @@ struct QRCode: View {
     }
 }
 
-/// Begrüßung beim Öffnen, kurz nach dem Zünden des Kerns. Danach räumt Watt das Feld.
+/// Begrüßung beim Öffnen, kurz nach dem Zünden des Kerns. Danach räumt Slimely das Feld.
 struct Greeting: View {
     @Environment(Conductor.self) private var c
     @State private var there = false
@@ -112,7 +112,7 @@ struct Greeting: View {
             Spacer()
             Text("\(Festive.greeting(hour: hour))\(c.nick.isEmpty ? "" : ", \(c.nick)")").font(.wide(30, .bold)).foregroundStyle(Ink.primary).multilineTextAlignment(.center)
             Text(line(day?.name)).font(.wide(19, .medium)).foregroundStyle(c.accent).multilineTextAlignment(.center)
-            WattFigure(pose: pose(hour), costume: hour >= 23 || hour < 5 ? .nightcap : day?.costume).frame(height: 300).offset(y: there ? 0 : 320).padding(.top, 20)
+            SlimeView(mood: pose(hour).mood).frame(height: 300).offset(y: there ? 0 : 320).padding(.top, 20)
         }
         .padding(.horizontal, 24).frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { withAnimation(.spring(duration: 0.55, bounce: 0.25)) { there = true } }
@@ -128,7 +128,7 @@ struct Greeting: View {
     }
 }
 
-/// Führung nach dem ersten Anmelden. Watt geht mit durch die echten Seiten.
+/// Führung nach dem ersten Anmelden. Slimely geht mit durch die echten Seiten.
 struct Tour: View {
     @Environment(Conductor.self) private var c
     @State private var step = 0
@@ -150,7 +150,7 @@ struct Tour: View {
                     HStack {
                         Button("Überspringen") { end() }.font(.ui(16)).foregroundStyle(Ink.secondary).frame(minHeight: 44).opacity(step == stops.count - 1 ? 0 : 1)
                         Spacer()
-                        ActionButton(title: step == stops.count - 1 ? "Danke, Watt" : "Weiter", filled: true) { next() }
+                        ActionButton(title: step == stops.count - 1 ? "Danke, Slimely" : "Weiter", filled: true) { next() }
                     }
                 }.padding(.bottom, 14)
             }

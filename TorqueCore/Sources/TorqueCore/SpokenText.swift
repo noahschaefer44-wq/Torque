@@ -86,9 +86,9 @@ public enum SpokenText {
 }
 
 public enum TapeRules {
-    /// Zwei Stunden, danach hört Torque von selbst auf.
+    /// Zwei Stunden, danach hört Timely von selbst auf.
     public static let limit = 7200.0
-    /// So lange nach einer Unterbrechung nimmt Torque ohne neue Frage weiter auf. Danach sitzt vielleicht jemand anderes dabei.
+    /// So lange nach einer Unterbrechung nimmt Timely ohne neue Frage weiter auf. Danach sitzt vielleicht jemand anderes dabei.
     public static let patience = 900.0
 
     public static func mayResume(heldSince: Date, now: Date) -> Bool { (0..<patience).contains(now.timeIntervalSince(heldSince)) }

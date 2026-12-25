@@ -1,7 +1,7 @@
 import SwiftUI
 import TorqueCore
 
-/// Die Akte: was Watt nach dem Kennenlernen über dich notiert hat.
+/// Die Akte: was Slimely nach dem Kennenlernen über dich notiert hat.
 struct Dossier: Codable, Equatable {
     var title = ""; var text = ""; var answers = 0; var date = Date()
     var version = 0                  // ältere Fassungen wurden nicht geprüft
@@ -43,7 +43,7 @@ extension Conductor {
             }
         }
         // Lieber den guten alten Text behalten als ihn durch Bausteine zu ersetzen
-        if found == nil, current, !dossier.text.isEmpty { say("Watt ist nichts Besseres eingefallen."); return }
+        if found == nil, current, !dossier.text.isEmpty { say("Slimely ist nichts Besseres eingefallen."); return }
         guard let new = found ?? DossierLogic.fallback(name: name, answers: answers) else { return }
         dossier = Dossier(title: new.title, text: new.text, answers: meet.answered, date: Date(), version: DossierLogic.version, fingerprint: print)
     }
@@ -116,7 +116,7 @@ extension Conductor {
     }
 }
 
-/// Lässt Watt Zusammenhänge suchen: auf Knopfdruck alles, sonst still nur neue Einträge.
+/// Lässt Slimely Zusammenhänge suchen: auf Knopfdruck alles, sonst still nur neue Einträge.
 @Observable @MainActor final class MemoryLinker {
     static let shared = MemoryLinker()
     /// Geprüfte und alle Pakete, nil wenn nichts läuft
@@ -128,7 +128,7 @@ extension Conductor {
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    /// Neuer Eintrag: abwarten, bis Torque nichts anderes zu tun hat.
+    /// Neuer Eintrag: abwarten, bis Timely nichts anderes zu tun hat.
     func noticed() {
         guard auto else { return }
         waiting?.cancel()
@@ -156,7 +156,7 @@ extension Conductor {
     func start() {
         guard work == nil else { return }
         let c = Conductor.shared
-        guard c.brain.canAnswerPersonal else { c.say("Dafür braucht Watt eine KI auf dem iPhone oder eine freigegebene Cloud. Beides stellst du im Pult ein."); return }
+        guard c.brain.canAnswerPersonal else { c.say("Dafür braucht Slimely eine KI auf dem iPhone oder eine freigegebene Cloud. Beides stellst du im Pult ein."); return }
         waiting?.cancel(); added = 0; progress = (0, 1)
         work = Task {
             defer { work = nil; progress = nil }

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import TorqueCore
 
-/// Watt meldet sich. Verschickt wird über `Signals`. Fragt nie selbst nach der Erlaubnis, das macht `Notifier.allow()`.
+/// Slimely meldet sich. Verschickt wird über `Signals`. Fragt nie selbst nach der Erlaubnis, das macht `Notifier.allow()`.
 @Observable @MainActor final class Nudges: NudgesProtocol {
     var eventSoon: Bool { didSet { UserDefaults.standard.set(eventSoon, forKey: "nudge.soon") } }
     var postponed: Bool { didSet { UserDefaults.standard.set(postponed, forKey: "nudge.postponed") } }
@@ -56,7 +56,7 @@ import TorqueCore
         let body = texts[key] ?? text(item.kind.rawValue, item.subject, bite).trimmingCharacters(in: .whitespacesAndNewlines)
         if texts.count > 200 { texts = [:] }
         texts[key] = body
-        return Notice(id: id, at: item.at, title: "Watt", body: body.isEmpty ? Self.plain(item.kind, item.subject) : body,
+        return Notice(id: id, at: item.at, title: "Slimely", body: body.isEmpty ? Self.plain(item.kind, item.subject) : body,
                       rank: item.kind == .soon ? .soon : .chatter, info: ["kind": item.kind.rawValue], absolute: item.kind == .soon)
     }
 

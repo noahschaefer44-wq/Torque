@@ -32,7 +32,7 @@ enum WebPage {
             request.timeoutInterval = 20
             request.setValue("text/html, text/plain;q=0.9, application/json;q=0.8", forHTTPHeaderField: "Accept")
             request.setValue("de, en;q=0.7", forHTTPHeaderField: "Accept-Language")
-            request.setValue("Torque/1.0 (iOS app; personal assistant)", forHTTPHeaderField: "User-Agent")
+            request.setValue("Timely/1.0 (iOS app; personal assistant)", forHTTPHeaderField: "User-Agent")
             let transfer = HTTPTransfer()
             let (status, chunks) = try await transfer.start(request)
             if (300..<400).contains(status), let next = transfer.response?.value(forHTTPHeaderField: "Location"), let target = URL(string: next, relativeTo: url) {

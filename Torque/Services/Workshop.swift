@@ -34,7 +34,7 @@ import WebKit
     @ObservationIgnored private let store = LocalFiles.folder("Workshop")
     private var brain: Brain { Conductor.shared.brain }
 
-    /// Sichtbar in der Dateien-App unter Torque
+    /// Sichtbar in der Dateien-App unter Timely
     nonisolated static var folder: URL {
         let url = URL.documentsDirectory.appending(path: "Werkstatt", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -80,7 +80,7 @@ import WebKit
 
     /// `material` sind eigene Texte, etwa ein Dokument. Sie gehen nur mit Freigabe in eine Cloud.
     func make(_ kind: OfficeKind, wish: String, material: String, tone: OfficeTone, done: @escaping @MainActor (Item) -> Void) {
-        step = "Watt plant den Inhalt"
+        step = "Slimely plant den Inhalt"
         run { [self] in
             let plan = try await self.plan(kind, order: "Auftrag: \(wish)" + fenced(material, kind))
             step = "Datei wird gebaut"
@@ -90,7 +90,7 @@ import WebKit
     }
     func improve(_ item: Item, wish: String, done: @escaping @MainActor (Item) -> Void) {
         guard let old = item.plan else { return }
-        step = "Watt überarbeitet den Inhalt"
+        step = "Slimely überarbeitet den Inhalt"
         run { [self] in
             let new = try await self.plan(item.kind, order: "Das ist der bisherige Inhalt:\n\(try Self.json(old))\n\nÄndere: \(wish)\nLass alles andere, wie es ist, und gib das ganze JSON aus.")
             step = "Datei wird gebaut"
@@ -124,7 +124,7 @@ import WebKit
             try Task.checkCancellation()
             do { return try OfficePlan.parse(out, kind: kind) } catch {
                 guard attempt == 0 else { throw Problem("Der Plan der KI ist nicht brauchbar: \(error.localizedDescription) Beschreib es kleiner oder nimm ein stärkeres Modell.") }
-                step = "Watt bessert den Plan aus"
+                step = "Slimely bessert den Plan aus"
                 // Kleine Modelle haben für beide Fassungen keinen Platz
                 if room.cloud { turns.append(ChatTurn(role: .assistant, text: String(out.prefix(12_000)))) }
                 turns.append(ChatTurn(role: .user, text: "Das ging nicht: \(error.localizedDescription) Gib das ganze JSON noch einmal aus, richtig und vollständig."))
@@ -195,10 +195,10 @@ import WebKit
     func remove(_ t: Template) { try? FileManager.default.removeItem(at: source(t)); templates.removeAll { $0.id == t.id }; save() }
     private func source(_ t: Template) -> URL { store.appending(path: "\(t.id.uuidString).\(t.kind.fileExtension)") }
 
-    /// Watt schlägt Werte vor. Was der Nutzer schon eingetragen hat, bleibt.
+    /// Slimely schlägt Werte vor. Was der Nutzer schon eingetragen hat, bleibt.
     func suggest(from notes: String) {
         guard let f = filling else { return }
-        step = "Watt füllt aus"
+        step = "Slimely füllt aus"
         run { [self] in
             let room = CloudDesk.room(brain, task: .plan, personal: true), size = room.cloud ? 120 : 25
             let open = f.fields.filter { (f.values[$0.id] ?? "").isEmpty }
@@ -206,7 +206,7 @@ import WebKit
             for start in stride(from: 0, to: open.count, by: size) {
                 try Task.checkCancellation()
                 let part = Array(open[start..<min(open.count, start + size)])
-                if open.count > size { step = "Watt füllt aus, Feld \(start + 1) bis \(start + part.count) von \(open.count)" }
+                if open.count > size { step = "Slimely füllt aus, Feld \(start + 1) bis \(start + part.count) von \(open.count)" }
                 let known = f.values.isEmpty ? "" : "\nSchon ausgefüllt: " + f.fields.compactMap { x in (f.values[x.id] ?? "").isEmpty ? nil : "\(x.label): \(f.values[x.id] ?? "")" }.prefix(12).joined(separator: "; ")
                 let prompt = "Vorlage: \(f.name)\nFelder:\n\(OfficeTemplate.list(part))\(known)\n\n" + Untrusted.fenced(String(notes.prefix(room.characters)), tag: "material")
                 let out = try await brain.finish(BrainRequest(task: .plan, system: OfficeTemplate.system, messages: [ChatTurn(role: .user, text: prompt)], maxTokens: room.tokens, personal: true))
@@ -280,7 +280,7 @@ import WebKit
         let sheets = Sheets(title: title)
         sheets.addPrintFormatter(web.viewPrintFormatter(), startingAtPageAt: 0)
         let out = NSMutableData()
-        UIGraphicsBeginPDFContextToData(out, sheets.paperRect, [kCGPDFContextTitle as String: title, kCGPDFContextCreator as String: "Torque"])
+        UIGraphicsBeginPDFContextToData(out, sheets.paperRect, [kCGPDFContextTitle as String: title, kCGPDFContextCreator as String: "Timely"])
         let count = sheets.numberOfPages
         sheets.prepare(forDrawingPages: NSRange(location: 0, length: count))
         for i in 0..<count { UIGraphicsBeginPDFPage(); sheets.drawPage(at: i, in: UIGraphicsGetPDFContextBounds()) }

@@ -16,7 +16,7 @@ import UIKit
     @ObservationIgnored private(set) var loaded = false
     /// Meldet nur Löschungen durch den Nutzer.
     @ObservationIgnored var onDelete: (([UUID]) -> Void)?
-    /// Meldet neue Einträge, damit Watt sie in Ruhe verknüpfen kann.
+    /// Meldet neue Einträge, damit Slimely sie in Ruhe verknüpfen kann.
     @ObservationIgnored var onGrow: (() -> Void)? = { Task { @MainActor in MemoryLinker.shared.noticed() } }
     @ObservationIgnored private var dirty = false
     @ObservationIgnored private var pending: Task<Void, Never>?

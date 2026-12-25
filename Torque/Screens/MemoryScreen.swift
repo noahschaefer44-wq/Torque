@@ -149,9 +149,9 @@ struct MemoryScreen: View {
         .onChange(of: only) { focus = nil; arrange(fit: true) }
         .sheet(item: $editing) { n in
             MemoryEditor(node: n).environment(c).environment(\.accent, c.accent)
-                .presentationBackground(Color.black.opacity(0.9)).presentationDragIndicator(.visible).presentationCornerRadius(20)
+                .presentationBackground(Ink.sheet).presentationDragIndicator(.visible).presentationCornerRadius(20)
         }
-        .confirmationDialog("Alle Verbindungen löschen, die Watt gefunden hat?", isPresented: $forgetting, titleVisibility: .visible) { Button("Löschen", role: .destructive) { c.memory.forgetGuesses() } } message: { Text("Deine eigenen Verbindungen bleiben.") }
+        .confirmationDialog("Alle Verbindungen löschen, die Slimely gefunden hat?", isPresented: $forgetting, titleVisibility: .visible) { Button("Löschen", role: .destructive) { c.memory.forgetGuesses() } } message: { Text("Deine eigenen Verbindungen bleiben.") }
     }
     private var sub: String {
         let n = web.nodes.count, e = web.links.count
@@ -223,7 +223,7 @@ struct MemoryScreen: View {
         VStack(alignment: .leading, spacing: 16) {
             WattFigure(pose: .peek).frame(maxWidth: .infinity).frame(height: 210)
             Text("Hier ist noch nichts.").font(.wide(24)).foregroundStyle(Ink.primary)
-            Text("Sag „Merk dir“ und einen Satz dazu, oder lass Watt ein paar Fragen stellen. Termine, Geburtstage und Dokumente kommen von selbst dazu.")
+            Text("Sag „Merk dir“ und einen Satz dazu, oder lass Slimely ein paar Fragen stellen. Termine, Geburtstage und Dokumente kommen von selbst dazu.")
                 .font(.read).lineSpacing(4).foregroundStyle(Ink.secondary)
             ViewThatFits(in: .horizontal) { HStack(spacing: 10) { starters }; VStack(alignment: .leading, spacing: 10) { starters } }
             Spacer(minLength: 0)
@@ -249,9 +249,9 @@ struct MemoryScreen: View {
                     Button("Alles zeigen", systemImage: "arrow.up.left.and.arrow.down.right") { focus = nil; fitAll() }
                     if !calm { Button("Wachstum abspielen", systemImage: "play") { focus = nil; fitAll(); scene.replay(); wake() } }
                 }
-                Section("Watt") {
+                Section("Slimely") {
                     Toggle("Neues von selbst verknüpfen", isOn: $linker.auto)
-                    if !c.memory.graph.guesses.isEmpty { Button("Watts Verbindungen löschen", systemImage: "trash", role: .destructive) { forgetting = true } }
+                    if !c.memory.graph.guesses.isEmpty { Button("Slimelys Verbindungen löschen", systemImage: "trash", role: .destructive) { forgetting = true } }
                 }
             } label: { face("ellipsis") }.accessibilityLabel("Mehr")
         }.padding(.horizontal, 16)
@@ -281,7 +281,7 @@ struct MemoryScreen: View {
         }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Unterer Rand ohne Auswahl: Watt sucht Zusammenhänge, oder eine Trennung lässt sich zurücknehmen.
+    /// Unterer Rand ohne Auswahl: Slimely sucht Zusammenhänge, oder eine Trennung lässt sich zurücknehmen.
     private var bar: some View {
         HStack(spacing: 12) {
             if let undo {
@@ -291,12 +291,12 @@ struct MemoryScreen: View {
             } else if let p = linker.progress {
                 WattFigure(pose: .think).frame(width: 52, height: 66)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(linker.added == 0 ? "Watt vergleicht" : "\(linker.added) gefunden").font(.read).foregroundStyle(Ink.primary).contentTransition(.numericText())
+                    Text(linker.added == 0 ? "Slimely vergleicht" : "\(linker.added) gefunden").font(.read).foregroundStyle(Ink.primary).contentTransition(.numericText())
                     ProgressView(value: Double(p.done), total: Double(max(p.total, 1))).tint(c.accent).accessibilityLabel("Fortschritt")
                 }
                 ActionButton(title: "Aufhören") { linker.stop() }
             } else {
-                ActionButton(title: "Watt verknüpfen lassen", icon: "link") { linker.start() }.disabled(web.nodes.count < 2)
+                ActionButton(title: "Slimely verknüpfen lassen", icon: "link") { linker.start() }.disabled(web.nodes.count < 2)
                 Spacer(minLength: 0)
             }
         }.padding(.horizontal, 16).padding(.bottom, 12).frame(minHeight: 66).animation(.quick, value: linker.progress?.done)
@@ -376,7 +376,7 @@ struct MemoryScreen: View {
             guard k > 0 else { continue }
             at[n.id] = CGPoint(x: gate.x + (goal.x - gate.x) * k, y: gate.y + (goal.y - gate.y) * k)
         }
-        // Verbindungen: selbst gezogene kräftig, Regeln dünn. Watts Vorschläge sind gestrichelt.
+        // Verbindungen: selbst gezogene kräftig, Regeln dünn. Slimelys Vorschläge sind gestrichelt.
         var rule = Path(), guess = Path(), hand = Path(), strong = Path()
         for (i, l) in scene.links.enumerated() {
             guard let a = at[l.edge.a], let b = at[l.edge.b], scene.grown(l.edge.a) > 0.9, scene.grown(l.edge.b) > 0.9 else { continue }
@@ -391,13 +391,13 @@ struct MemoryScreen: View {
             let out = focus == l.edge.b ? (b, a) : (a, b), tail = max(0, f - 0.16)
             func spot(_ t: Double) -> CGPoint { CGPoint(x: out.0.x + (out.1.x - out.0.x) * t, y: out.0.y + (out.1.y - out.0.y) * t) }
             var streak = Path(); streak.move(to: spot(tail)); streak.addLine(to: spot(f))
-            g.stroke(streak, with: .linearGradient(Gradient(colors: [.clear, .white.opacity((hot ? 1 : 0.8) * sin(f * .pi))]), startPoint: spot(tail), endPoint: spot(f)), style: StrokeStyle(lineWidth: hot ? 3 : 2, lineCap: .round))
+            g.stroke(streak, with: .linearGradient(Gradient(colors: [.clear, Ink.primary.opacity((hot ? 1 : 0.8) * sin(f * .pi))]), startPoint: spot(tail), endPoint: spot(f)), style: StrokeStyle(lineWidth: hot ? 3 : 2, lineCap: .round))
         }
         let dim = lit == nil ? 1 : 0.3
-        g.stroke(rule, with: .color(.white.opacity(0.30 * dim)), lineWidth: 1)
-        g.stroke(guess, with: .color(.white.opacity(0.48 * dim)), style: StrokeStyle(lineWidth: 1.25, dash: [5, 4]))
-        g.stroke(hand, with: .color(.white.opacity(0.58 * dim)), lineWidth: 1.75)
-        g.stroke(strong, with: .color(.white.opacity(0.8)), lineWidth: 1.75)
+        g.stroke(rule, with: .color(Ink.primary.opacity(0.30 * dim)), lineWidth: 1)
+        g.stroke(guess, with: .color(Ink.primary.opacity(0.48 * dim)), style: StrokeStyle(lineWidth: 1.25, dash: [5, 4]))
+        g.stroke(hand, with: .color(Ink.primary.opacity(0.58 * dim)), lineWidth: 1.75)
+        g.stroke(strong, with: .color(Ink.primary.opacity(0.8)), lineWidth: 1.75)
         // Knoten
         var taken: [CGRect] = [], named: [(WebNode, CGPoint, CGFloat, Bool)] = []
         for n in scene.nodes {
@@ -504,7 +504,7 @@ struct MemoryScreen: View {
                                     Canvas { g, s in g.fill(m.kind.mark(CGPoint(x: s.width / 2, y: s.height / 2), 6), with: .color(m.kind.group.color)) }.frame(width: 18, height: 18)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(m.title).font(.ui(16, .medium)).foregroundStyle(Ink.primary).lineLimit(1)
-                                        Text(link.origin == .guess ? "Watt: \(link.reason)" : link.reason).font(.ui(14)).foregroundStyle(Ink.secondary).lineLimit(2)
+                                        Text(link.origin == .guess ? "Slimely: \(link.reason)" : link.reason).font(.ui(14)).foregroundStyle(Ink.secondary).lineLimit(2)
                                     }.multilineTextAlignment(.leading)
                                     Spacer(minLength: 0)
                                 }.frame(minHeight: 48).contentShape(Rectangle())
@@ -553,8 +553,8 @@ struct MemoryEditor: View {
             VStack(alignment: .leading, spacing: 20) {
                 TextField("", text: $node.title, prompt: Text("Name").foregroundStyle(Ink.muted), axis: .vertical).font(.wide(26, .semibold)).foregroundStyle(Ink.primary)
                 Picker("Art", selection: $node.kind) { ForEach(MemoryKind.allCases, id: \.self) { Text($0.name).tag($0) } }.pickerStyle(.menu)
-                TextField("", text: $node.text, prompt: Text("Was soll Watt darüber wissen? Mit [[Name]] verweist du auf andere Einträge.").foregroundStyle(Ink.muted), axis: .vertical)
-                    .font(.ui(17)).lineSpacing(4).lineLimit(5...).padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.06)) }
+                TextField("", text: $node.text, prompt: Text("Was soll Slimely darüber wissen? Mit [[Name]] verweist du auf andere Einträge.").foregroundStyle(Ink.muted), axis: .vertical)
+                    .font(.ui(17)).lineSpacing(4).lineLimit(5...).padding(12).background { Plate(cut: 8).fill(Ink.primary.opacity(0.06)) }
                 HStack {
                     ActionButton(title: "Speichern", icon: "checkmark", filled: true) { node.touched = Date(); c.memory.upsert(node); c.driver.pulse(0.3); dismiss() }
                         .disabled(node.title.trimmingCharacters(in: .whitespaces).isEmpty)

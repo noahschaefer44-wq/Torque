@@ -1,6 +1,12 @@
 import SwiftUI
 
+/// Wählt das Design. „Ruhig“ ist Standard, „Kern“ das alte.
 struct RootView: View {
+    @Environment(Conductor.self) private var c
+    var body: some View { Group { if c.calm { CalmRoot() } else { KernRoot() } }.id(c.calm) }
+}
+
+struct KernRoot: View {
     @Environment(Conductor.self) private var c
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -34,7 +40,7 @@ struct RootView: View {
                 if c.needsKey(.home) { LockView().transition(.opacity) }
             }
         }
-        .background(Color.black)
+        .background(Ink.ground)
         // Eigener Stil für alle Knöpfe, sonst malt iOS mit „Tastenformen“ braune Flächen dahinter
         .buttonStyle(PressStyle())
         .modifier(Notices())
@@ -43,7 +49,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { c.meeting }, set: { c.meeting = $0 })) { MeetScreen().environment(c).environment(\.accent, c.accent) }
         .environment(\.accent, c.accent)
         .tint(c.accent)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(Design.calm ? nil : .dark)
         .onChange(of: calm, initial: true) { c.driver.reduceMotion = calm }
         .onChange(of: phase) { _, new in
             if new == .active { Task { await c.becameActive() } } else if new == .background { c.becameInactive() }
@@ -158,6 +164,8 @@ struct DeepView: View {
             case .cards: CardsScreen()
             case .make: MakeScreen()
             case .body: BodyScreen()
+            case .chat: CalmChat()
+            case .terminal: CalmTerminal()
             default: ConsoleScreen()
             } }
         }
@@ -203,7 +211,7 @@ struct ModuleHeader: View {
                     Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.primary).frame(width: 46, height: 46).glassEffect(.regular.interactive(), in: .circle)
                 }.accessibilityLabel("Schließen")
             }.padding(.horizontal, 24).padding(.top, 10)
-            CoreSlot(module: module, fill: 0.44).frame(height: core).frame(maxWidth: .infinity)
+            if Design.calm { Color.clear.frame(height: 14) } else { CoreSlot(module: module, fill: 0.44).frame(height: core).frame(maxWidth: .infinity) }
         }
     }
 }
@@ -227,7 +235,7 @@ struct InputBar: View {
                     if c.state == .listening, !c.recording {
                         Text(c.listener.transcript.isEmpty ? "Ich höre" : c.listener.transcript).lineLimit(3).foregroundStyle(c.listener.transcript.isEmpty ? Ink.secondary : Ink.primary).frame(maxWidth: .infinity, alignment: .leading)
                     } else {
-                        TextField("", text: $draft, prompt: Text(c.page == .chat ? "Antworte Watt" : "Sag, was ansteht").foregroundStyle(Ink.muted), axis: .vertical).lineLimit(1...5).focused($typing).submitLabel(.send)
+                        TextField("", text: $draft, prompt: Text(c.page == .chat ? "Antworte Slimely" : "Sag, was ansteht").foregroundStyle(Ink.muted), axis: .vertical).lineLimit(1...5).focused($typing).submitLabel(.send)
                             .onChange(of: draft) { _, new in if new.hasSuffix("\n") { draft = String(new.dropLast()); send() } }
                     }
                 }.font(.read).foregroundStyle(Ink.primary).padding(.vertical, 12)
@@ -288,7 +296,7 @@ struct Notices: ViewModifier {
             if let n = c.notice {
                 HStack(spacing: 12) { Lamp(on: true, color: c.state == .alert ? Ink.warn : nil); Text(n).font(.small).foregroundStyle(Ink.primary).multilineTextAlignment(.leading) }
                     .padding(.horizontal, 16).padding(.vertical, 12)
-                    .glassEffect(.regular.tint(.black.opacity(0.55)), in: .rect(cornerRadius: 18))
+                    .glassEffect(Design.calm ? .regular : .regular.tint(.black.opacity(0.55)), in: .rect(cornerRadius: 18))
                     .padding(.horizontal, 20)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .onTapGesture { withAnimation(.quick) { c.notice = nil } }

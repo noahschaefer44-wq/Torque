@@ -2,7 +2,7 @@ import SwiftUI
 import TorqueCore
 import WebKit
 
-/// Linux auf einer Bildröhre. Die Röhre füllt die Seite, bedient wird sie mit Tastatur oder über Watt.
+/// Linux auf einer Bildröhre. Die Röhre füllt die Seite, bedient wird sie mit Tastatur oder über Slimely.
 struct TerminalScreen: View {
     @Environment(Conductor.self) private var c
     @State private var wish = ""
@@ -30,7 +30,7 @@ struct TerminalScreen: View {
         .animation(.torque, value: c.script?.phase)
         .animation(.quick, value: c.linux.waits)
         .onChange(of: c.linux.waits) { _, w in if w { AccessibilityNotification.Announcement("Das Programm wartet auf deine Eingabe. \(c.linux.question)").post() } }
-        .onChange(of: c.linux.state) { _, s in if s == .ready { c.tuneTube(); c.linux.show(c.page == .terminal) } }
+        .onChange(of: c.linux.state) { _, s in if s == .ready { c.tuneTube(); c.linux.show(c.module == .terminal) } }
     }
     /// Tasten, die der iOS-Tastatur fehlen.
     private var keys: some View {
@@ -56,8 +56,8 @@ struct TerminalScreen: View {
         HStack(spacing: 6) {
             Button { shown = ScriptShown(name: nil) } label: { Image(systemName: "folder").font(.system(size: 18, weight: .medium)).foregroundStyle(c.accent).frame(width: 46, height: 46).contentShape(Rectangle()) }
                 .buttonStyle(PressStyle()).accessibilityLabel("Deine Programme")
-            TextField("", text: $wish, prompt: Text("Was soll Watt coden?").foregroundStyle(c.accent.opacity(0.6)), axis: .vertical).font(.pixel(15)).foregroundStyle(c.accent).lineLimit(1...4).focused($typing).frame(minHeight: 46)
-            arrow("Watt beauftragen", off: wish.trimmingCharacters(in: .whitespaces).isEmpty || c.busy) { let w = wish; wish = ""; typing = false; c.writeScript(for: w) }
+            TextField("", text: $wish, prompt: Text("Was soll Slimely coden?").foregroundStyle(c.accent.opacity(0.6)), axis: .vertical).font(.pixel(15)).foregroundStyle(c.accent).lineLimit(1...4).focused($typing).frame(minHeight: 46)
+            arrow("Slimely beauftragen", off: wish.trimmingCharacters(in: .whitespaces).isEmpty || c.busy) { let w = wish; wish = ""; typing = false; c.writeScript(for: w) }
         }.modifier(Bar(strong: false))
     }
     /// Eingabe für das laufende Programm. Man kann auch direkt in die Röhre tippen.
@@ -92,7 +92,7 @@ private struct TerminalWeb: UIViewRepresentable {
 
 struct ScriptShown: Identifiable { var name: String?; var id: String { name ?? "" } }
 
-/// Was Watt gerade mit einem Programm macht, Schritt für Schritt mit laufender Zeit.
+/// Was Slimely gerade mit einem Programm macht, Schritt für Schritt mit laufender Zeit.
 struct ScriptPanel: View {
     @Environment(Conductor.self) private var c
     var show: (ScriptShown) -> Void
@@ -172,7 +172,7 @@ struct ScriptPanel: View {
     private func title(_ t: ShellTask) -> String {
         if t.stopping, t.busy { return "Bricht ab" }
         switch t.phase {
-        case .working: return t.round > 0 ? "Versuch \(t.round + 1) von 3" : "Watt arbeitet"
+        case .working: return t.round > 0 ? "Versuch \(t.round + 1) von 3" : "Slimely arbeitet"
         case .running: return c.linux.waits ? "Du bist dran" : c.linux.running ? "\(t.name.isEmpty ? "Es" : t.name) läuft" : "Startet"
         case .approve: return "Soll das laufen?"
         case .install: return "Es fehlt etwas"
@@ -220,7 +220,7 @@ struct ScriptSheet: View {
                 }
             } else {
                 Text("Deine Programme").font(.wide(19)).foregroundStyle(Ink.primary)
-                if files.isEmpty { Text("Noch keine. Sag Watt, was er coden soll, dann liegt es hier und in der Dateien-App unter Torque.").font(.ui(15)).foregroundStyle(Ink.secondary) }
+                if files.isEmpty { Text("Noch keine. Sag Slimely, was er coden soll, dann liegt es hier und in der Dateien-App unter Timely.").font(.ui(15)).foregroundStyle(Ink.secondary) }
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(files, id: \.self) { u in
@@ -234,13 +234,13 @@ struct ScriptSheet: View {
             }
         }
         .padding(20).padding(.top, 12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
         .onAppear { files = LinuxBox.scripts(); load() }
         .onChange(of: open) { files = LinuxBox.scripts(); load() }
     }
     private func load() {
         guard let name = open else { return }
-        // Was Watt zuletzt schrieb, kann noch unterwegs zum Ordner sein
+        // Was Slimely zuletzt schrieb, kann noch unterwegs zum Ordner sein
         saved = (try? String(contentsOf: LinuxBox.folder.appending(path: name), encoding: .utf8)) ?? ""
         code = c.script.flatMap { $0.name == name ? $0.code : nil } ?? saved
     }

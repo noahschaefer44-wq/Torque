@@ -10,7 +10,7 @@ final class RelayTests: XCTestCase {
     }
     func testKeepsNewestTalk() {
         let t = RelayRules.task(question: "Q", note: "", before: [.init(fromUser: true, text: "alt"), .init(fromUser: false, text: "neu")], files: [], attempt: "")
-        XCTAssertTrue(t.hasPrefix("Aufgabe:\nQ")); XCTAssertTrue(t.hasSuffix("Nutzer: alt\nWatt: neu"))
+        XCTAssertTrue(t.hasPrefix("Aufgabe:\nQ")); XCTAssertTrue(t.hasSuffix("Nutzer: alt\nSlimely: neu"))
     }
     func testTooHard() {
         XCTAssertFalse(RelayRules.tooHard(question: "Was steht heute an?", answer: "Um neun Zahnarzt."))

@@ -23,7 +23,7 @@ import Testing
         ("Ruf 0821 an.", "Ruf null acht zwei eins an."),
         ("9–10 Leute, 2,48 GB, 5 km", "neun bis zehn Leute, zwei Komma vier acht Gigabyte, fünf Kilometer"),
         ("1000000 Euro", "eine Million Euro"),
-        ("Ich mag Watt & Co, m und W.", "Ich mag Watt und Co, m und W."),
+        ("Ich mag Slimely & Co, m und W.", "Ich mag Slimely und Co, m und W."),
         ("Nichts zu ändern hier.", "Nichts zu ändern hier."),
     ]) func reads(_ pair: (String, String)) { #expect(SpokenGerman.text(pair.0) == pair.1) }
     @Test func neverLeavesDigits() {

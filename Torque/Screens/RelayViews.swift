@@ -27,7 +27,7 @@ struct RelaySheet: View {
                 if sent != nil { done } else { form }
             }.padding(24)
         }
-        .background(Color.black).presentationDetents([.large]).presentationDragIndicator(.visible)
+        .background(Ink.ground).presentationDetents([.large]).presentationDragIndicator(.visible)
         .animation(.torque, value: sent)
         .task { await c.relay.look() }
     }
@@ -36,13 +36,13 @@ struct RelaySheet: View {
         if c.account.user == nil {
             Text(Relay.Problem.account.localizedDescription).font(.read).foregroundStyle(Ink.warn)
         } else if !c.relay.connected {
-            Text("Claude kennt Torque noch nicht. Richte den Anschluss einmal ein, im Pult unter Verbindungen.").font(.read).foregroundStyle(Ink.warn)
+            Text("Claude kennt Timely noch nicht. Richte den Anschluss einmal ein, im Pult unter Verbindungen.").font(.read).foregroundStyle(Ink.warn)
             ActionButton(title: "Einrichten") { dismiss(); c.open(.system) }
         }
         TextField("", text: $note, prompt: Text("Worauf soll Claude achten? (freiwillig)").foregroundStyle(Ink.muted), axis: .vertical)
             .lineLimit(1...4).focused($typing).font(.read).foregroundStyle(Ink.primary).padding(14).background(Ink.field, in: .rect(cornerRadius: 12))
         Toggle("Gespräch davor mitschicken", isOn: $talk).font(.read).toggleStyle(FlipStyle())
-        Toggle("Watts Antwort als Versuch mitschicken", isOn: $attempt).font(.read).toggleStyle(FlipStyle())
+        Toggle("Slimelys Antwort als Versuch mitschicken", isOn: $attempt).font(.read).toggleStyle(FlipStyle())
         Panel(title: "Das geht raus", note: "\(text.count.formatted(.number.locale(.de))) Zeichen. Liegt lesbar auf deinem Server, bis die Lösung hier ist.") {
             ScrollView { Text(text).font(.small).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }.frame(maxHeight: 220)
         }
@@ -113,11 +113,11 @@ struct RelayPanel: View {
     var body: some View {
         Panel(title: "Claude", note: note) {
             if c.account.user == nil {
-                Text("Dafür brauchst du ein Torque-Konto.").font(.read).foregroundStyle(Ink.secondary)
+                Text("Dafür brauchst du ein Timely-Konto.").font(.read).foregroundStyle(Ink.secondary)
             } else if let access {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Einmal im Browser einrichten:").font(.ui(17, .medium)).foregroundStyle(Ink.primary)
-                    line("1. Seite öffnen und „Eigenen Connector hinzufügen“ wählen. Name: Torque")
+                    line("1. Seite öffnen und „Eigenen Connector hinzufügen“ wählen. Name: Timely")
                     line("2. Diese Adresse eintragen")
                     copy("Adresse", c.relay.address)
                     line("3. Als Anmeldung OAuth mit eigenem Client wählen, im älteren Fenster unter „Erweiterte Einstellungen“")
@@ -139,7 +139,7 @@ struct RelayPanel: View {
         .confirmationDialog("Neu einrichten? Der bisherige Zugang gilt dann nicht mehr.", isPresented: $sure, titleVisibility: .visible) { Button("Neu einrichten") { start() }; Button("Abbrechen", role: .cancel) {} }
     }
     private var note: String {
-        guard c.relay.connected else { return "Watt gibt schwere Aufgaben an dein Claude weiter und holt die Lösung zurück. Läuft über dein Claude-Konto, ohne API-Schlüssel." }
+        guard c.relay.connected else { return "Slimely gibt schwere Aufgaben an dein Claude weiter und holt die Lösung zurück. Läuft über dein Claude-Konto, ohne API-Schlüssel." }
         guard let d = c.relay.lastUse else { return "Eingerichtet. Claude hat sich noch nicht gemeldet." }
         return "Verbunden. Zuletzt benutzt \(d.formatted(.relative(presentation: .named).locale(.de)))."
     }

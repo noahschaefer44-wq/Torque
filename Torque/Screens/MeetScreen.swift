@@ -1,7 +1,7 @@
 import SwiftUI
 import TorqueCore
 
-/// Watt lernt dich kennen. Erst feste Fragen, danach denkt er sich aus deinen Antworten neue aus.
+/// Slimely lernt dich kennen. Erst feste Fragen, danach denkt er sich aus deinen Antworten neue aus.
 struct MeetScreen: View {
     @Environment(Conductor.self) private var c
     @Environment(\.dismiss) private var dismiss
@@ -40,7 +40,7 @@ struct MeetScreen: View {
                 }
             }.padding(24)
         }
-        .background(Color.black).animation(.torque, value: question).animation(.torque, value: typing).preferredColorScheme(.dark)
+        .background(Ink.ground).animation(.torque, value: question).animation(.torque, value: typing).preferredColorScheme(Design.calm ? nil : .dark)
         .onDisappear { Task { await c.writeDossier() }; if !UserDefaults.standard.bool(forKey: "toured") { UserDefaults.standard.set(true, forKey: "toured"); withAnimation(.torque) { c.touring = true } } }
         .onAppear { question = c.meet.next(); if question == nil { more() } }
     }

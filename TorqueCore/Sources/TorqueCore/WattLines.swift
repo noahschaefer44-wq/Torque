@@ -1,6 +1,6 @@
 import Foundation
 
-/// Was Watt im Widget sagt. Jeder Satz hängt an etwas, das heute stimmt. Steht auf dem Sperrbildschirm, deshalb nie derb.
+/// Was Slimely im Widget sagt. Jeder Satz hängt an etwas, das heute stimmt. Steht auf dem Sperrbildschirm, deshalb nie derb.
 public struct WattFacts: Sendable {
     public var now: Date
     public var next: (title: String, start: Date, end: Date)?
@@ -64,21 +64,21 @@ public enum WattLines {
         }
         if hour >= 17, let s = f.streak {
             return pick("point", ["\(quoted(s.title)) ist heute noch offen."], s.count > 1 ? ["\(s.count) Tage \(quoted(s.title)). Heute fehlt noch.", "\(quoted(s.title)) steht bei \(s.count). Bis Mitternacht darf es \(s.count + 1) werden."] : ["\(quoted(s.title)) fehlt heute noch."],
-                        s.count > 1 ? ["\(s.count) Tage \(quoted(s.title)), und heute willst du kneifen?", "\(quoted(s.title)) fehlt. \(s.count) Tage Arbeit gegen ein Sofa."] : ["\(quoted(s.title)) fehlt. Eine Serie aus null Tagen ist auch eine."])
+                        s.count > 1 ? ["\(s.count) Tage \(quoted(s.title)), und heute willst du kneifen?", "\(quoted(s.title)) fehlt. \(s.count) Tage Arbeit gegen ein Sofa."] : ["\(quoted(s.title)) fehlt. Ein Streak aus null Tagen ist auch eine."])
         }
         if let n = f.next, f.left > 0 {
             if isDelicate(n.title) { return WattLine(text: "Als Nächstes \(quoted(n.title)), \(clock(n.start)).", pose: "idle") }
             return f.left >= 4
                 ? pick("think", ["Heute noch \(f.left) Termine."], ["Noch \(f.left) Termine heute. Iss zwischendurch was.", "\(f.left) Termine stehen noch an, der nächste um \(clock(n.start))."], ["Noch \(f.left) Termine. Wer hat dir den Kalender gegeben?", "\(f.left) Termine. Pausen stehen da keine, ich habe gesucht."])
-                : pick("sip", ["Bis \(clock(n.start)) ist nichts."], ["Funkstille bis \(clock(n.start)). Dann \(quoted(n.title)).", "Frei bis \(clock(n.start)). Danach will \(quoted(n.title)) was von dir."], ["Frei bis \(clock(n.start)). Ich wette auf Handy.", "Bis \(clock(n.start)) gehört der Tag dir. Tu was damit, ich sehe zu."])
+                : pick("sip", ["Bis \(clock(n.start)) ist nichts."], ["Ruhe bis \(clock(n.start)). Dann \(quoted(n.title)).", "Frei bis \(clock(n.start)). Danach will \(quoted(n.title)) was von dir."], ["Frei bis \(clock(n.start)). Ich wette auf Handy.", "Bis \(clock(n.start)) gehört der Tag dir. Tu was damit, ich sehe zu."])
         }
         if f.tasks > 0 {
             let t = f.topTask.map(quoted) ?? "eine Aufgabe"
             if let top = f.topTask, isDelicate(top) { return WattLine(text: "Offen ist noch \(t).", pose: "idle") }
             return pick("smirk", ["Offen: \(f.tasks). Zuerst \(t)."], ["Kein Termin im Weg. \(t) hätte jetzt Platz.", "\(f.tasks) offen, ganz oben \(t)."], ["Kein Termin, keine Ausrede. \(t) schaut dich an.", "\(t) liegt immer noch da. Ich habe es nicht angefasst."])
         }
-        if f.allHabitsDone { return pick("smirk", ["Alle Serien für heute sind abgehakt."], ["Alles abgehakt. Ich habe zweimal nachgezählt.", "Serien komplett. Der Kaffee ist verdient."], ["Alles abgehakt. Wer bist du, und wo ist mein Nutzer?", "Serien komplett. Ich bin fast beeindruckt."]) }
-        if !f.knowsCalendar { return WattLine(text: "Ich sehe deinen Kalender nicht. Erlaub ihn einmal in Torque.", pose: "peek") }
+        if f.allHabitsDone { return pick("smirk", ["Alle Streaks für heute sind abgehakt."], ["Alles abgehakt. Ich habe zweimal nachgezählt.", "Streaks komplett. Der Kaffee ist verdient."], ["Alles abgehakt. Wer bist du, und wo ist mein Nutzer?", "Streaks komplett. Ich bin fast beeindruckt."]) }
+        if !f.knowsCalendar { return WattLine(text: "Ich sehe deinen Kalender nicht. Erlaub ihn einmal in Timely.", pose: "peek") }
         return pick("sip", ["Heute steht nichts mehr an."], ["Keine Termine, keine Aufgaben. Ich prüfe das lieber noch mal.", "Der Kalender rauscht nur. Genieß es."], ["Nichts eingetragen. Entweder frei oder vergessen, bei dir beides möglich.", "Leerer Kalender. Ich behalte dich trotzdem im Blick."])
     }
 }

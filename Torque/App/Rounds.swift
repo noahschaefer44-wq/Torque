@@ -1,7 +1,7 @@
 import BackgroundTasks
 import Foundation
 
-/// Wenn iOS Zeit gibt, sieht Watt im Hintergrund nach dem Rechten: Post, Termine, Aufgaben, Wächter, Aufträge.
+/// Wenn iOS Zeit gibt, sieht Slimely im Hintergrund nach dem Rechten: Post, Termine, Aufgaben, Wächter, Aufträge.
 /// Wie oft das passiert, entscheidet iOS, meist einige Male am Tag.
 enum Rounds {
     static let id = "app.torque.rounds"

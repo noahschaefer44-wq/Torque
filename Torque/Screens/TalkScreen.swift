@@ -65,8 +65,8 @@ struct HabitsScreen: View {
                 VStack(spacing: 12) {
                     if let h = c.links.health { health(h) }
                     ForEach(c.habits.habits) { h in HabitRow(habit: h) { editing = h } }
-                    if c.habits.habits.isEmpty { Text("Leg fest, was du regelmäßig machen willst. Gezählt werden nur die Tage, die du auswählst, ein freier Tag reißt also keine Serie.").font(.read).lineSpacing(4).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8) }
-                    ActionButton(title: "Serie anlegen", filled: c.habits.habits.isEmpty) { editing = Habit(title: "", symbol: "figure.run", kind: .training, weekdays: [1, 3, 5]) }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                    if c.habits.habits.isEmpty { Text("Leg fest, was du regelmäßig machen willst. Gezählt werden nur die Tage, die du auswählst, ein freier Tag reißt also keine Streak.").font(.read).lineSpacing(4).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8) }
+                    ActionButton(title: "Streak anlegen", filled: c.habits.habits.isEmpty) { editing = Habit(title: "", symbol: "figure.run", kind: .training, weekdays: [1, 3, 5]) }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                 }.padding(.horizontal, 20).padding(.bottom, 32)
             }.scrollIndicators(.hidden)
         }
@@ -74,7 +74,7 @@ struct HabitsScreen: View {
     }
     private var sub: String {
         let best = c.habits.habits.map { c.habits.streak($0, now: Date()) }.max() ?? 0
-        return best > 0 ? "Längste laufende Serie: \(best)" : "Noch keine Serie"
+        return best > 0 ? "Längste laufende Streak: \(best)" : "Noch keine Streak"
     }
     private func health(_ h: HealthDay) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 24) {
@@ -100,7 +100,7 @@ private struct HabitRow: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
                 Text("\(streak)").font(.wide(40)).monospacedDigit().foregroundStyle(streak > 0 ? c.accent : Ink.muted).contentTransition(.numericText()).frame(minWidth: 52, alignment: .leading)
-                VStack(alignment: .leading, spacing: 1) { Text(habit.title).font(.ui(18, .medium)).foregroundStyle(Ink.primary); Text(streak == 0 ? "Noch keine Serie" : streak == 1 ? "Mal in Folge" : "Male in Folge").font(.small).foregroundStyle(Ink.secondary) }
+                VStack(alignment: .leading, spacing: 1) { Text(habit.title).font(.ui(18, .medium)).foregroundStyle(Ink.primary); Text(streak == 0 ? "Noch keine Streak" : streak == 1 ? "Mal in Folge" : "Male in Folge").font(.small).foregroundStyle(Ink.secondary) }
                 Spacer()
                 Button { withAnimation(.torque) { c.habits.toggle(habit.id, on: now) }; if !today { c.driver.pulse(1); c.sounds.play(.done) } } label: {
                     Image(systemName: today ? "checkmark" : habit.symbol).font(.system(size: 20, weight: .semibold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(today ? Ink.onLight : Ink.primary)
@@ -147,6 +147,6 @@ private struct HabitEditor: View {
                     ActionButton(title: "Speichern", filled: true) { habit.title = habit.title.trimmingCharacters(in: .whitespaces); c.habits.save(habit); dismiss() }.disabled(habit.title.trimmingCharacters(in: .whitespaces).isEmpty || habit.weekdays.isEmpty)
                 }
             }.padding(24).padding(.top, 16)
-        }.modifier(Notices()).presentationDetents([.large]).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+        }.modifier(Notices()).presentationDetents([.large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
     }
 }

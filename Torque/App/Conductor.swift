@@ -11,15 +11,15 @@ enum Module: String, CaseIterable, Identifiable {
     var isPage: Bool { Self.pages.contains(self) }
     var title: String {
         switch self {
-        case .home: "Torque"; case .day: "Tag"; case .chat: "Chat"; case .terminal: "Linux"
-        case .mail: "Post"; case .journal: "Tagebuch"; case .memory: "Gedächtnis"; case .focus: "Fokus"
-        case .documents: "Dokumente"; case .habits: "Serien"; case .offline: "Notfall"; case .system: "Pult"; case .voice: "Gespräch"
-        case .orders: "Von selbst"; case .radio: "Radio Watt"; case .recorder: "Aufnahme"; case .cards: "Lernkarten"; case .make: "Machen"; case .body: "Körper"
+        case .home: "Timely"; case .day: "Tag"; case .chat: "Chat"; case .terminal: "Linux"
+        case .mail: "Post"; case .journal: "Logbuch"; case .memory: "Gedächtnis"; case .focus: "Fokus"
+        case .documents: "Dokumente"; case .habits: "Streaks"; case .offline: "Notfall"; case .system: "Pult"; case .voice: "Gespräch"
+        case .orders: "Von selbst"; case .radio: "Radio Slimely"; case .recorder: "Aufnahme"; case .cards: "Lernkarten"; case .make: "Machen"; case .body: "Körper"
         }
     }
 }
 
-/// Wo man war, als Torque in den Hintergrund ging.
+/// Wo man war, als Timely in den Hintergrund ging.
 struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; var date: Date }
 
 /// Hält alles zusammen: Eingabe, KI, Kalender, Stimme und den Zustand des Kerns.
@@ -75,7 +75,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     var progress = 0.0
     var booted = false
     var state: CoreState = .idle { didSet { driver.state = state; if state == .thinking { if oldValue != .thinking { workSince = Date() } } else { workSince = nil } } }
-    /// Seit wann Watt an der laufenden Aufgabe sitzt
+    /// Seit wann Slimely an der laufenden Aufgabe sitzt
     private(set) var workSince: Date?
     /// Was die KI von angehängten Dateien wirklich gelesen hat
     var readNote: String?
@@ -86,7 +86,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
 
     var learns: Bool { didSet { UserDefaults.standard.set(learns, forKey: "learns") } }
     var nick: String { didSet { UserDefaults.standard.set(nick, forKey: "nick") } }
-    /// Link aus der Anmelde-Mail, der Torque geöffnet hat
+    /// Link aus der Anmelde-Mail, der Timely geöffnet hat
     var mailLink: String?
     var welcomed: Bool { didSet { UserDefaults.standard.set(welcomed, forKey: "welcomed") } }
     var recalled: Set<UUID> = []     // Gedächtnis-Einträge der letzten Antwort
@@ -142,7 +142,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         page = Module(rawValue: rig.startPage).flatMap { $0.isPage ? $0 : nil } ?? .home
         nudges.text = { Watt.nudge(kind: $0, subject: $1, bite: $2) }
         applyRig(); wireTalk()
-        band.onPulse = { [weak self] bpm in self?.driver.beat = Float(bpm ?? 0); self?.trainer.take(bpm) }
+        band.onPulse = { [weak self] bpm in self?.driver.beat = Float(bpm ?? 0); self?.trainer.take(bpm); SleepGuard.shared.take(bpm) }
         recorder.say = { [weak self] in self?.say($0) }
         brain.room.onStop = { [weak self] in self?.stopAll() }
         relay.deliver = { [weak self] in self?.receive($1, for: $0) }
@@ -173,7 +173,14 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         if rig.nightRed, hour >= 22 || hour < 6 { return .night }
         return theme.palette
     }
-    var accent: Color { palette.accent(for: state) }
+    var accent: Color { calm ? (state == .alert || deep == .offline ? Ink.warn : Tint.blue) : palette.accent(for: state) }
+    /// Ruhiges Design oder das alte mit dem Kern
+    var calm = Design.calm { didSet { Design.calm = calm; UserDefaults.standard.set(calm, forKey: "look.calm"); page = .home; deep = nil; applyTheme() } }
+    var tab = CalmTab.today
+    /// Ausgeblendete Bereiche. Alles davon liegt weiter da und lässt sich in den Einstellungen zurückholen.
+    var hidden = Set(UserDefaults.standard.stringArray(forKey: "calm.hidden") ?? ["documents", "memory", "cards", "recorder", "terminal", "make", "focus", "mail"]) { didSet { UserDefaults.standard.set(Array(hidden), forKey: "calm.hidden") } }
+    /// Was im ruhigen Design gerade von unten kommt
+    var pop: CalmPop?
     var busy: Bool { state == .thinking }
 
     func applyTheme() {
@@ -189,7 +196,17 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     func boot() async {
         system.start()
         startMotion()
-        // iOS hat Torque eben erst im Hintergrund beendet: ohne Auftritt dorthin, wo man war
+        // iOS hat Timely eben erst im Hintergrund beendet: ohne Auftritt dorthin, wo man war
+        if calm {
+            driver.ignite()
+            withAnimation(.quick) { booted = true }
+            #if targetEnvironment(simulator)
+            stage()
+            #endif
+            guard welcomed, UserDefaults.standard.string(forKey: "show") == nil else { return }
+            await loadDay()
+            return
+        }
         if let place: Place = Store.load("place", nil), place.date.timeIntervalSinceNow > -1200 {
             driver.ignite()
             if welcomed, UserDefaults.standard.string(forKey: "show") == nil {
@@ -232,13 +249,14 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         guard let name = UserDefaults.standard.string(forKey: "show"), let m = Module(rawValue: name) else { return }
         let now = Date(), cal = Calendar.current, day = cal.startOfDay(for: now)
         func at(_ h: Double) -> Date { day.addingTimeInterval(h * 3600) }
-        agenda.preview([("Zahnarzt", at(9), at(10)), ("Lernen", at(13.5), at(15)), ("Klettern", at(18), at(19.5)), ("Zugfahrt", at(23.2), at(23.9))].map { DayEvent(id: $0.0, title: $0.0, start: $0.1, end: $0.2, isAllDay: false, location: $0.0 == "Zugfahrt" ? "Hauptbahnhof" : "", calendar: "Beispiel", colorHex: 0xFFB45C) })
+        if !calm { agenda.preview([("Zahnarzt", at(9), at(10)), ("Lernen", at(13.5), at(15)), ("Klettern", at(18), at(19.5)), ("Zugfahrt", at(23.2), at(23.9))].map { DayEvent(id: $0.0, title: $0.0, start: $0.1, end: $0.2, isAllDay: false, location: $0.0 == "Zugfahrt" ? "Hauptbahnhof" : "", calendar: "Beispiel", colorHex: 0xFFB45C) }) }
         feedRing()
         if m == .chat, chat.messages.isEmpty, !UserDefaults.standard.bool(forKey: "empty") {
             chat.messages = [ChatMessage(role: .user, text: "Schaffe ich diese Woche noch ein Training?"),
                              ChatMessage(role: .assistant, text: "Rechnerisch ja. Praktisch kenne ich dich. Ich zähle lieber nach, bevor du es tust.", cards: [.code(language: "python", source: "tage = lade(\"training\")\nprint(auswerten(tage))", output: nil), .chart(title: "Trainings je Woche", unit: "Einheiten", labels: ["KW 48", "49", "50", "51", "52"], values: [2, 3, 1, 4, 3], line: false)], pose: .smirk)]
         }
-        if m == .habits { habits.save(Habit(title: "Klettern", symbol: "figure.climbing", kind: .training, weekdays: [1, 3, 5])) }
+        if calm { stageCalm() }
+        if m == .habits, !calm { habits.save(Habit(title: "Klettern", symbol: "figure.climbing", kind: .training, weekdays: [1, 3, 5])) }
         if m == .mail { mail.preview() }
         if m == .body { body.preview(); band.preview(UserDefaults.standard.bool(forKey: "sport") ? 158 : 64); if UserDefaults.standard.bool(forKey: "sport") { trainer.preview() } }
         if m == .memory { _ = memory.merge([("Klettern", ["Jonas", "Dienstag"]), ("Jonas", ["Halle"]), ("Halle", []), ("Dienstag", []), ("Ausbildung", ["Prüfung", "Berichtsheft"]), ("Prüfung", ["Lernen"]), ("Berichtsheft", []), ("Lernen", ["Dienstag"])].map { MemoryDraft(title: $0.0, kind: .topic, text: "Beispiel", links: $0.1) }, source: "Beispiel") }
@@ -261,7 +279,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         if morning != nil { await planMornings() }
         if mail.signedIn { try? await mail.refresh() }
         await links.refresh(); habits.count(links.recentWorkouts)
-        band.wake()
+        band.wake(); SleepGuard.shared.touch()
         await body.refresh(force: false)
         feedRing()
         await replan()
@@ -282,11 +300,13 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         await Island.update(events: agenda.events)
         await cards.remind(events: agenda.events, bite: persona.bite)
         await body.planBed(events: agenda.events, bite: persona.bite)
+        await Signals.shared.plan(["plan": Planbook.shared.notices(now: Date()), "runs": Streaks.shared.notices(now: Date()), "log": Logbook.shared.notices(now: Date())])
+        await Waker.shared.settle()
         await Autopilot.shared.replan()
     }
 
     func becameActive() async {
-        applyTheme(); startMotion(); linux.resume(); relay.keepWatch(); band.wake()
+        applyTheme(); startMotion(); linux.resume(); relay.keepWatch(); band.wake(); SleepGuard.shared.touch()
         guard booted, welcomed else { return }
         if agenda.access { await agenda.refresh(); feedRing() }
         if morning != nil { await planMornings() }
@@ -301,7 +321,8 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         unlocked = false; Rounds.plan(); NightShift.plan(); relay.rest()
         Store.save("place", Place(page: page.rawValue, deep: deep?.rawValue, chat: chat.messages.isEmpty ? nil : chat.id, date: Date()))
         motion.stopDeviceMotionUpdates(); linux.pause()
-        if !trainer.isRunning { band.rest() }
+        // Abends und nachts bleibt das Band dran, sonst merkt Slimely nicht, dass du schläfst
+        if !trainer.isRunning, !SleepGuard.shared.wantsBand { band.rest() }
         // Aufnahme sichern statt verlieren
         if recording { finishJournal() } else if state == .listening { listener.cancel(); state = .idle }
     }
@@ -317,6 +338,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     }
 
     func open(_ m: Module) {
+        if calm, openCalm(m) { return }
         guard m != module else { return }
         sounds.play(.shift)
         driver.pulse(0.22)
@@ -367,7 +389,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
                 let placed = Planner.place(drafts, busy: agenda.busy, now: now, calendar: cal)
                 try Task.checkCancellation()
                 state = .idle
-                // Sind Zeit und Tag klar und nichts überschneidet sich, trägt Watt selbst ein
+                // Sind Zeit und Tag klar und nichts überschneidet sich, trägt Slimely selbst ein
                 let clear = placed.allSatisfy { $0.conflict == nil && ($0.kind == .reminder ? rig.mayRemind : rig.mayPlan) }
                 if clear, agenda.access { commitPlan(placed) } else {
                     driver.pulse(0.4); sounds.play(.done)
@@ -380,7 +402,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     func commitPlan(_ items: [PlacedItem]) {
         Task {
             do {
-                if !agenda.access { guard await agenda.requestAccess() else { throw Problem("Ohne Kalenderzugriff kann ich nichts eintragen. Erlaube ihn in den iOS-Einstellungen unter Torque.") } }
+                if !agenda.access { guard await agenda.requestAccess() else { throw Problem("Ohne Kalenderzugriff kann ich nichts eintragen. Erlaube ihn in den iOS-Einstellungen unter Timely.") } }
                 let n = try await agenda.commit(items)
                 await agenda.refresh()
                 withAnimation(.torque) { plan = nil }

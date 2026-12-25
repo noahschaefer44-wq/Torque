@@ -19,7 +19,7 @@ private func at(_ d: Int, _ h: Int, _ m: Int = 0) -> Date { cal.date(from: DateC
         for top in 150...215 { for z in PulseZone.allCases { let r = z.range(max: top); #expect(PulseZone.of(r.lowerBound, max: top) == z && PulseZone.of(r.upperBound, max: top) == z) } }
         #expect(PulseZone.estimatedMax(age: 20) == 194)
     }
-    /// Spielt Sekunden ab und sammelt, was Watt sagt.
+    /// Spielt Sekunden ab und sammelt, was Slimely sagt.
     private func run(_ plan: [(Int, Int)], target: PulseZone?) -> (Coach, [(Int, CoachCue)]) {
         var c = Coach(start: at(1, 10), max: 200, target: target), out: [(Int, CoachCue)] = [], t = 0
         for (bpm, length) in plan { for _ in 0..<length { if let cue = c.add(bpm, at: at(1, 10).addingTimeInterval(Double(t))) { out.append((t, cue)) }; t += 1 } }

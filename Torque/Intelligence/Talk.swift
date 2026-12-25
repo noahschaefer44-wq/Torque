@@ -8,7 +8,7 @@ final class Talk {
     enum Phase: Equatable { case idle, listening, thinking, speaking }
 
     private(set) var phase = Phase.idle
-    /// Gespräch läuft. Kann auch bei `phase == .idle` wahr sein: Dann wartet Watt auf ein Antippen.
+    /// Gespräch läuft. Kann auch bei `phase == .idle` wahr sein: Dann wartet Slimely auf ein Antippen.
     private(set) var isOn = false
     /// Mikrofontaste wird gehalten
     private(set) var isHolding = false
@@ -65,7 +65,7 @@ final class Talk {
         enter(.idle)
     }
 
-    /// Antippen: unterbricht Watt und hört zu. Beim Zuhören schickt es sofort ab.
+    /// Antippen: unterbricht Slimely und hört zu. Beim Zuhören schickt es sofort ab.
     func tap() {
         guard isOn else { start(); return }
         if phase == .listening { stopListening(); return }

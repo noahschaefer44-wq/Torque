@@ -54,7 +54,7 @@ public enum PilotCommand: Equatable, Sendable {
     }
 }
 
-/// Wo Watt im Browser anhalten muss. Steht hier und nicht im Prompt, damit keine Seite ihn davon abbringt.
+/// Wo Slimely im Browser anhalten muss. Steht hier und nicht im Prompt, damit keine Seite ihn davon abbringt.
 public enum PilotRules {
     public enum Stop: Equatable, Sendable {
         case money(String), delete(String), secret(String), file, captcha, address(String), gone
@@ -116,7 +116,7 @@ public enum PilotRules {
         return nil
     }
 
-    /// `nil`: Watt darf. Sonst übernimmt der Nutzer.
+    /// `nil`: Slimely darf. Sonst übernimmt der Nutzer.
     public static func check(_ command: PilotCommand, item: PilotItem?) -> Stop? {
         switch command {
         case .click:

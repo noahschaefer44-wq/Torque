@@ -10,7 +10,7 @@ enum AccountError: LocalizedError, Equatable {
     case server(Int)
     var errorDescription: String? {
         switch self {
-        case .notConfigured: "In dieser Version sind keine Konten eingerichtet. Du kannst Torque ohne Konto nutzen."
+        case .notConfigured: "In dieser Version sind keine Konten eingerichtet. Du kannst Timely ohne Konto nutzen."
         case .link: "In der Zwischenablage liegt kein Link aus der Anmelde-Mail."
         case .deadLink: "Dieser Link ist abgelaufen oder schon benutzt. Hast du ein Passwort, melde dich damit an. Sonst schick dir eine neue Mail."
         case .otherPerson: "Der Link gehört zu einer anderen Adresse."
@@ -231,7 +231,7 @@ enum AccountError: LocalizedError, Equatable {
     func cancelSecond() { half = nil; needsSecond = false }
 
     func enrolSecond() async throws -> Enrolment {
-        struct Body: Encodable { var factor_type = "totp"; var friendly_name: String; var issuer = "Torque" }
+        struct Body: Encodable { var factor_type = "totp"; var friendly_name: String; var issuer = "Timely" }
         struct Reply: Decodable { struct Totp: Decodable { var secret: String; var uri: String }; var id: String; var totp: Totp }
         let access = try await accessToken()
         do {

@@ -43,7 +43,7 @@ struct BodyScreen: View {
     }
 
     private var first: some View {
-        Text("Verbinde dein Band und sag Torque, wo deine Werte liegen. Danach siehst du hier Puls, Schlaf und Erholung.").font(.read).lineSpacing(3).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
+        Text("Verbinde dein Band und sag Timely, wo deine Werte liegen. Danach siehst du hier Puls, Schlaf und Erholung.").font(.read).lineSpacing(3).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Puls
@@ -68,7 +68,7 @@ struct BodyScreen: View {
         case .live: return c.band.name ?? "Verbunden"
         case .connecting, .searching: return c.band.name.map { "Suche \($0)" } ?? "Sucht"
         case .poweredOff: return "Bluetooth ist aus"
-        case .blocked: return "Bluetooth ist für Torque gesperrt"
+        case .blocked: return "Bluetooth ist für Timely gesperrt"
         case .off: return c.band.name == nil ? "Kein Band gewählt" : "Getrennt"
         }
     }
@@ -199,7 +199,7 @@ struct ZoneRuler: View {
                     for i in 0..<n {
                         let at = 0.4 + 0.64 * Double(i) / Double(n), z = PulseZone.allCases.last { at >= $0.floor } ?? .rest
                         let h = s.height * CGFloat(0.16 + 0.15 * Double(z.rawValue)), lit = z == now
-                        g.fill(Path(CGRect(x: CGFloat(i) * step, y: s.height - h, width: 2.5, height: h)), with: .color(lit ? accent : z == target ? accent.opacity(0.42) : .white.opacity(0.2)))
+                        g.fill(Path(CGRect(x: CGFloat(i) * step, y: s.height - h, width: 2.5, height: h)), with: .color(lit ? accent : z == target ? accent.opacity(0.42) : Ink.primary.opacity(0.2)))
                     }
                 }
                 GeometryReader { geo in
@@ -228,7 +228,7 @@ struct NightView: View {
                     var before: CGPoint?
                     for p in night.parts {
                         let a = CGFloat(p.start.timeIntervalSince(night.start) / all) * s.width, b = CGFloat(p.end.timeIntervalSince(night.start) / all) * s.width, y = row * (CGFloat(p.stage.rawValue) + 0.5)
-                        if let before, before.y != y { var l = Path(); l.move(to: before); l.addLine(to: CGPoint(x: a, y: y)); g.stroke(l, with: .color(.white.opacity(0.22)), lineWidth: 1) }
+                        if let before, before.y != y { var l = Path(); l.move(to: before); l.addLine(to: CGPoint(x: a, y: y)); g.stroke(l, with: .color(Ink.primary.opacity(0.22)), lineWidth: 1) }
                         g.fill(Path(roundedRect: CGRect(x: a, y: y - 5, width: max(2, b - a), height: 10), cornerRadius: 3), with: .color(color(p.stage)))
                         before = CGPoint(x: b, y: y)
                     }
@@ -269,7 +269,7 @@ struct DayPulse: View {
                     last = p.at
                 }
                 g.stroke(path, with: .color(accent), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                for h in [6.0, 12, 18] { g.fill(Path(CGRect(x: s.width * h / 24, y: 0, width: 1, height: s.height)), with: .color(.white.opacity(0.1))) }
+                for h in [6.0, 12, 18] { g.fill(Path(CGRect(x: s.width * h / 24, y: 0, width: 1, height: s.height)), with: .color(Ink.primary.opacity(0.1))) }
             }.frame(height: 84)
             GeometryReader { geo in ForEach([6, 12, 18], id: \.self) { h in Text("\(h) Uhr").font(.ui(13)).foregroundStyle(Ink.muted).fixedSize().offset(x: geo.size.width * CGFloat(h) / 24 + 4) } }.frame(height: 18)
         }.accessibilityElement(children: .ignore).accessibilityLabel("Puls heute zwischen \(low) und \(high)")
@@ -286,7 +286,7 @@ private struct Spark: View {
             for (i, v) in series.enumerated() {
                 guard let v else { continue }
                 let y = s.height - 3 - CGFloat((v - low) / span) * (s.height - 6), last = i == series.count - 1
-                g.fill(Path(ellipseIn: CGRect(x: CGFloat(i) * step + step / 2 - (last ? 3 : 1.5), y: y - (last ? 3 : 1.5), width: last ? 6 : 3, height: last ? 6 : 3)), with: .color(last ? accent : .white.opacity(0.42)))
+                g.fill(Path(ellipseIn: CGRect(x: CGFloat(i) * step + step / 2 - (last ? 3 : 1.5), y: y - (last ? 3 : 1.5), width: last ? 6 : 3, height: last ? 6 : 3)), with: .color(last ? accent : Ink.primary.opacity(0.42)))
             }
         }.accessibilityHidden(true)
     }
@@ -299,7 +299,7 @@ struct ZoneBar: View {
             let all = max(1, seconds.reduce(0, +))
             HStack(spacing: 2) {
                 ForEach(Array(seconds.enumerated()), id: \.offset) { i, s in
-                    if s * 50 > all { RoundedRectangle(cornerRadius: 2).fill(i == 0 ? Color.white.opacity(0.2) : accent.opacity(0.2 + 0.16 * Double(i))).frame(width: max(2, (geo.size.width - 12) * CGFloat(s) / CGFloat(all))) }
+                    if s * 50 > all { RoundedRectangle(cornerRadius: 2).fill(i == 0 ? Ink.primary.opacity(0.2) : accent.opacity(0.2 + 0.16 * Double(i))).frame(width: max(2, (geo.size.width - 12) * CGFloat(s) / CGFloat(all))) }
                 }
             }
         }.accessibilityHidden(true)
@@ -331,13 +331,13 @@ struct TrainingStart: View {
                     Tuner(options: goals, selection: $target)
                     Text(goal).font(.small).foregroundStyle(Ink.secondary)
                 }
-                Toggle("Watt sagt Zonen an und treibt dich", isOn: $trainer.talks).font(.read).foregroundStyle(Ink.primary).toggleStyle(.flip)
+                Toggle("Slimely sagt Zonen an und treibt dich", isOn: $trainer.talks).font(.read).foregroundStyle(Ink.primary).toggleStyle(.flip)
                 ActionButton(title: "Los", filled: true) { c.trainer.start(sport, target: PulseZone(rawValue: target).flatMap { $0 == .rest ? nil : $0 }, top: c.body.top); dismiss() }
             }.padding(24)
-        }.background(Color(red: 0.035, green: 0.03, blue: 0.024)).preferredColorScheme(.dark)
+        }.background(Color(red: 0.035, green: 0.03, blue: 0.024)).preferredColorScheme(Design.calm ? nil : .dark)
     }
     private var goal: String {
-        guard let z = PulseZone(rawValue: target), z != .rest else { return "Ohne Zielzone. Watt sagt nur an, wo du bist." }
+        guard let z = PulseZone(rawValue: target), z != .rest else { return "Ohne Zielzone. Slimely sagt nur an, wo du bist." }
         let r = z.range(max: c.body.top)
         return "Zone \(z.rawValue), Puls \(r.lowerBound) bis \(r.upperBound)"
     }
@@ -410,8 +410,8 @@ struct TrainingSheet: View {
                 ActionButton(title: "Löschen", icon: "trash") { asking = true }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
         }
-        .background(Color(red: 0.035, green: 0.03, blue: 0.024)).preferredColorScheme(.dark)
-        .confirmationDialog("Dieses Training in Torque löschen?", isPresented: $asking, titleVisibility: .visible) { Button("Löschen", role: .destructive) { c.trainer.delete(training.id); dismiss() } }
+        .background(Color(red: 0.035, green: 0.03, blue: 0.024)).preferredColorScheme(Design.calm ? nil : .dark)
+        .confirmationDialog("Dieses Training in Timely löschen?", isPresented: $asking, titleVisibility: .visible) { Button("Löschen", role: .destructive) { c.trainer.delete(training.id); dismiss() } }
     }
 }
 
@@ -441,7 +441,7 @@ struct BodySetup: View {
                         Stepper("Höchstpuls: \(log.top)", value: Binding(get: { log.top }, set: { log.ownTop = $0 }), in: 120...230).font(.read).frame(minHeight: 48)
                         if log.ownTop > 0 { ActionButton(title: "Aus dem Alter schätzen") { log.ownTop = 0 } }
                     }
-                    Panel(title: "Privat", note: "Deine Körperwerte bleiben auf diesem iPhone. Sie gehen in keinen Abgleich, kein Backup und an keine KI im Netz. Watt vergleicht nur Zahlen, er stellt keine Diagnosen.") {
+                    Panel(title: "Privat", note: "Deine Körperwerte bleiben auf diesem iPhone. Sie gehen in keinen Abgleich, kein Backup und an keine KI im Netz. Slimely vergleicht nur Zahlen, er stellt keine Diagnosen.") {
                         ActionButton(title: "Gelesene Werte löschen") { erasing = true }
                     }
                     if working { ProgressView() }
@@ -452,9 +452,9 @@ struct BodySetup: View {
             .navigationTitle("Geräte und Quellen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
-        .toggleStyle(.flip).foregroundStyle(Ink.primary).preferredColorScheme(.dark)
+        .toggleStyle(.flip).foregroundStyle(Ink.primary).preferredColorScheme(Design.calm ? nil : .dark)
         .onAppear { client = c.mail.clientID }
-        .confirmationDialog("Alle gelesenen Werte in Torque löschen? In Apple Health und bei Google bleiben sie.", isPresented: $erasing, titleVisibility: .visible) { Button("Löschen", role: .destructive) { log.erase() } }
+        .confirmationDialog("Alle gelesenen Werte in Timely löschen? In Apple Health und bei Google bleiben sie.", isPresented: $erasing, titleVisibility: .visible) { Button("Löschen", role: .destructive) { log.erase() } }
     }
 
     private var bandPanel: some View {
@@ -474,7 +474,7 @@ struct BodySetup: View {
     private var note: String {
         switch c.band.state {
         case .live: (c.band.name ?? "Verbunden") + (c.band.battery.map { ", Akku \($0) %" } ?? "")
-        case .blocked: "Torque darf Bluetooth nicht benutzen."
+        case .blocked: "Timely darf Bluetooth nicht benutzen."
         case .poweredOff: "Schalte Bluetooth ein."
         case .connecting: "Verbinde mit \(c.band.name ?? "dem Band")."
         case .searching where c.band.found.isEmpty: "Suche läuft. In Google Health unter Connections, Fitbit Air, Share heart rate muss „Always visible“ an sein."

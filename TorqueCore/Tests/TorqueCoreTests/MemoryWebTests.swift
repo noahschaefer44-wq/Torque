@@ -98,8 +98,8 @@ final class DossierTests: XCTestCase {
     var answers: [KnowMeAnswer] { [a(0, "Ausbildung"), a(2, "Nach Mitternacht"), a(4, "Im Kopf"), a(12, "Papierkram"), a(6, "Trocken")] }
 
     func testNameAndLoops() throws {
-        let block = "Watt plant alles im Kopf und wundert sich dann. Watts Papierkram wartet seit Monaten. Watt geht nach Mitternacht ins Bett.\n"
-        let out = try XCTUnwrap(DossierLogic.check("**Dienstgrad: Oberschieber Watt**\n" + String(repeating: block, count: 4), name: "Noah", answers: answers))
+        let block = "Slimely plant alles im Kopf und wundert sich dann. Slimelys Papierkram wartet seit Monaten. Slimely geht nach Mitternacht ins Bett.\n"
+        let out = try XCTUnwrap(DossierLogic.check("**Dienstgrad: Oberschieber Slimely**\n" + String(repeating: block, count: 4), name: "Noah", answers: answers))
         XCTAssertEqual(out.title, "Oberschieber Noah")
         XCTAssertEqual(out.text, "Noah plant alles im Kopf und wundert sich dann. Noahs Papierkram wartet seit Monaten. Noah geht nach Mitternacht ins Bett.")
     }
@@ -108,15 +108,15 @@ final class DossierTests: XCTestCase {
         XCTAssertEqual(out.text, "Noah plant den Tag komplett im Kopf. Der Papierkram stapelt sich. Der Humor ist trocken. Respekt.")
     }
     func testWeakIsRejectedAndFallbackIsClean() throws {
-        XCTAssertNil(DossierLogic.check("Nur eine Zeile", name: "Noah", answers: answers)); XCTAssertNil(DossierLogic.check("Titel\nIch bin Watt. Ich bin Watt.", name: "Noah", answers: answers))
+        XCTAssertNil(DossierLogic.check("Nur eine Zeile", name: "Noah", answers: answers)); XCTAssertNil(DossierLogic.check("Titel\nIch bin Slimely. Ich bin Slimely.", name: "Noah", answers: answers))
         for name in ["Noah", "", "Max"] {
             let f = try XCTUnwrap(DossierLogic.fallback(name: name, answers: answers))
-            XCTAssertFalse((f.title + f.text).contains("Watt")); XCTAssertTrue(f.text.contains("„Papierkram“")); XCTAssertFalse(f.text.contains("{")); XCTAssertFalse(f.text.contains(" Die Zielperson"))
+            XCTAssertFalse((f.title + f.text).contains("Slimely")); XCTAssertTrue(f.text.contains("„Papierkram“")); XCTAssertFalse(f.text.contains("{")); XCTAssertFalse(f.text.contains(" Die Zielperson"))
         }
         XCTAssertNil(DossierLogic.fallback(name: "Noah", answers: []))
     }
     func testRename() {
-        XCTAssertEqual(DossierLogic.rename("Watts Kilowatt und Watt", name: "Max"), "Max’ Kilowatt und Max"); XCTAssertEqual(DossierLogic.rename("Watt", name: "Watt"), "Watt")
+        XCTAssertEqual(DossierLogic.rename("Slimelys Kilowatt und Slimely", name: "Max"), "Max’ Kilowatt und Max"); XCTAssertEqual(DossierLogic.rename("Slimely", name: "Slimely"), "Slimely")
     }
     func testPromptRoles() { let p = DossierLogic.prompt(name: "Noah", answers: answers); XCTAssertTrue(p.system.contains("Dieser Mensch heißt Noah")); XCTAssertTrue(p.prompt.contains("Antwort von Noah: Papierkram")) }
     func testLatestAnswerWins() { XCTAssertEqual(KnowMeLogic.latest([a(0, "Schule"), a(1, "x"), a(0, "Studium")]).map(\.answer), ["x", "Studium"]) }

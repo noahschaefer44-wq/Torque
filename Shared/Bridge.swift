@@ -6,6 +6,7 @@ import TorqueCore
 struct OutsideSnapshot: Codable, Equatable {
     struct Streak: Codable, Equatable, Identifiable {
         var id: UUID, title: String, symbol: String, plans: [HabitPlan], done: [String]
+        var picture: String?, area: String?, minute: Int?
         func planned(_ day: Date) -> Bool { HabitLogic.isPlanned(day, plans: plans) }
         func isDone(_ day: Date) -> Bool { done.contains(HabitLogic.key(day)) }
         func count(_ now: Date) -> Int { HabitLogic.streak(done: Set(done), plans: plans, now: now) }
@@ -17,6 +18,12 @@ struct OutsideSnapshot: Codable, Equatable {
     var events: [Event]?             // nur, wenn die Widgets selbst nicht in den Kalender dürfen
     var bite = 4
     var accent: [Double] = [1, 0.72, 0.37]
+    // Ab Timely. Alles kann fehlen, wenn noch ein alter Stand liegt.
+    /// Offenes und heute Erledigtes aus dem eigenen Plan
+    struct Item: Codable, Equatable { var id: String; var title: String; var due: Date?; var hasTime: Bool; var done: Bool; var picture: String?; var drawing: String?; var area: String }
+    var plan: [Item]?                // nil: der Plan liegt noch bei iOS
+    var calm: Bool?
+    var color: UInt32?, gear: String?, asleep: Bool?
 }
 
 /// Verbindung zwischen App und Erweiterungen. Nach dem Signieren mit ESign ist offen, was davon übrig ist:
@@ -73,7 +80,7 @@ enum Bridge {
     }
 }
 
-enum BridgeName { static let snapshot = "stand", taps = "haken", blind = "kalender-gesperrt" }
+enum BridgeName { static let snapshot = "stand", taps = "haken", ticks = "plan-haken", blind = "kalender-gesperrt" }
 
 /// Etwas aus dem Teilen-Menü, das auf die App wartet.
 struct Parcel: Codable, Identifiable {

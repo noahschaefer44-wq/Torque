@@ -1,7 +1,7 @@
 import SwiftUI
 import TorqueCore
 
-/// Einstieg als Funkspruch: Watt fragt, man antwortet. Der Kern steht dahinter und wandert danach in die App.
+/// Einstieg als Funkspruch: Slimely fragt, man antwortet. Der Kern steht dahinter und wandert danach in die App.
 struct WelcomeScreen: View {
     @Environment(Conductor.self) private var c
     enum Step: String, Codable { case hello, email, password, login, reset, code, renew, second, done, bite, brain, access }
@@ -27,11 +27,11 @@ struct WelcomeScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                CoreSlot(module: .home, fill: 0.46)
+                if !Design.calm { CoreSlot(module: .home, fill: 0.46) }
                 WattFigure(pose: pose).frame(maxWidth: .infinity, alignment: .center).padding(.top, 26)
             }
             .frame(maxWidth: .infinity).frame(maxHeight: field != nil ? 190 : pinned == nil ? 330 : 236)
-            // Watt läuft aus, bevor sein unterer Rand zu sehen ist
+            // Slimely läuft aus, bevor sein unterer Rand zu sehen ist
             .mask { LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .clear, location: 0.95)], startPoint: .top, endPoint: .bottom) }
             .contentShape(Rectangle()).onTapGesture { field = nil }
             ScrollView {
@@ -46,12 +46,12 @@ struct WelcomeScreen: View {
             }
             .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively).scrollIndicators(.hidden)
             // Funken und Bahnen des Kerns enden über dem Text
-            .background { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.07)], startPoint: .top, endPoint: .bottom).padding(.top, -24).ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
+            .background { LinearGradient(stops: [.init(color: Ink.ground.opacity(0), location: 0), .init(color: Ink.ground, location: 0.07)], startPoint: .top, endPoint: .bottom).padding(.top, -24).ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
             // Der nächste Schritt bleibt immer ganz sichtbar, egal wie lang der Inhalt ist
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let pinned {
                     wide(pinned.title, filled: true, pinned.action).padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 8)
-                        .background { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .bottom) }
+                        .background { LinearGradient(stops: [.init(color: Ink.ground.opacity(0), location: 0), .init(color: Ink.ground, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .bottom) }
                 }
             }
         }
@@ -102,7 +102,7 @@ struct WelcomeScreen: View {
     }
     private func renew() { run { try await c.account.setNewPassword(email: email, code: code, password: password); welcomeIn() } }
 
-    // MARK: Was Watt sagt und tut
+    // MARK: Was Slimely sagt und tut
 
     private var pose: WattPose {
         if working { return .think }
@@ -119,7 +119,7 @@ struct WelcomeScreen: View {
     private var speech: String {
         if working { return slow ? "Dauert länger als sonst. Ich bleib dran." : "Moment, ich funke." }
         switch step {
-        case .hello: return "\(Festive.greeting(hour: Calendar.current.component(.hour, from: Date()))). Hier Watt. Wer spricht?"
+        case .hello: return "\(Festive.greeting(hour: Calendar.current.component(.hour, from: Date()))). Hier Slimely. Wer spricht?"
         case .email: return known ? "Unter welcher Adresse kenne ich dich?" : "\(first). Klingt nach Arbeit. Wohin darf ich dir schreiben?"
         case .password: return visible ? "Ich hab nichts gesehen. Fast nichts." : "Jetzt ein Passwort. Ich schau weg."
         case .login: return visible ? "Das ist es? Mutig." : "Dein Passwort. Ich schau weg."
@@ -127,7 +127,7 @@ struct WelcomeScreen: View {
         case .code: return "Die Mail ist raus, an \(email)."
         case .renew: return "Code eintippen und ein neues Passwort. Diesmal eins zum Merken."
         case .second: return "Noch die sechs Ziffern aus deiner Authenticator-App."
-        case .done: return "\(first.isEmpty ? "Da bist du ja" : first). Die Leitung steht."
+        case .done: return "\(first.isEmpty ? "Da bist du ja" : first). Schön, dass du da bist."
         case .bite: return Watt.sample(bite: c.persona.bite)
         case .brain: return "Wer denkt für mich mit?"
         case .access: return "Was ich sehen darf, fragt dich iOS gleich einzeln."
@@ -315,7 +315,7 @@ struct FieldLook: ViewModifier {
     var plain = true
     func body(content: Content) -> some View {
         Group { if plain { content.font(.ui(18)) } else { content } }.foregroundStyle(Ink.primary).padding(.horizontal, 16).frame(minHeight: 54)
-            .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.black.opacity(0.5)); RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? accent : Ink.line, lineWidth: on ? 1.5 : 1) }
+            .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Design.calm ? Ink.field : Color.black.opacity(0.5)); RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? accent : Ink.line, lineWidth: on ? 1.5 : 1) }
             .animation(.quick, value: on)
     }
 }

@@ -4,9 +4,9 @@ extension ExtensionKind {
     var title: String { switch self { case .skill: "Skills"; case .tool: "Werkzeuge"; case .plugin: "Plugins" } }
     var hint: String {
         switch self {
-        case .skill: "Machen Torque für ein Gespräch zum Spezialisten. Laufen offline."
+        case .skill: "Machen Timely für ein Gespräch zum Spezialisten. Laufen offline."
         case .tool: "Holen Antworten aus dem Netz. Gesendet wird nur eine Suchanfrage, nie dein Kalender oder Tagebuch."
-        case .plugin: "Eigene MCP-Server. Torque fragt vor jedem Aufruf."
+        case .plugin: "Eigene MCP-Server. Timely fragt vor jedem Aufruf."
         }
     }
 }
@@ -35,7 +35,7 @@ struct StoreScreen: View {
         .sheet(item: $adding) { kind in sheet(ExtensionImport(kind: kind)) }
     }
     private func sheet<V: View>(_ v: V) -> some View {
-        v.environment(c).environment(\.accent, c.accent).presentationBackground(Color.black.opacity(0.94)).presentationDragIndicator(.visible).presentationCornerRadius(20)
+        v.environment(c).environment(\.accent, c.accent).presentationBackground(Ink.sheet).presentationDragIndicator(.visible).presentationCornerRadius(20)
     }
     private func row(_ item: ExtensionItem) -> some View {
         let here = c.extensions.isInstalled(item.id), on = c.extensions.activeSkill?.id == item.id
@@ -76,7 +76,7 @@ struct ExtensionDetail: View {
                 Label(item.worksOffline ? "Geht ohne Internet" : "Braucht Internet", systemImage: item.worksOffline ? "checkmark" : "wifi").font(.small).foregroundStyle(Ink.secondary)
                 if item.needsKey, !here {
                     if let u = item.keyURL.flatMap(URL.init(string:)) { Link("Schlüssel holen", destination: u).font(.ui(16, .medium)).frame(minHeight: 44) }
-                    SecureField("", text: $key, prompt: Text("API-Schlüssel").foregroundStyle(Ink.muted)).padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) }
+                    SecureField("", text: $key, prompt: Text("API-Schlüssel").foregroundStyle(Ink.muted)).padding(12).background { Plate(cut: 8).fill(Ink.primary.opacity(0.07)) }
                 }
                 if let problem { Text(problem).font(.small).foregroundStyle(Ink.warn) }
                 HStack(spacing: 12) {
@@ -110,7 +110,7 @@ struct ExtensionDetail: View {
     }
 }
 
-/// Fremde Skills und Server zeigt Torque erst, bevor sie installiert werden.
+/// Fremde Skills und Server zeigt Timely erst, bevor sie installiert werden.
 struct ExtensionImport: View {
     @Environment(Conductor.self) private var c
     @Environment(\.dismiss) private var dismiss
@@ -126,14 +126,14 @@ struct ExtensionImport: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(kind == .skill ? "Skill aus dem Netz" : "MCP-Server").font(.wide(26, .semibold)).foregroundStyle(Ink.primary)
                 Text(kind == .skill ? "Adresse einer SKILL.md, zum Beispiel von GitHub." : "Adresse eines Servers mit Streamable HTTP.").font(.read).foregroundStyle(Ink.secondary)
-                TextField("", text: $address, prompt: Text("https://").foregroundStyle(Ink.muted)).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) }
-                if kind == .plugin { SecureField("", text: $token, prompt: Text("Zugangstoken, falls nötig").foregroundStyle(Ink.muted)).padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.07)) } }
+                TextField("", text: $address, prompt: Text("https://").foregroundStyle(Ink.muted)).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background { Plate(cut: 8).fill(Ink.primary.opacity(0.07)) }
+                if kind == .plugin { SecureField("", text: $token, prompt: Text("Zugangstoken, falls nötig").foregroundStyle(Ink.muted)).padding(12).background { Plate(cut: 8).fill(Ink.primary.opacity(0.07)) } }
                 if let problem { Text(problem).font(.small).foregroundStyle(Ink.warn) }
                 if let found {
                     Text(found.name).font(.wide(20, .semibold)).foregroundStyle(Ink.primary).padding(.top, 8)
                     Text(found.summary).font(.read).foregroundStyle(Ink.secondary)
                     if !tools.isEmpty { Text("Kann: \(tools.joined(separator: ", "))").font(.small).foregroundStyle(Ink.secondary) }
-                    if let t = found.instructions { Text(t).font(.ui(14)).lineSpacing(2).foregroundStyle(Ink.secondary).padding(12).background { Plate(cut: 8).fill(Color.white.opacity(0.05)) } }
+                    if let t = found.instructions { Text(t).font(.ui(14)).lineSpacing(2).foregroundStyle(Ink.secondary).padding(12).background { Plate(cut: 8).fill(Ink.primary.opacity(0.05)) } }
                     Text("Von Fremden geschrieben. Installiere nur, was du gelesen hast und dem du vertraust.").font(.small).foregroundStyle(Ink.muted)
                     ActionButton(title: "Installieren", filled: true) { work { try await c.extensions.install(found, key: token.isEmpty ? nil : token); c.driver.pulse(0.5); dismiss() } }.disabled(working)
                 } else {
@@ -155,7 +155,7 @@ struct ExtensionImport: View {
     }
 }
 
-/// Notfallmodus: Torque fasst das Netz nicht mehr an.
+/// Notfallmodus: Timely fasst das Netz nicht mehr an.
 struct OfflineRows: View {
     @Environment(Conductor.self) private var c
     @State private var ready: OfflineReadiness?
@@ -173,7 +173,7 @@ struct OfflineRows: View {
                 check("Deutsch verstehen", ready.speech, "Lade in iOS die Diktiersprache Deutsch")
                 check("Deutsch sprechen", ready.voice, "Lade in iOS eine deutsche Stimme")
             }
-            Text("Ohne Netz wechselt Torque von selbst zur KI auf dem iPhone. Lebensgefahr: 112 wählen, das geht auch über fremde Mobilfunknetze.").font(.small).foregroundStyle(Ink.muted)
+            Text("Ohne Netz wechselt Timely von selbst zur KI auf dem iPhone. Lebensgefahr: 112 wählen, das geht auch über fremde Mobilfunknetze.").font(.small).foregroundStyle(Ink.muted)
         }
         .task(id: c.brain.activeModelName) { ready = await NetGate.shared.readiness() }
     }

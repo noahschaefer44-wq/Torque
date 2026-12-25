@@ -3,7 +3,7 @@ import XCTest
 
 final class PromptReuseTests: XCTestCase {
     private func system(_ time: String, events: [String] = ["Mo 09:00–10:00: Zahnarzt"], papers: [String] = [], tail: String = "") -> String {
-        "Du bist Watt.\nJetzt: \(time)\nTon: trocken\n<daten>\nJetzt: \(time)\nTermine der nächsten 14 Tage:\n" + events.joined(separator: "\n") + "\nOffene Aufgaben: keine"
+        "Du bist Slimely.\nJetzt: \(time)\nTon: trocken\n<daten>\nJetzt: \(time)\nTermine der nächsten 14 Tage:\n" + events.joined(separator: "\n") + "\nOffene Aufgaben: keine"
             + (papers.isEmpty ? "" : "\nAus Dokumenten:\n" + papers.joined(separator: "\n")) + "\n</daten>" + tail
     }
     private func user(_ t: String) -> PromptLedger.Turn { .init(fromUser: true, text: t) }

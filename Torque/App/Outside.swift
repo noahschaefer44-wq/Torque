@@ -33,10 +33,10 @@ import WidgetKit
         whenReady { [self] in
             switch link {
             case .open(let name): if let m = Module(rawValue: name) { if m == .home, c.deep != nil { c.back() } else { c.open(m) } }
-            case .note: noting = true
+            case .note: if c.calm { c.pop = .speak } else { noting = true }
             case .talk: c.startTalk()
-            case .listen: c.open(.home); if c.state != .listening { c.toggleListening() }
-            case .journal: c.open(.journal); if !c.recording { c.startJournal() }
+            case .listen: if c.calm { c.pop = .speak; return }; c.open(.home); if c.state != .listening { c.toggleListening() }
+            case .journal: c.open(.journal); if c.calm { Logbook.shared.talk(); return }; if !c.recording { c.startJournal() }
             case .inbox: collect()
             // Eine Adresse kann jede Webseite aufrufen. Deshalb geschieht hier nichts ohne ein Tippen.
             case .shared(let item, let action): arrival = Arrival(item: item, action: action)
@@ -54,6 +54,10 @@ import WidgetKit
         if let taps = Bridge.read([HabitNote].self, BridgeName.taps) {
             Bridge.remove(BridgeName.taps)
             for t in taps { c.habits.toggle(t.id, on: t.day) }
+        }
+        if let ticks = Bridge.read([String].self, BridgeName.ticks) {
+            Bridge.remove(BridgeName.ticks)
+            for t in ticks { try? Planbook.shared.toggle(t) }
         }
     }
 
@@ -213,12 +217,21 @@ import WidgetKit
         if c.habits.isLoaded {
             var s = OutsideSnapshot()
             s.streaks = c.habits.synced.map { h in
-                OutsideSnapshot.Streak(id: h.id, title: h.title, symbol: h.symbol, plans: h.plans.isEmpty ? [HabitPlan(from: HabitLogic.key(h.created), weekdays: Set(h.weekdays))] : h.plans, done: Array(h.done.sorted().suffix(400)))
+                let p = Streaks.shared.plus(h.habit)
+                return OutsideSnapshot.Streak(id: h.id, title: h.title, symbol: h.symbol, plans: h.plans.isEmpty ? [HabitPlan(from: HabitLogic.key(h.created), weekdays: Set(h.weekdays))] : h.plans, done: Array(h.done.sorted().suffix(400)), picture: p.picture, area: p.area.rawValue, minute: p.minute)
             }
             s.tasks = c.links.todos.prefix(20).map { .init(title: $0.title, due: $0.due, hasTime: $0.hasTime) }
-            if Bridge.read(Bool.self, BridgeName.blind) == true, c.agenda.access {
+            if Planbook.shared.owns || Bridge.read(Bool.self, BridgeName.blind) == true, c.agenda.access {
                 s.events = c.agenda.events.prefix(30).map { .init(id: $0.id, title: $0.title, start: $0.start, end: $0.end, isAllDay: $0.isAllDay, location: $0.location) }
             }
+            if Planbook.shared.owns {
+                s.plan = c.agenda.reminders.prefix(40).map { r in
+                    let i = Planbook.shared.item(r.id)
+                    return .init(id: r.id, title: r.title, due: r.due, hasTime: r.hasTime, done: r.done, picture: i?.picture, drawing: i?.drawing, area: (i?.color ?? .haus).rawValue)
+                }
+            }
+            let look = SlimeWardrobe.shared.look
+            s.calm = c.calm; s.color = look.color; s.gear = look.gear.rawValue; s.asleep = SleepGuard.shared.asleep
             s.bite = c.persona.bite
             let w = c.theme.palette.warm
             s.accent = [Double(w.x), Double(w.y), Double(w.z)].map { $0 + (1 - $0) * 0.08 }
@@ -231,7 +244,14 @@ import WidgetKit
 @MainActor enum HabitTap {
     static func toggle(_ id: UUID) {
         Conductor.shared.habits.toggle(id, on: .now)
+        Streaks.shared.settle()
         Feed.push()
+    }
+}
+@MainActor enum PlanTap {
+    static func toggle(_ id: String) {
+        try? Planbook.shared.toggle(id)
+        Task { await Conductor.shared.agenda.refresh(); Feed.push() }
     }
 }
 
@@ -286,6 +306,6 @@ struct ParcelView: View {
             }.scrollIndicators(.hidden)
         }
         .padding(.horizontal, 20)
-        .presentationDetents([.large]).presentationBackground(Color.black.opacity(0.94)).presentationDragIndicator(.visible).presentationCornerRadius(20)
+        .presentationDetents([.large]).presentationBackground(Ink.sheet).presentationDragIndicator(.visible).presentationCornerRadius(20)
     }
 }

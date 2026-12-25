@@ -1,7 +1,7 @@
 import BackgroundTasks
 import Foundation
 
-/// Nachts am Ladekabel liest Watt Dokumente vor, die noch keine Zusammenfassung haben. Wann genau, entscheidet iOS.
+/// Nachts am Ladekabel liest Slimely Dokumente vor, die noch keine Zusammenfassung haben. Wann genau, entscheidet iOS.
 enum NightShift {
     static let id = "app.torque.night"
 

@@ -57,7 +57,7 @@ final class AnswerCleanerTests: XCTestCase {
         for t in ["Der Knopf ist rot.", "Ein Diagramm zeigt das.", "```python\nd = {\"values\": 1}\nprint(d)\n```", "{\"a\": 1}", "42"] { XCTAssertEqual(AnswerCleaner.clean(t), t); XCTAssertTrue(AnswerCleaner.hasContent(t)) }
         XCTAssertFalse(AnswerCleaner.hasContent("```knopf\nWeiter\n```")); XCTAssertFalse(AnswerCleaner.hasContent("…"))
     }
-    let system = "Du bist Watt, Funker in der App Torque.\nJetzt: Mittwoch\nTon: trocken\nLänge: kurz\n\nFeste Regeln:\n- x\nDu bist die KI in Torque.\nKein Markdown, außer ```diagramm mit JSON und ```knopf\n<daten>\nJetzt: Mittwoch\nName des Nutzers: Noah\nTermine der nächsten 14 Tage:\nMo: Zahnarzt\nWetter Ort: 3 Grad\n</daten>\n\nSkill"
+    let system = "Du bist Slimely, Funker in der App Timely.\nJetzt: Mittwoch\nTon: trocken\nLänge: kurz\n\nFeste Regeln:\n- x\nDu bist die KI in Timely.\nKein Markdown, außer ```diagramm mit JSON und ```knopf\n<daten>\nJetzt: Mittwoch\nName des Nutzers: Noah\nTermine der nächsten 14 Tage:\nMo: Zahnarzt\nWetter Ort: 3 Grad\n</daten>\n\nSkill"
     func testDiet() {
         let hi = PromptDiet.slim(system, question: "Hallo")
         XCTAssertFalse(hi.contains("diagramm")); XCTAssertFalse(hi.contains("knopf")); XCTAssertFalse(hi.contains("3 Grad")); XCTAssertTrue(hi.contains("Nicht beigelegt: Termine, Wetter")); XCTAssertTrue(hi.contains("Noah")); XCTAssertTrue(hi.hasSuffix("</daten>\n\nSkill"))

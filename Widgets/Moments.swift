@@ -6,7 +6,9 @@ import WidgetKit
 /// Offene Aufgabe. `reminder` ist die Kennung aus den Erinnerungen, Todoist hat hier keine und lässt sich nur ansehen.
 struct Todo: Identifiable, Equatable {
     var id: String; var title: String; var due: Date?; var hasTime: Bool; var reminder: String?
-    func late(_ now: Date) -> Bool { due.map { $0 < (hasTime ? now : Calendar.current.startOfDay(for: now)) } ?? false }
+    var plan: OutsideSnapshot.Item?
+    var done: Bool { plan?.done ?? false }
+    func late(_ now: Date) -> Bool { !done && (due.map { $0 < (hasTime ? now : Calendar.current.startOfDay(for: now)) } ?? false) }
 }
 
 /// Stand der Dinge zu einem Zeitpunkt.
@@ -19,6 +21,7 @@ struct Moment: TimelineEntry {
 
     private var cal: Calendar { .current }
     var accent: Color {
+        if snapshot?.calm ?? true { return Tone.pair(0x2B5FD0, 0x8AAEFF) }
         guard let a = snapshot?.accent, a.count == 3 else { return Tone.amber }
         return Color(red: a[0], green: a[1], blue: a[2])
     }
@@ -36,7 +39,7 @@ struct Moment: TimelineEntry {
     /// Fällig bis heute, danach ohne Datum.
     var due: [Todo] {
         let end = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: date)) ?? date
-        return todos.filter { ($0.due ?? .distantPast) < end }.sorted { ($0.due ?? .distantFuture, $0.title) < ($1.due ?? .distantFuture, $1.title) }
+        return todos.filter { !$0.done && ($0.due ?? .distantPast) < end }.sorted { ($0.due ?? .distantFuture, $0.title) < ($1.due ?? .distantFuture, $1.title) }
     }
     var line: WattLine {
         var f = WattFacts(now: date)
@@ -70,7 +73,7 @@ struct Moment: TimelineEntry {
 
 /// Eine Quelle für alle Widgets. Sie braucht die App nicht, nur einmal deren Kalendererlaubnis.
 struct Moments: TimelineProvider {
-    /// Watt zeichnet je Stand ein Bild, dort zählt der Speicher.
+    /// Slimely zeichnet je Stand ein Bild, dort zählt der Speicher.
     var limit = 20
     func placeholder(in context: Context) -> Moment { .sample }
     func getSnapshot(in context: Context, completion: @escaping (Moment) -> Void) {
@@ -97,6 +100,12 @@ struct Moments: TimelineProvider {
         m.snapshot = Bridge.read(OutsideSnapshot.self, BridgeName.snapshot)
         let store = EKEventStore(), cal = Calendar.current, day = cal.startOfDay(for: now), end = cal.date(byAdding: .day, value: 2, to: day) ?? now
         let blind = Bridge.read(Bool.self, BridgeName.blind) ?? false
+        // Der eigene Plan steht ganz im Stand, dann zählt nichts anderes
+        if let plan = m.snapshot?.plan {
+            m.events = (m.snapshot?.events ?? []).filter { !$0.isAllDay && $0.end > day && $0.start < end }.map { DayEvent(id: $0.id, title: $0.title, start: $0.start, end: $0.end, isAllDay: false, location: $0.location, calendar: "", colorHex: 0) }
+            m.todos = plan.map { Todo(id: $0.id, title: $0.title, due: $0.due, hasTime: $0.hasTime, reminder: nil, plan: $0) }
+            return m
+        }
         if EKEventStore.authorizationStatus(for: .event) == .fullAccess {
             m.events = store.events(matching: store.predicateForEvents(withStart: day, end: end, calendars: nil))
                 .filter { !$0.isAllDay && $0.status != .canceled }

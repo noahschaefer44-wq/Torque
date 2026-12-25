@@ -87,7 +87,7 @@ struct DataRows: View {
     // MARK: Sichern
 
     private var save: some View {
-        Panel(title: "Sicherung", note: c.backup.folderName.map { "Täglich, verschlüsselt, in „\($0)“." } ?? "Wähle einmal einen Ordner in iCloud Drive. Danach sichert Torque jeden Tag von selbst.") {
+        Panel(title: "Sicherung", note: c.backup.folderName.map { "Täglich, verschlüsselt, in „\($0)“." } ?? "Wähle einmal einen Ordner in iCloud Drive. Danach sichert Timely jeden Tag von selbst.") {
             if let secret = c.backup.code {
                 if let l = c.backup.last { Text("Zuletzt \(l.formatted(.dateTime.locale(.de).day().month(.wide).hour().minute()))").font(.read).foregroundStyle(Ink.primary) }
                 if let p = c.backup.problem { Text(p).font(.small).foregroundStyle(Ink.warn) }

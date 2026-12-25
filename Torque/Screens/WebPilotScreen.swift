@@ -2,7 +2,7 @@ import SwiftUI
 import TorqueCore
 import WebKit
 
-/// Browser, den Watt bedient. Die Seite bleibt immer sichtbar, unten steht, was er gerade tut.
+/// Browser, den Slimely bedient. Die Seite bleibt immer sichtbar, unten steht, was er gerade tut.
 struct WebPilotScreen: View {
     @Environment(Conductor.self) private var c
     @Environment(\.scenePhase) private var scene
@@ -26,9 +26,9 @@ struct WebPilotScreen: View {
             deck
         }
         .task { await pilot.prepare() }
-        // Watt klickt nur, solange du zusehen kannst
+        // Slimely klickt nur, solange du zusehen kannst
         .onDisappear { pilot.takeOver() }
-        // Im Hintergrund steht WebKit still. Watt gibt das Steuer ab, statt ins Leere zu klicken.
+        // Im Hintergrund steht WebKit still. Slimely gibt das Steuer ab, statt ins Leere zu klicken.
         .onChange(of: scene) { _, new in if new == .background { pilot.takeOver() } }
         .onChange(of: pilot.domain) { _, new in if focus != .address { address = new } }
         .sheet(isPresented: $log) { StepLog(steps: pilot.steps).environment(c).environment(\.accent, c.accent) }
@@ -76,7 +76,7 @@ struct WebPilotScreen: View {
             if pilot.reading || pilot.summary != nil { reader } else { stage }
         }
         .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Ink.bench)
+        .background(Ink.sheet)
         .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
         .animation(.torque, value: pilot.phase).animation(.quick, value: pilot.notice)
     }
@@ -101,7 +101,7 @@ struct WebPilotScreen: View {
             speech(why, .worry)
             Text("Danach lese ich die Seite wieder mit, auch was nach einer Anmeldung dort steht.").font(.small).foregroundStyle(Ink.secondary)
             HStack(spacing: 10) {
-                ActionButton(title: "Weiter, Watt", filled: true) { pilot.resume() }
+                ActionButton(title: "Weiter, Slimely", filled: true) { pilot.resume() }
                 ActionButton(title: "Aufhören") { pilot.stop() }
             }
         case .asking(let text):
@@ -124,11 +124,11 @@ struct WebPilotScreen: View {
     @ViewBuilder private var order: some View {
         if let k = pilot.driver {
             HStack(alignment: .bottom, spacing: 8) {
-                WishField(prompt: pilot.hasPage ? "Was soll Watt hier tun?" : "Such mir die Öffnungszeiten vom Hallenbad", text: $wish, lines: 1...4).focused($focus, equals: .wish)
+                WishField(prompt: pilot.hasPage ? "Was soll Slimely hier tun?" : "Such mir die Öffnungszeiten vom Hallenbad", text: $wish, lines: 1...4).focused($focus, equals: .wish)
                 Button { let w = wish; wish = ""; focus = nil; pilot.begin(w) } label: { Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(Ink.onLight).frame(width: 48, height: 48).background(Ink.primary, in: Circle()) }
-                    .buttonStyle(PressStyle()).accessibilityLabel("Watt losschicken").disabled(wish.trimmingCharacters(in: .whitespacesAndNewlines).count < 4).opacity(wish.trimmingCharacters(in: .whitespacesAndNewlines).count < 4 ? 0.4 : 1)
+                    .buttonStyle(PressStyle()).accessibilityLabel("Slimely losschicken").disabled(wish.trimmingCharacters(in: .whitespacesAndNewlines).count < 4).opacity(wish.trimmingCharacters(in: .whitespacesAndNewlines).count < 4 ? 0.4 : 1)
             }
-            Text("\(CloudDesk.name(k)) bekommt deinen Auftrag und den Text jeder Seite, die Watt dabei öffnet. Was in Feldern steht, nicht.").font(.small).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("\(CloudDesk.name(k)) bekommt deinen Auftrag und den Text jeder Seite, die Slimely dabei öffnet. Was in Feldern steht, nicht.").font(.small).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
         }
         if pilot.hasPage {
             HStack(spacing: 10) {
@@ -161,7 +161,7 @@ private struct StepLog: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Was Watt getan hat").font(.wide(22)).foregroundStyle(Ink.primary).padding(.bottom, 12)
+                Text("Was Slimely getan hat").font(.wide(22)).foregroundStyle(Ink.primary).padding(.bottom, 12)
                 if steps.isEmpty { Text("Noch nichts.").font(.read).foregroundStyle(Ink.secondary) }
                 ForEach(Array(steps.enumerated()), id: \.element.id) { i, s in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -170,7 +170,7 @@ private struct StepLog: View {
                     }.padding(.vertical, 9)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
-        }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.bench).preferredColorScheme(.dark)
+        }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet).preferredColorScheme(Design.calm ? nil : .dark)
     }
 }
 

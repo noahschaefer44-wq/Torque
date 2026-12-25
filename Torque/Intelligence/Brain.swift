@@ -3,7 +3,7 @@ import Observation
 import TorqueCore
 import UIKit
 
-/// Die KI von Torque. Antwortet über Apple Intelligence, ein geladenes Modell oder einen Cloud-Anbieter mit eigenem Schlüssel.
+/// Die KI von Timely. Antwortet über Apple Intelligence, ein geladenes Modell oder einen Cloud-Anbieter mit eigenem Schlüssel.
 @Observable @MainActor
 final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, ExtensionBrain {
 
@@ -535,14 +535,23 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
             room.start(Self.appleKey, characters: characters, limit: maxTokens, loading: false, canSlow: false, hasSmaller: false)
             return try await AppleModel.generate(system: system, turns: turns, maxTokens: maxTokens, precise: precise, control: control, onText: onText)
         case .cloud(let kind):
-            guard let model = cloudModel(kind) else { throw CloudError.noModels }
+            guard let usual = cloudModel(kind) else { throw CloudError.noModels }
+            let line = CloudTier.line(kind, all: cloudModels(kind), usual: usual, heavy: CloudTier.heavy)
             let access = try access(kind)
             let pictures = try await ImageInput.jpegs(images)
             if let reason = control.reason { throw reason }
             try NetGate.shared.check()
-            let text = try await CloudModel.generate(access: access, model: model, system: system, turns: turns, images: pictures, maxTokens: maxTokens, precise: precise,
-                                                     isCancelled: { control.reason != nil }, onText: onText)
-            return Generated(text: text, stats: nil)
+            for (i, model) in line.enumerated() {
+                do {
+                    let text = try await CloudModel.generate(access: access, model: model, system: system, turns: turns, images: pictures, maxTokens: maxTokens, precise: precise,
+                                                             isCancelled: { control.reason != nil }, onText: onText)
+                    CloudMeter.shared.count(model)
+                    return Generated(text: text, stats: nil)
+                } catch let error as CloudError where error == .limit && i + 1 < line.count {
+                    CloudMeter.shared.count(model, limit: true)
+                }
+            }
+            throw CloudError.limit
         }
     }
 
@@ -721,6 +730,8 @@ final class Brain: BrainProtocol, BrainSourcesProtocol, BrainV2Protocol, Extensi
     func setCloudModel(_ kind: CloudKind, _ id: String) {
         guard cloudModels(kind).contains(id) else { return }
         cloud[kind.rawValue]?.model = id
+        // Selbst ausgesucht gilt für alles
+        if kind == .gemini { CloudTier.split = false }
         save(cloud, Keys.cloud)
     }
 

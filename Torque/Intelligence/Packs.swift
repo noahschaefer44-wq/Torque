@@ -60,7 +60,7 @@ final class Packs: PacksProtocol {
             }
             return list
         case .voice:
-            return [Pack(id: Self.ownVoice, kind: .voice, name: "Watt", detail: "Seine eigene Stimme. Männlich, zügig, rechnet auf dem iPhone. Supertonic 3 von Supertone, Lizenz OpenRAIL-M.", sizeGB: WattVoicePack.sizeGB)]
+            return [Pack(id: Self.ownVoice, kind: .voice, name: "Slimely", detail: "Seine eigene Stimme. Männlich, zügig, rechnet auf dem iPhone. Supertonic 3 von Supertone, Lizenz OpenRAIL-M.", sizeGB: WattVoicePack.sizeGB)]
                 + VoiceShelf.shared.system.map { Pack(id: "voice." + $0.id, kind: .voice, name: $0.name, detail: "Von iOS, installiert", sizeGB: 0, managedByIOS: true) }
                 + [Pack(id: Self.moreVoices, kind: .voice, name: "Weitere Stimmen", detail: "Premium-Stimmen lädt iOS: Einstellungen, Bedienungshilfen, Lesen & Sprechen, Stimmen, Deutsch.", sizeGB: 0, managedByIOS: true)]
         case .translation: return languages

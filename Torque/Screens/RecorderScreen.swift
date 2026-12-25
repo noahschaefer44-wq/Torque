@@ -62,7 +62,7 @@ struct RecorderScreen: View {
     private var empty: some View {
         VStack(alignment: .leading, spacing: 16) {
             WattFigure(pose: .suitUp).frame(height: 210).frame(maxWidth: .infinity)
-            Text("Leg das iPhone in die Mitte und nimm Unterricht oder ein Gespräch auf, bis zu zwei Stunden. Watt schreibt mit, fasst zusammen und sucht Aufgaben heraus. Alles bleibt auf dem iPhone, solange du keine Cloud freigibst.").font(.read).lineSpacing(4).foregroundStyle(Ink.secondary)
+            Text("Leg das iPhone in die Mitte und nimm Unterricht oder ein Gespräch auf, bis zu zwei Stunden. Slimely schreibt mit, fasst zusammen und sucht Aufgaben heraus. Alles bleibt auf dem iPhone, solange du keine Cloud freigibst.").font(.read).lineSpacing(4).foregroundStyle(Ink.secondary)
         }.padding(.vertical, 12)
     }
     private var model: some View {
@@ -262,7 +262,7 @@ struct RecordingDetail: View {
         }
         .onChange(of: r.title) { _, new in title = new }
         .onDisappear { c.recorder.rename(id, to: title); player.close() }
-        .modifier(Notices()).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+        .modifier(Notices()).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
         .confirmationDialog("Aufnahme mit Mitschrift und Zusammenfassung löschen?", isPresented: $deleting, titleVisibility: .visible) { Button("Löschen", role: .destructive) { player.close(); c.recorder.delete(id); dismiss() } }
         .confirmationDialog("Die Mitschrift ist noch nicht fertig. Ohne Ton lässt sie sich nicht mehr schreiben.", isPresented: $erasing, titleVisibility: .visible) { Button("Ton trotzdem löschen", role: .destructive) { player.close(); c.recorder.decide(.gone, for: id) } }
         .sheet(item: $file) { ShareSheet(url: $0.url) }
@@ -272,7 +272,7 @@ struct RecordingDetail: View {
         VStack(alignment: .leading, spacing: 6) {
             TextField("Titel", text: $title, axis: .vertical).font(.wide(26)).foregroundStyle(Ink.primary).submitLabel(.done).onSubmit { c.recorder.rename(id, to: title) }
             Text("\(r.started.formatted(.dateTime.locale(.de).weekday(.wide).day().month(.wide).hour().minute())), \(SpokenText.clock(r.seconds))").font(.small).foregroundStyle(Ink.secondary)
-            if r.rescued { Text("Torque wurde während der Aufnahme beendet. Höchstens die letzten 30 Sekunden fehlen.").font(.small).foregroundStyle(Ink.secondary) }
+            if r.rescued { Text("Timely wurde während der Aufnahme beendet. Höchstens die letzten 30 Sekunden fehlen.").font(.small).foregroundStyle(Ink.secondary) }
         }
     }
 
@@ -288,7 +288,7 @@ struct RecordingDetail: View {
         return HStack(spacing: 16) {
             WattFigure(pose: pose).frame(width: 84, height: 100).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 10) {
-                Text("Watt \(Self.label(w))").font(.read).foregroundStyle(Ink.primary).contentTransition(.numericText())
+                Text("Slimely \(Self.label(w))").font(.read).foregroundStyle(Ink.primary).contentTransition(.numericText())
                 Meter(fraction: f).accessibilityHidden(true)
                 Button("Anhalten") { c.recorder.cancel(id) }.font(.small).foregroundStyle(Ink.secondary).frame(minHeight: 44)
             }

@@ -18,7 +18,7 @@ struct CardSource: Identifiable, Sendable { let id = UUID(); var title: String; 
     private(set) var report: String?
     private(set) var problem: String?
     @ObservationIgnored private var job: Task<Void, Never>?
-    /// An Prüfungen aus dem Kalender erinnern. Ohne Prüfung meldet sich Watt nie.
+    /// An Prüfungen aus dem Kalender erinnern. Ohne Prüfung meldet sich Slimely nie.
     var reminds: Bool { didSet { UserDefaults.standard.set(reminds, forKey: "cards.reminds") } }
     /// Zuordnungen des Nutzers: Termin zu Stapel, nil heißt „ist keine Prüfung“
     private(set) var chosen: [String: UUID?] { didSet { Store.save("cards.chosen", chosen) } }
@@ -144,7 +144,7 @@ struct CardSource: Identifiable, Sendable { let id = UUID(); var title: String; 
         chosen = next
     }
 
-    /// Was Watt vor Prüfungen schicken möchte. Ob es rausgeht, entscheidet `NoticeBudget`.
+    /// Was Slimely vor Prüfungen schicken möchte. Ob es rausgeht, entscheidet `NoticeBudget`.
     func notices(events: [DayEvent], bite: Int, now: Date = Date()) -> [Notice] {
         guard reminds else { return [] }
         return exams(in: events, now: now).flatMap { exam -> [Notice] in
@@ -168,7 +168,7 @@ struct CardSource: Identifiable, Sendable { let id = UUID(); var title: String; 
     let aloud: Bool
     private(set) var queue: DrillQueue
     private(set) var step = Step.question
-    private(set) var line = ""               // was Watt gerade sagt
+    private(set) var line = ""               // was Slimely gerade sagt
     private(set) var pose = WattPose.suitUp
     private(set) var said = ""               // verstandene Antwort
     private(set) var knew: Bool?
@@ -188,7 +188,7 @@ struct CardSource: Identifiable, Sendable { let id = UUID(); var title: String; 
     init(deck: CardDeck, all: Bool, aloud: Bool, exam: Date?, conductor: Conductor) {
         deckID = deck.id; self.aloud = aloud; self.exam = exam; c = conductor
         queue = DrillQueue(deck.cards, now: Date(), all: all)
-        // Ging es im Chat eben noch um etwas Ernstes, fängt Watt nicht mit Spott an
+        // Ging es im Chat eben noch um etwas Ernstes, fängt Slimely nicht mit Spott an
         let recent = conductor.chat.updated.timeIntervalSinceNow > -12 * 3600 ? conductor.chat.messages.suffix(8).map { ChatTurn(role: $0.role, text: $0.text) } : []
         if Watt.isSerious(recent) { conductor.cards.calmDown() }
         if queue.isDone { step = .done } else { comment(.start) }
@@ -229,7 +229,7 @@ struct CardSource: Identifiable, Sendable { let id = UUID(); var title: String; 
         comment(queue.total > 0 && Double(queue.clean) / Double(queue.total) >= 0.7 ? .good : .bad)
     }
     private func comment(_ moment: DrillLines.Moment, about card: Flashcard? = nil) {
-        // Kommt auf der Karte selbst Ernstes vor, macht Watt keine Witze darüber
+        // Kommt auf der Karte selbst Ernstes vor, macht Slimely keine Witze darüber
         let gentle = needsCare || c.cards.isGentle || card.map { Watt.serious($0.front + " " + $0.back) } == true
         turn += 1
         line = DrillLines.pick(moment, bite: c.persona.bite, gentle: gentle, turn: turn)
@@ -241,7 +241,7 @@ struct CardSource: Identifiable, Sendable { let id = UUID(); var title: String; 
 
     func begin() { guard aloud, job == nil, step != .done else { return }; job = Task { await talk() } }
 
-    /// Antwort selbst bewerten, wenn Watt unsicher ist
+    /// Antwort selbst bewerten, wenn Slimely unsicher ist
     func decide(_ known: Bool) {
         guard step == .deciding else { return }
         decision?(known); decision = nil

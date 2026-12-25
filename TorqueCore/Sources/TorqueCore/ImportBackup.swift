@@ -12,7 +12,7 @@ public enum BackupFrames {
         case foreign, damaged
         public var errorDescription: String? {
             switch self {
-            case .foreign: "Das ist keine Sicherung von Torque."
+            case .foreign: "Das ist keine Sicherung von Timely."
             case .damaged: "Die Sicherung lässt sich nicht öffnen. Der Code passt nicht oder die Datei ist beschädigt."
             }
         }
@@ -92,12 +92,12 @@ public enum BackupFrames {
 
 /// Namen und Aufräumen. `tag` steht für den Schlüssel, damit mehrere Geräte sich einen Ordner teilen können.
 public enum BackupFiles {
-    public static func name(day: String, tag: String) -> String { "Torque \(day) \(tag).torquebackup" }
+    public static func name(day: String, tag: String) -> String { "Timely \(day) \(tag).torquebackup" }
 
     /// Eigene Dateien, neueste zuerst. Alles mit abweichendem Namen gehört uns nicht.
     public static func own(_ names: [String], tag: String) -> [String] {
         names.filter { n in
-            guard let m = n.wholeMatch(of: #/Torque (\d{4}-\d{2}-\d{2}) ([0-9a-f]+)\.torquebackup/#) else { return false }
+            guard let m = n.wholeMatch(of: #/(?:Torque|Timely) (\d{4}-\d{2}-\d{2}) ([0-9a-f]+)\.torquebackup/#) else { return false }
             return String(m.2) == tag
         }.sorted(by: >)
     }

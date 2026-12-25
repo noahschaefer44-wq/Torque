@@ -13,7 +13,7 @@ struct MinisScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 if minis.building {
-                    WorkBench(line: minis.written > 0 ? "Watt schreibt" : "Watt überlegt sich den Aufbau", note: minis.written > 0 ? "\(minis.written.formatted(.number.locale(.de))) Zeichen" : nil) { minis.stop() }
+                    WorkBench(line: minis.written > 0 ? "Slimely schreibt" : "Slimely überlegt sich den Aufbau", note: minis.written > 0 ? "\(minis.written.formatted(.number.locale(.de))) Zeichen" : nil) { minis.stop() }
                 } else {
                     WishField(prompt: "Beschreib ein kleines Werkzeug, zum Beispiel: Quiz zu Fristen mit Punktestand", text: $wish, lines: 3...8).focused($typing)
                     VStack(alignment: .leading, spacing: 10) {
@@ -87,12 +87,12 @@ struct MiniStage: View {
                             // Neue Fassung oder geleerter Speicher: frisch laden
                             .id("\(m.versions[min(m.shown, m.versions.count - 1)].id)-\(fresh)")
                             .opacity(minis.building ? 0.25 : 1).allowsHitTesting(!minis.building)
-                        if minis.building { WorkBench(line: "Watt baut um", note: minis.written > 0 ? "\(minis.written.formatted(.number.locale(.de))) Zeichen" : nil) { minis.stop() }.padding(18).plate().padding(20).transition(.opacity) }
+                        if minis.building { WorkBench(line: "Slimely baut um", note: minis.written > 0 ? "\(minis.written.formatted(.number.locale(.de))) Zeichen" : nil) { minis.stop() }.padding(18).plate().padding(20).transition(.opacity) }
                     }
                     if !minis.building { bottom(m) }
                 }
             }
-            .background(Ink.bench)
+            .background(Ink.sheet)
             .navigationTitle(mini?.title ?? "").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { if let m = mini { menu(m) } }
@@ -103,7 +103,7 @@ struct MiniStage: View {
         .onAppear { minis.touch(id) }
         .onChange(of: mini?.shown) { errors = [] }
         .onDisappear { minis.flush(id); if minis.building { minis.stop() } }
-        .modifier(Notices()).preferredColorScheme(.dark)
+        .modifier(Notices()).preferredColorScheme(Design.calm ? nil : .dark)
         .confirmationDialog("Dieses Mini mit allem, was darin gespeichert ist, löschen?", isPresented: $sure, titleVisibility: .visible) { Button("Löschen", role: .destructive) { dismiss(); minis.delete(id) } }
         .alert("Name", isPresented: $naming) { TextField("Name", text: $name); Button("Sichern") { minis.rename(id, name) }; Button("Abbrechen", role: .cancel) {} }
     }

@@ -68,7 +68,7 @@ struct OrdersScreen: View {
         switch a.tab {
         case .orders: count(a.orders.list.filter { !$0.paused }.count, "Auftrag läuft", "Aufträge laufen", "Noch kein Auftrag")
         case .watchers: count(a.watchers.list.filter { !$0.paused }.count, "Seite im Blick", "Seiten im Blick", "Noch keine Seite")
-        case .nags: count(a.nags.list.count, "Aufgabe unter Beobachtung", "Aufgaben unter Beobachtung", "Watt drängelt gerade nicht")
+        case .nags: count(a.nags.list.count, "Aufgabe unter Beobachtung", "Aufgaben unter Beobachtung", "Slimely drängelt gerade nicht")
         case .places: count(a.places.activeCount, "Ort wartet auf dich", "Orte warten auf dich", "Noch kein Ort")
         }
     }
@@ -77,7 +77,7 @@ struct OrdersScreen: View {
 
 // MARK: Bausteine
 
-/// Leerer Zustand mit Watt
+/// Leerer Zustand mit Slimely
 struct WattSays: View {
     var pose: WattPose
     var text: String
@@ -112,7 +112,7 @@ private struct SheetFrame<V: View>: View {
             }.frame(maxWidth: .infinity, alignment: .leading).padding(20).padding(.top, 12)
         }
         .scrollDismissesKeyboard(.interactively).toggleStyle(.flip).modifier(Notices())
-        .presentationDetents([.large]).presentationDragIndicator(.visible).presentationBackground(Color(red: 0.05, green: 0.043, blue: 0.035))
+        .presentationDetents([.large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
     }
 }
 /// Löschen fragt immer nach.
@@ -143,7 +143,7 @@ private struct OrderList: View {
             if o.running != nil {
                 HStack(spacing: 12) {
                     WattFigure(pose: .think).frame(width: 64, height: 84)
-                    VStack(alignment: .leading, spacing: 2) { Text("Watt sitzt dran").font(.ui(17, .medium)).foregroundStyle(Ink.primary); Text(o.list.first { $0.id == o.running }?.title ?? "").font(.small).foregroundStyle(Ink.secondary).lineLimit(1) }
+                    VStack(alignment: .leading, spacing: 2) { Text("Slimely sitzt dran").font(.ui(17, .medium)).foregroundStyle(Ink.primary); Text(o.list.first { $0.id == o.running }?.title ?? "").font(.small).foregroundStyle(Ink.secondary).lineLimit(1) }
                     Spacer()
                     ActionButton(title: "Anhalten") { o.stop() }
                 }.padding(12).plate().transition(.opacity)
@@ -190,12 +190,12 @@ private struct OrderList: View {
     }
 }
 
-/// Obergrenze für alles, was Watt schickt. Auch im Pult unter Mitteilungen.
+/// Obergrenze für alles, was Slimely schickt. Auch im Pult unter Mitteilungen.
 struct LimitPanel: View {
     var body: some View {
         let s = Signals.shared
         Panel(title: "Höchstens am Tag", note: s.allowed ? "Heute schon \(s.sentToday) von \(s.limit). Reicht der Platz nicht, gehen Aufträge und Termine vor." : "Mitteilungen sind in den iOS-Einstellungen aus.") {
-            Knob(title: "Mitteilungen von Watt", value: Binding(get: { Double(s.limit) }, set: { s.limit = Int($0.rounded()) }), range: 0...20, steps: 20) { $0 < 0.5 ? "keine" : "\(Int($0.rounded()))" }
+            Knob(title: "Mitteilungen von Slimely", value: Binding(get: { Double(s.limit) }, set: { s.limit = Int($0.rounded()) }), range: 0...20, steps: 20) { $0 < 0.5 ? "keine" : "\(Int($0.rounded()))" }
         }
     }
 }
@@ -224,8 +224,8 @@ private struct NewOrderSheet: View {
                 ActionButton(title: "Anlegen", icon: "checkmark", filled: true) { save(order) }.disabled(saving)
             } else if let problem {
                 Text(problem).font(.read).lineSpacing(3).foregroundStyle(Ink.warn)
-                if asking { HStack(spacing: 12) { ProgressView(); Text("Watt überlegt, was du meinst").font(.read).foregroundStyle(Ink.secondary) }.frame(minHeight: 48) }
-                else { ActionButton(title: "Watt soll es deuten") { ask() } }
+                if asking { HStack(spacing: 12) { ProgressView(); Text("Slimely überlegt, was du meinst").font(.read).foregroundStyle(Ink.secondary) }.frame(minHeight: 48) }
+                else { ActionButton(title: "Slimely soll es deuten") { ask() } }
             }
         }
         .animation(.quick, value: order)
@@ -284,7 +284,7 @@ private struct OrderSheet: View {
                 Text(order.schedule.text).font(.read).foregroundStyle(Ink.secondary)
                 if let why = o.waiting[id] { Text(why).font(.read).foregroundStyle(Ink.warn) }
                 if o.running == id {
-                    HStack(spacing: 12) { WattFigure(pose: .think).frame(width: 64, height: 84); Text("Watt sitzt dran").font(.read).foregroundStyle(Ink.primary); Spacer(); ActionButton(title: "Anhalten") { o.stop() } }
+                    HStack(spacing: 12) { WattFigure(pose: .think).frame(width: 64, height: 84); Text("Slimely sitzt dran").font(.read).foregroundStyle(Ink.primary); Spacer(); ActionButton(title: "Anhalten") { o.stop() } }
                 } else if order.kind != .remind {
                     ActionButton(title: "Jetzt ausführen", icon: "play.fill", filled: true) { Task { await o.runNow(id); o.seen(id) } }.disabled(o.running != nil).opacity(o.running != nil ? 0.5 : 1)
                 }
@@ -381,7 +381,7 @@ private struct PriceTrace: View {
         let list = points.reversed().compactMap { p in p.cents.map { (p.date, Double($0)) } }
         Canvas { g, s in
             guard list.count > 1, let first = list.first, let low = list.map(\.1).min(), let high = list.map(\.1).max() else {
-                g.fill(Path(CGRect(x: 0, y: s.height / 2, width: s.width, height: 1.5)), with: .color(.white.opacity(0.2))); return
+                g.fill(Path(CGRect(x: 0, y: s.height / 2, width: s.width, height: 1.5)), with: .color(Ink.primary.opacity(0.2))); return
             }
             let span = max(1, Date.now.timeIntervalSince(first.0)), range = max(1, high - low)
             func at(_ i: Int) -> CGPoint { CGPoint(x: s.width * list[i].0.timeIntervalSince(first.0) / span, y: 3 + (s.height - 6) * (1 - (list[i].1 - low) / range)) }
@@ -541,7 +541,7 @@ struct NagPicker: View {
     }
     private func set(_ l: NagLevel?) {
         Task {
-            if l != nil, await !Notifier.allow() { c.say("Erlaube Mitteilungen in den iOS-Einstellungen unter Torque."); return }
+            if l != nil, await !Notifier.allow() { c.say("Erlaube Mitteilungen in den iOS-Einstellungen unter Timely."); return }
             await n.set(l, for: choice)
             c.sounds.play(.done)
         }
@@ -574,7 +574,7 @@ private struct NagList: View {
             }
             if !c.agenda.remindersAccess, !c.links.todoistOn {
                 Text("Dafür brauche ich deine Erinnerungen oder Todoist.").font(.read).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                ActionButton(title: "Erinnerungen freigeben", filled: true) { Task { _ = await c.agenda.requestAccess(); if !c.agenda.remindersAccess { c.say("Erlaube es in den iOS-Einstellungen unter Torque.") } } }.frame(maxWidth: .infinity, alignment: .leading)
+                ActionButton(title: "Erinnerungen freigeben", filled: true) { Task { _ = await c.agenda.requestAccess(); if !c.agenda.remindersAccess { c.say("Erlaube es in den iOS-Einstellungen unter Timely.") } } }.frame(maxWidth: .infinity, alignment: .leading)
             } else if free.isEmpty {
                 Text(n.list.isEmpty ? "Gerade ist keine Aufgabe offen." : "Sonst ist nichts offen.").font(.read).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -621,7 +621,7 @@ private struct PlaceList: View {
                 }.buttonStyle(PressStyle()).rise(i)
             }
             ActionButton(title: "Ort anlegen", icon: "plus", filled: true) { open(.newPlace(nil)) }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
-            if !p.list.isEmpty { Text("\(p.activeCount) von \(Places.most) Orten aktiv. iOS überwacht sie selbst, Torque erfährt deinen Weg nicht.").font(.small).foregroundStyle(Ink.muted).frame(maxWidth: .infinity, alignment: .leading) }
+            if !p.list.isEmpty { Text("\(p.activeCount) von \(Places.most) Orten aktiv. iOS überwacht sie selbst, Timely erfährt deinen Weg nicht.").font(.small).foregroundStyle(Ink.muted).frame(maxWidth: .infinity, alignment: .leading) }
         }
     }
 }

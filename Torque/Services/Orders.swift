@@ -160,8 +160,8 @@ struct OrderResult: Codable, Identifiable, Hashable, Sendable {
         let needs = OrderContext.needs(o)
         var reason: String?
         if !asked, !c.brain.room.allowsLongWork { reason = "Wartet, bis das iPhone lädt oder über 40 % und kühl ist." }
-        // Ein Modell auf dem Gerät darf im Hintergrund nicht rechnen, iOS würde Torque beenden
-        if away, case .local = c.brain.expected(for: .summary, personal: needs.personal) { reason = "Wartet, bis du Torque öffnest." }
+        // Ein Modell auf dem Gerät darf im Hintergrund nicht rechnen, iOS würde Timely beenden
+        if away, case .local = c.brain.expected(for: .summary, personal: needs.personal) { reason = "Wartet, bis du Timely öffnest." }
         // Während eines Gesprächs gehört die KI dem Gespräch
         if !asked, !away, c.state != .idle { reason = "Kommt gleich nach dem Gespräch dran." }
         running = o.id; waiting[o.id] = nil

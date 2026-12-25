@@ -3,14 +3,14 @@ import Observation
 import TorqueCore
 import WebKit
 
-/// Der sichtbare Browser. Watt bedient ihn über einen festen Befehlssatz, die Grenzen stehen in `PilotRules` und gelten vor jeder Aktion.
+/// Der sichtbare Browser. Slimely bedient ihn über einen festen Befehlssatz, die Grenzen stehen in `PilotRules` und gelten vor jeder Aktion.
 @Observable @MainActor final class WebPilot: NSObject {
     static let shared = WebPilot()
 
     enum Phase: Equatable {
         case idle, looking, thinking, acting
         case yours(String)            // der Nutzer ist dran, mit Grund
-        case asking(String)           // Watt hat eine Frage
+        case asking(String)           // Slimely hat eine Frage
         case done(String), failed(String)
         var runs: Bool { switch self { case .looking, .thinking, .acting: true; default: false } }
         var waits: Bool { switch self { case .yours, .asking: true; default: false } }
@@ -26,7 +26,7 @@ import WebKit
     private(set) var summary: String?
     private(set) var reading = false
     var notice: String?
-    var question: Question?                    // Rückfrage der Seite, nie von Watt beantwortet
+    var question: Question?                    // Rückfrage der Seite, nie von Slimely beantwortet
     static let limit = 30
 
     @ObservationIgnored private var job: Task<Void, Never>?

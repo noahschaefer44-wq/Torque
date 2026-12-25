@@ -54,12 +54,12 @@ public struct Training: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// Was Watt im Training sagen will. Den Satz dazu sucht die App aus.
+/// Was Slimely im Training sagen will. Den Satz dazu sucht die App aus.
 public enum CoachCue: Equatable, Sendable {
     case zone(PulseZone), push(PulseZone), ease(PulseZone), tooHigh, lost
 }
 
-/// Schreibt ein Training mit und entscheidet, wann sich Watt meldet.
+/// Schreibt ein Training mit und entscheidet, wann sich Slimely meldet.
 public struct Coach: Sendable {
     public let start: Date, top: Int, target: PulseZone?
     public private(set) var zone = PulseZone.rest
@@ -84,7 +84,7 @@ public struct Coach: Sendable {
         lastSample = now; peak = Swift.max(peak, bpm); samples.append((now, bpm))
 
         if current != candidate { candidate = current; since = now }
-        // Erst nach zehn Sekunden gilt eine Zone, sonst ruft Watt bei jedem Zucken
+        // Erst nach zehn Sekunden gilt eine Zone, sonst ruft Slimely bei jedem Zucken
         if candidate != zone, now.timeIntervalSince(since) >= 10 { zone = candidate }
 
         if bpm > top, now.timeIntervalSince(lastWarning) >= 60 { lastWarning = now; lastSpoken = now; return .tooHigh }
