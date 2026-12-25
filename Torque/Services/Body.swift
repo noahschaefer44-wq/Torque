@@ -213,7 +213,8 @@ import TorqueCore
             let day = cal.date(byAdding: .day, value: -i, to: start) ?? start
             var d = BodyDay(day: DayKey.of(day)), t = day.addingTimeInterval(-2100), parts: [SleepPart] = []
             for (stage, minutes) in [(SleepStage.light, 24), (.deep, 52), (.light, 41), (.rem, 19), (.awake, 6), (.light, 55), (.deep, 33), (.light, 38), (.rem, 34), (.light, 30)] {
-                let end = t.addingTimeInterval(Double(minutes + (i * 7) % 11 + (i == 0 ? -4 : 6)) * 60)
+                let extra: Int = (i * 7) % 11 + (i == 0 ? -4 : 6)
+                let end = t.addingTimeInterval(Double(minutes + extra) * 60)
                 parts.append(SleepPart(start: t, end: end, stage: stage)); t = end
             }
             d.night = Night(parts: parts); d.resting = i == 0 ? 63 : 56 + Double((i * 5) % 4); d.hrv = i == 0 ? 41 : 47 + Double((i * 7) % 9)
@@ -221,6 +222,12 @@ import TorqueCore
             return d
         }
         saved.vo2 = 46.2
-        pulse = (0..<96).map { (start.addingTimeInterval(Double($0) * 600), 58 + ($0 > 42 ? 14 : 0) + ($0 * 13) % 9 + ((60...64).contains($0) ? 55 : 0)) }
+        pulse = []
+        for i in 0..<96 {
+            var bpm = 58 + (i * 13) % 9
+            if i > 42 { bpm += 14 }
+            if i >= 60, i <= 64 { bpm += 55 }
+            pulse.append((at: start.addingTimeInterval(Double(i) * 600), bpm: bpm))
+        }
     }
 }
