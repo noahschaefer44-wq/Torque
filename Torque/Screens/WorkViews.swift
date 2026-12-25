@@ -66,7 +66,7 @@ struct WorkBadge: View {
                     SignalWave(height: 14).frame(width: 60)
                     Text(c.step ?? "Slimely arbeitet").font(.small).foregroundStyle(Ink.primary).lineLimit(1)
                     if let s = c.workSince { Elapsed(since: s) }
-                }.padding(.horizontal, 16).frame(minHeight: 44).glassEffect(Design.calm ? .regular : .regular.tint(.black.opacity(0.55)), in: .capsule)
+                }.padding(.horizontal, 16).frame(minHeight: 44).glassEffect(AppDesign.calm ? .regular : .regular.tint(.black.opacity(0.55)), in: .capsule)
             }.buttonStyle(PressStyle()).padding(.horizontal, 20).transition(.move(edge: .top).combined(with: .opacity)).accessibilityLabel("Slimely arbeitet. Zum Gespräch")
         }
     }

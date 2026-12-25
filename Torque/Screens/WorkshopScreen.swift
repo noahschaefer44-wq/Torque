@@ -95,7 +95,7 @@ struct MakeStage: View {
             .navigationTitle(area.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
-        .toggleStyle(.flip).modifier(Notices()).preferredColorScheme(Design.calm ? nil : .dark).tint(c.accent)
+        .toggleStyle(.flip).modifier(Notices()).preferredColorScheme(AppDesign.calm ? nil : .dark).tint(c.accent)
     }
 }
 
@@ -369,7 +369,7 @@ private struct FillSheet: View {
             }
             .navigationTitle(shop.filling?.name ?? "Vorlage").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { shop.stop(); shop.filling = nil; dismiss() } } }
-        }.preferredColorScheme(Design.calm ? nil : .dark)
+        }.preferredColorScheme(AppDesign.calm ? nil : .dark)
     }
     private func binding(_ id: String) -> Binding<String> { Binding(get: { shop.filling?.values[id] ?? "" }, set: { shop.filling?.values[id] = $0 }) }
 }
@@ -442,7 +442,7 @@ private struct SkillPreview: View {
                 Text(item.instructions ?? "").font(.ui(15)).lineSpacing(3).foregroundStyle(Ink.secondary).textSelection(.enabled).padding(14).frame(maxWidth: .infinity, alignment: .leading).background { Plate(cut: 8).fill(Ink.primary.opacity(0.05)) }
             }.fixedSize(horizontal: false, vertical: true).padding(24).padding(.top, 10)
         }
-        .presentationDragIndicator(.visible).presentationBackground(Ink.sheet).preferredColorScheme(Design.calm ? nil : .dark)
+        .presentationDragIndicator(.visible).presentationBackground(Ink.sheet).preferredColorScheme(AppDesign.calm ? nil : .dark)
         .confirmationDialog("Trotz der Warnungen einbauen?", isPresented: $sure, titleVisibility: .visible) { Button("Einbauen", role: .destructive) { install() }; Button("Lieber nicht", role: .cancel) {} }
     }
     private func install() {
@@ -470,7 +470,7 @@ private struct DraftSheet: View {
                 }
             }.padding(24).padding(.top, 10)
         }
-        .scrollDismissesKeyboard(.interactively).presentationDragIndicator(.visible).presentationBackground(Ink.sheet).preferredColorScheme(Design.calm ? nil : .dark)
+        .scrollDismissesKeyboard(.interactively).presentationDragIndicator(.visible).presentationBackground(Ink.sheet).preferredColorScheme(AppDesign.calm ? nil : .dark)
         .onAppear { if let d = SkillMaker.shared.draft { draft = d } }
     }
 }

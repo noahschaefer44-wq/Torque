@@ -40,7 +40,7 @@ struct MeetScreen: View {
                 }
             }.padding(24)
         }
-        .background(Ink.ground).animation(.torque, value: question).animation(.torque, value: typing).preferredColorScheme(Design.calm ? nil : .dark)
+        .background(Ink.ground).animation(.torque, value: question).animation(.torque, value: typing).preferredColorScheme(AppDesign.calm ? nil : .dark)
         .onDisappear { Task { await c.writeDossier() }; if !UserDefaults.standard.bool(forKey: "toured") { UserDefaults.standard.set(true, forKey: "toured"); withAnimation(.torque) { c.touring = true } } }
         .onAppear { question = c.meet.next(); if question == nil { more() } }
     }

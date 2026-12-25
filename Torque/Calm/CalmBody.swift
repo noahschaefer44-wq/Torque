@@ -62,7 +62,7 @@ struct CalmBody: View {
 private struct NightLanes: View {
     var night: Night
     private static let lanes: [SleepStage] = [.awake, .rem, .light, .deep]
-    private static func color(_ s: SleepStage) -> Color { switch s { case .awake: Color(hex: 0xE07A3C); case .rem: Color(hex: 0x7DB4F2); case .light: Color(hex: 0x3F74DB); case .deep: Design.pair(0x1C3A85, 0x5570C4) } }
+    private static func color(_ s: SleepStage) -> Color { switch s { case .awake: Color(hex: 0xE07A3C); case .rem: Color(hex: 0x7DB4F2); case .light: Color(hex: 0x3F74DB); case .deep: AppDesign.pair(0x1C3A85, 0x5570C4) } }
     private func span(_ s: SleepStage) -> String { let m = Int((night.hours(s) * 60).rounded()); return m < 60 ? "\(s.name), \(m) Min." : "\(s.name), \(m / 60):\(String(format: "%02d", m % 60))" }
     var body: some View {
         let all = max(1, night.end.timeIntervalSince(night.start))

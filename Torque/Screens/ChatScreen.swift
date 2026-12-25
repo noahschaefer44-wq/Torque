@@ -39,7 +39,7 @@ struct ChatScreen: View {
     private var empty: some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
-            if c.rig.watt, !Design.calm { WattFigure(pose: c.state == .listening ? .listen : .idle).frame(height: 230).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 6) }
+            if c.rig.watt, !AppDesign.calm { WattFigure(pose: c.state == .listening ? .listen : .idle).frame(height: 230).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 6) }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(starters, id: \.self) { s in
                     Button { c.submit(s) } label: { HStack { Text(s).font(.ui(17)).foregroundStyle(Ink.primary).multilineTextAlignment(.leading); Spacer(); Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(c.accent) }.frame(minHeight: 50).contentShape(Rectangle()) }.buttonStyle(PressStyle())
@@ -328,7 +328,7 @@ struct HistorySheet: View {
             .searchable(text: $query, prompt: "In allen Gesprächen suchen")
             .navigationTitle("Gespräche").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
-        }.preferredColorScheme(Design.calm ? nil : .dark)
+        }.preferredColorScheme(AppDesign.calm ? nil : .dark)
     }
     private func row(_ chat: Chat, _ note: String) -> some View {
         Button { c.openChat(chat); dismiss() } label: {

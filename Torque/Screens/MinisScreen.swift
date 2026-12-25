@@ -103,7 +103,7 @@ struct MiniStage: View {
         .onAppear { minis.touch(id) }
         .onChange(of: mini?.shown) { errors = [] }
         .onDisappear { minis.flush(id); if minis.building { minis.stop() } }
-        .modifier(Notices()).preferredColorScheme(Design.calm ? nil : .dark)
+        .modifier(Notices()).preferredColorScheme(AppDesign.calm ? nil : .dark)
         .confirmationDialog("Dieses Mini mit allem, was darin gespeichert ist, löschen?", isPresented: $sure, titleVisibility: .visible) { Button("Löschen", role: .destructive) { dismiss(); minis.delete(id) } }
         .alert("Name", isPresented: $naming) { TextField("Name", text: $name); Button("Sichern") { minis.rename(id, name) }; Button("Abbrechen", role: .cancel) {} }
     }

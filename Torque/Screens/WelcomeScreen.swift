@@ -27,7 +27,7 @@ struct WelcomeScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                if !Design.calm { CoreSlot(module: .home, fill: 0.46) }
+                if !AppDesign.calm { CoreSlot(module: .home, fill: 0.46) }
                 WattFigure(pose: pose).frame(maxWidth: .infinity, alignment: .center).padding(.top, 26)
             }
             .frame(maxWidth: .infinity).frame(maxHeight: field != nil ? 190 : pinned == nil ? 330 : 236)
@@ -315,7 +315,7 @@ struct FieldLook: ViewModifier {
     var plain = true
     func body(content: Content) -> some View {
         Group { if plain { content.font(.ui(18)) } else { content } }.foregroundStyle(Ink.primary).padding(.horizontal, 16).frame(minHeight: 54)
-            .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Design.calm ? Ink.field : Color.black.opacity(0.5)); RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? accent : Ink.line, lineWidth: on ? 1.5 : 1) }
+            .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(AppDesign.calm ? Ink.field : Color.black.opacity(0.5)); RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? accent : Ink.line, lineWidth: on ? 1.5 : 1) }
             .animation(.quick, value: on)
     }
 }

@@ -175,7 +175,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     }
     var accent: Color { calm ? (state == .alert || deep == .offline ? Ink.warn : Tint.blue) : palette.accent(for: state) }
     /// Ruhiges Design oder das alte mit dem Kern
-    var calm = Design.calm { didSet { Design.calm = calm; UserDefaults.standard.set(calm, forKey: "look.calm"); page = .home; deep = nil; applyTheme() } }
+    var calm = AppDesign.calm { didSet { AppDesign.calm = calm; UserDefaults.standard.set(calm, forKey: "look.calm"); page = .home; deep = nil; applyTheme() } }
     var tab = CalmTab.today
     /// Ausgeblendete Bereiche. Alles davon liegt weiter da und lässt sich in den Einstellungen zurückholen.
     var hidden = Set(UserDefaults.standard.stringArray(forKey: "calm.hidden") ?? ["documents", "memory", "cards", "recorder", "terminal", "make", "focus", "mail"]) { didSet { UserDefaults.standard.set(Array(hidden), forKey: "calm.hidden") } }

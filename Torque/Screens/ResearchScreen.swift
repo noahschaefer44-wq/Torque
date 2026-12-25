@@ -108,7 +108,7 @@ private struct ReportSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
         }
-        .modifier(Notices()).preferredColorScheme(Design.calm ? nil : .dark).quickLookPreview($shown)
+        .modifier(Notices()).preferredColorScheme(AppDesign.calm ? nil : .dark).quickLookPreview($shown)
     }
     private func claim(_ k: ResearchClaim, _ r: ResearchReport) -> some View {
         let on = unfolded.contains(k.id)

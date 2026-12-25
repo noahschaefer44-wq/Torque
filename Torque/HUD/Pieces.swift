@@ -7,7 +7,7 @@ struct CoreSlot: View {
     var fill: CGFloat = 0.42      // Radius im Verhältnis zur kürzeren Seite
     var body: some View {
         // Im ruhigen Design gibt es keinen Kern, dort sitzt Slimely
-        if Design.calm {
+        if AppDesign.calm {
             SlimeView(mood: c.state == .alert ? .sulky : .calm, level: { c.speaker.level }, talking: c.state == .speaking).padding(4)
         } else { gauge }
     }

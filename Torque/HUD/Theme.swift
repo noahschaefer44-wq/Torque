@@ -69,7 +69,7 @@ enum Store {
 }
 
 /// Welches Design gerade gilt. „Ruhig“ folgt Hell und Dunkel von iOS, „Kern“ ist immer dunkel.
-enum Design {
+enum AppDesign {
     nonisolated(unsafe) static var calm = UserDefaults.standard.object(forKey: "look.calm") == nil || UserDefaults.standard.bool(forKey: "look.calm")
     static func pair(_ light: UInt32, _ dark: UInt32, _ a: CGFloat = 1, _ b: CGFloat = 1) -> Color {
         Color(uiColor: UIColor { t in
@@ -80,19 +80,19 @@ enum Design {
 }
 enum Ink {
     private static let amberWhite = Color(red: 0.965, green: 0.95, blue: 0.925)
-    private static let calmPrimary = Design.pair(0x1B1B1D, 0xF2F2F4), calmSecondary = Design.pair(0x66666C, 0xA2A2A9), calmMuted = Design.pair(0x707076, 0x96969D), calmLine = Design.pair(0xE4E4E7, 0x2A2A2D)
-    private static let calmPlate = Design.pair(0xF2F2F5, 0x1C1C1F), calmField = Design.pair(0xE8E8EC, 0x2C2C30), calmOn = Design.pair(0xFFFFFF, 0x121214), calmWarn = Design.pair(0xB3372B, 0xFF8D78), calmGround = Design.pair(0xFFFFFF, 0x000000)
-    static var primary: Color { Design.calm ? calmPrimary : amberWhite }
-    static var secondary: Color { Design.calm ? calmSecondary : amberWhite.opacity(0.68) }
-    static var muted: Color { Design.calm ? calmMuted : amberWhite.opacity(0.54) }
-    static var line: Color { Design.calm ? calmLine : Color.white.opacity(0.10) }
-    static var plate: Color { Design.calm ? calmPlate : Color(red: 0.075, green: 0.063, blue: 0.05).opacity(0.94) }
-    static var field: Color { Design.calm ? calmField : Color.white.opacity(0.07) }
-    static var onLight: Color { Design.calm ? calmOn : Color(red: 0.07, green: 0.047, blue: 0.02) }
-    static var warn: Color { Design.calm ? calmWarn : Color(red: 1, green: 0.55, blue: 0.42) }
+    private static let calmPrimary = AppDesign.pair(0x1B1B1D, 0xF2F2F4), calmSecondary = AppDesign.pair(0x66666C, 0xA2A2A9), calmMuted = AppDesign.pair(0x707076, 0x96969D), calmLine = AppDesign.pair(0xE4E4E7, 0x2A2A2D)
+    private static let calmPlate = AppDesign.pair(0xF2F2F5, 0x1C1C1F), calmField = AppDesign.pair(0xE8E8EC, 0x2C2C30), calmOn = AppDesign.pair(0xFFFFFF, 0x121214), calmWarn = AppDesign.pair(0xB3372B, 0xFF8D78), calmGround = AppDesign.pair(0xFFFFFF, 0x000000)
+    static var primary: Color { AppDesign.calm ? calmPrimary : amberWhite }
+    static var secondary: Color { AppDesign.calm ? calmSecondary : amberWhite.opacity(0.68) }
+    static var muted: Color { AppDesign.calm ? calmMuted : amberWhite.opacity(0.54) }
+    static var line: Color { AppDesign.calm ? calmLine : Color.white.opacity(0.10) }
+    static var plate: Color { AppDesign.calm ? calmPlate : Color(red: 0.075, green: 0.063, blue: 0.05).opacity(0.94) }
+    static var field: Color { AppDesign.calm ? calmField : Color.white.opacity(0.07) }
+    static var onLight: Color { AppDesign.calm ? calmOn : Color(red: 0.07, green: 0.047, blue: 0.02) }
+    static var warn: Color { AppDesign.calm ? calmWarn : Color(red: 1, green: 0.55, blue: 0.42) }
     /// Grund der ganzen Seite und der Fenster davor
-    static var ground: Color { Design.calm ? calmGround : .black }
-    static var sheet: Color { Design.calm ? calmGround : Color(red: 0.05, green: 0.043, blue: 0.035) }
+    static var ground: Color { AppDesign.calm ? calmGround : .black }
+    static var sheet: Color { AppDesign.calm ? calmGround : Color(red: 0.05, green: 0.043, blue: 0.035) }
 }
 
 /// Saira für alles, breit gestellt für Titel und Zahlen. Departure Mono nur für Linux und Code.
@@ -114,7 +114,7 @@ enum Face {
 extension Font {
     /// Folgt der in iOS eingestellten Textgröße, bis zu einer Grenze, die das Layout noch trägt.
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { Face.saira(scaled(size), weight, width: 100) }
-    static func wide(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font { Face.saira(scaled(size), weight, width: Design.calm ? 100 : size >= 20 ? 125 : 112) }
+    static func wide(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font { Face.saira(scaled(size), weight, width: AppDesign.calm ? 100 : size >= 20 ? 125 : 112) }
     static func pixel(_ size: CGFloat) -> Font { .custom("DepartureMono-Regular", fixedSize: scaled(size)) }
     static var read: Font { ui(17) }
     static var small: Font { ui(15) }

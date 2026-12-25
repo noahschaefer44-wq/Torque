@@ -334,7 +334,7 @@ struct TrainingStart: View {
                 Toggle("Slimely sagt Zonen an und treibt dich", isOn: $trainer.talks).font(.read).foregroundStyle(Ink.primary).toggleStyle(.flip)
                 ActionButton(title: "Los", filled: true) { c.trainer.start(sport, target: PulseZone(rawValue: target).flatMap { $0 == .rest ? nil : $0 }, top: c.body.top); dismiss() }
             }.padding(24)
-        }.background(Color(red: 0.035, green: 0.03, blue: 0.024)).preferredColorScheme(Design.calm ? nil : .dark)
+        }.background(Color(red: 0.035, green: 0.03, blue: 0.024)).preferredColorScheme(AppDesign.calm ? nil : .dark)
     }
     private var goal: String {
         guard let z = PulseZone(rawValue: target), z != .rest else { return "Ohne Zielzone. Slimely sagt nur an, wo du bist." }
@@ -410,7 +410,7 @@ struct TrainingSheet: View {
                 ActionButton(title: "Löschen", icon: "trash") { asking = true }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
         }
-        .background(Color(red: 0.035, green: 0.03, blue: 0.024)).preferredColorScheme(Design.calm ? nil : .dark)
+        .background(Color(red: 0.035, green: 0.03, blue: 0.024)).preferredColorScheme(AppDesign.calm ? nil : .dark)
         .confirmationDialog("Dieses Training in Timely löschen?", isPresented: $asking, titleVisibility: .visible) { Button("Löschen", role: .destructive) { c.trainer.delete(training.id); dismiss() } }
     }
 }
@@ -452,7 +452,7 @@ struct BodySetup: View {
             .navigationTitle("Geräte und Quellen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
-        .toggleStyle(.flip).foregroundStyle(Ink.primary).preferredColorScheme(Design.calm ? nil : .dark)
+        .toggleStyle(.flip).foregroundStyle(Ink.primary).preferredColorScheme(AppDesign.calm ? nil : .dark)
         .onAppear { client = c.mail.clientID }
         .confirmationDialog("Alle gelesenen Werte in Timely löschen? In Apple Health und bei Google bleiben sie.", isPresented: $erasing, titleVisibility: .visible) { Button("Löschen", role: .destructive) { log.erase() } }
     }

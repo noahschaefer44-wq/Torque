@@ -73,7 +73,7 @@ struct ConsoleScreen: View {
         Button { c.open(m) } label: {
             VStack(alignment: .leading, spacing: 2) { Text(m.title).font(.wide(17)).foregroundStyle(Ink.primary); Text(note).font(.small).foregroundStyle(Ink.secondary).lineLimit(1) }
                 .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading).padding(.horizontal, 14)
-                .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Design.calm ? Ink.field : .black.opacity(0.42)); RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LinearGradient(colors: Design.calm ? [.clear, .clear] : [.black, Ink.primary.opacity(0.14)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+                .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(AppDesign.calm ? Ink.field : .black.opacity(0.42)); RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LinearGradient(colors: AppDesign.calm ? [.clear, .clear] : [.black, Ink.primary.opacity(0.14)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
                 .contentShape(Rectangle())
         }.buttonStyle(PressStyle())
     }
@@ -93,11 +93,11 @@ struct ConsoleSheet: View {
                     ScrollView { VStack(alignment: .leading, spacing: 14) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(16) }.scrollDismissesKeyboard(.interactively)
                 }
             }
-            .background(Design.calm ? Ink.ground : Color(red: 0.035, green: 0.03, blue: 0.024))
+            .background(AppDesign.calm ? Ink.ground : Color(red: 0.035, green: 0.03, blue: 0.024))
             .navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
-        .toggleStyle(.flip).modifier(Notices()).preferredColorScheme(Design.calm ? nil : .dark)
+        .toggleStyle(.flip).modifier(Notices()).preferredColorScheme(AppDesign.calm ? nil : .dark)
     }
     private func percent(_ v: Double) -> String { v < 0.01 ? "Aus" : "\(Int((v * 100).rounded())) %" }
 
@@ -207,7 +207,7 @@ struct ConsoleSheet: View {
         case .account:
             Panel { AccountRows() }
         case .device:
-            if Design.calm { Panel(title: "App-Symbol") { IconShelf() } }
+            if AppDesign.calm { Panel(title: "App-Symbol") { IconShelf() } }
             Gauges(v: c.system.vitals)
             Text("Wetterdaten: Open-Meteo.com").font(.small).foregroundStyle(Ink.muted).padding(.top, 12)
         }

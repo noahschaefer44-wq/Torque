@@ -49,7 +49,7 @@ struct KernRoot: View {
         .fullScreenCover(isPresented: Binding(get: { c.meeting }, set: { c.meeting = $0 })) { MeetScreen().environment(c).environment(\.accent, c.accent) }
         .environment(\.accent, c.accent)
         .tint(c.accent)
-        .preferredColorScheme(Design.calm ? nil : .dark)
+        .preferredColorScheme(AppDesign.calm ? nil : .dark)
         .onChange(of: calm, initial: true) { c.driver.reduceMotion = calm }
         .onChange(of: phase) { _, new in
             if new == .active { Task { await c.becameActive() } } else if new == .background { c.becameInactive() }
@@ -211,7 +211,7 @@ struct ModuleHeader: View {
                     Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.primary).frame(width: 46, height: 46).glassEffect(.regular.interactive(), in: .circle)
                 }.accessibilityLabel("Schließen")
             }.padding(.horizontal, 24).padding(.top, 10)
-            if Design.calm { Color.clear.frame(height: 14) } else { CoreSlot(module: module, fill: 0.44).frame(height: core).frame(maxWidth: .infinity) }
+            if AppDesign.calm { Color.clear.frame(height: 14) } else { CoreSlot(module: module, fill: 0.44).frame(height: core).frame(maxWidth: .infinity) }
         }
     }
 }
@@ -296,7 +296,7 @@ struct Notices: ViewModifier {
             if let n = c.notice {
                 HStack(spacing: 12) { Lamp(on: true, color: c.state == .alert ? Ink.warn : nil); Text(n).font(.small).foregroundStyle(Ink.primary).multilineTextAlignment(.leading) }
                     .padding(.horizontal, 16).padding(.vertical, 12)
-                    .glassEffect(Design.calm ? .regular : .regular.tint(.black.opacity(0.55)), in: .rect(cornerRadius: 18))
+                    .glassEffect(AppDesign.calm ? .regular : .regular.tint(.black.opacity(0.55)), in: .rect(cornerRadius: 18))
                     .padding(.horizontal, 20)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .onTapGesture { withAnimation(.quick) { c.notice = nil } }

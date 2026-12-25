@@ -42,6 +42,7 @@ public struct PlanItem: Codable, Hashable, Identifiable, Sendable {
 /// Ein Vorkommen an einem bestimmten Tag.
 public struct PlanHit: Identifiable, Hashable, Sendable {
     public var item: PlanItem, day: String, start: Date, end: Date
+    public init(item: PlanItem, day: String, start: Date, end: Date) { self.item = item; self.day = day; self.start = start; self.end = end }
     public var id: String { "plan.\(item.id.uuidString).\(day)" }
     public var isDone: Bool { item.done.contains(day) }
     /// Kennung wieder zerlegen

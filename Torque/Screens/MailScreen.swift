@@ -165,7 +165,7 @@ struct FindRow: View {
             VStack(alignment: .leading, spacing: 1) { Text(head).font(.ui(17, .medium)).foregroundStyle(Ink.primary).lineLimit(1); Text(note).font(.small).foregroundStyle(Ink.secondary).lineLimit(1) }
             Spacer(minLength: 6)
             if let label { Button(done ? "Fertig" : label, action: act).font(.ui(16, .semibold)).foregroundStyle(done ? Ink.muted : c.accent).frame(minHeight: 44).disabled(done) }
-        }.padding(.horizontal, 14).frame(minHeight: 60).background(Design.calm ? Ink.plate : .black.opacity(0.4), in: .rect(cornerRadius: 16))
+        }.padding(.horizontal, 14).frame(minHeight: 60).background(AppDesign.calm ? Ink.plate : .black.opacity(0.4), in: .rect(cornerRadius: 16))
     }
     private var icon: String { switch find.kind { case .appointment: "calendar"; case .deadline: "flag"; case .parcel: "shippingbox"; case .invoice: "eurosign"; case .subscription: "arrow.triangle.2.circlepath"; case .code: "key" } }
     private var when: String? {

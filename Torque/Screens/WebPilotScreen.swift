@@ -170,7 +170,7 @@ private struct StepLog: View {
                     }.padding(.vertical, 9)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
-        }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet).preferredColorScheme(Design.calm ? nil : .dark)
+        }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet).preferredColorScheme(AppDesign.calm ? nil : .dark)
     }
 }
 

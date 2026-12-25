@@ -92,7 +92,7 @@ private struct RewardWay: View {
             let w = Double(g.size.width), spots = (0..<max(1, total)).map { Self.spot($0, total, w) }
             Canvas { ctx, _ in
                 let walked = spots.prefix(max(1, done)).map { InkPoint($0.x, $0.y) }
-                if done > 1 { let trail = InkEngine.stroke(walked, width: 21, seed: 3); ctx.fill(Path { p in p.addLines(trail.map { CGPoint(x: $0.x, y: $0.y) }); p.closeSubpath() }, with: .color(Design.pair(0xCFDDFB, 0x1D2C52))) }
+                if done > 1 { let trail = InkEngine.stroke(walked, width: 21, seed: 3); ctx.fill(Path { p in p.addLines(trail.map { CGPoint(x: $0.x, y: $0.y) }); p.closeSubpath() }, with: .color(AppDesign.pair(0xCFDDFB, 0x1D2C52))) }
                 for (i, s) in spots.enumerated() where i >= done { ctx.fill(Path(ellipseIn: CGRect(x: s.x - 3.5, y: s.y - 3.5, width: 7, height: 7)), with: .color(Ink.muted.opacity(0.55))) }
             }
             ForEach(0..<max(0, done - 1), id: \.self) { i in PenMark(kind: .cross, color: Tint.blue, seed: i * 5 + 1).frame(width: 17, height: 17).position(spots[i]) }

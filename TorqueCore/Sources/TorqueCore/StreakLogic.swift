@@ -29,7 +29,9 @@ public struct StreakPlus: Codable, Hashable, Sendable {
 }
 
 /// Für die Rechnung: ein Tag, ein Streak.
-public struct StreakDay: Sendable { public var planned: Bool, done: Bool, joker: Bool; public var kept: Bool { done || joker } }
+public struct StreakDay: Sendable { public var planned: Bool, done: Bool, joker: Bool
+    public init(planned: Bool, done: Bool, joker: Bool) { self.planned = planned; self.done = done; self.joker = joker }
+    public var kept: Bool { done || joker } }
 
 public struct Reward: Codable, Hashable, Sendable {
     public var name: String, days: Int, picture: String
