@@ -252,7 +252,7 @@ func withLimit<T: Sendable>(seconds: Double, _ work: @escaping @MainActor @Senda
         }
         if needs.contains(.habits) {
             data.append("Serien: " + list(c.habits.habits.map { "\($0.title) \(c.habits.streak($0, now: now)) in Folge" }))
-            if let h = c.links.health { data.append("Heute \(h.steps) Schritte") }
+            if !c.brain.shareWithCloud, let h = c.links.health { data.append("Heute \(h.steps) Schritte") }
         }
         if needs.contains(.memory) {
             let known = await c.recall(o.task, limit: 6)

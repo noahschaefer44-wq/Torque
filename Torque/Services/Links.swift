@@ -74,10 +74,11 @@ enum LinkError: LocalizedError {
         }
         guard HKHealthStore.isHealthDataAvailable() else { healthProblem = "Apple Health gibt es auf diesem Gerät nicht."; return }
         do {
-            let types: Set<HKObjectType> = [HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned), HKCategoryType(.sleepAnalysis), HKObjectType.workoutType()]
+            let types = BodyLog.appleTypes
             try await healthStore.requestAuthorization(toShare: [], read: types)
             UserDefaults.standard.set(true, forKey: "links.health")
             await readHealth()
+            UserDefaults.standard.set(true, forKey: "body.apple")
         } catch {
             healthProblem = error.localizedDescription.localizedCaseInsensitiveContains("entitlement")
                 ? "Die Signatur dieser Installation erlaubt kein Apple Health. Dafür braucht das Zertifikat die Berechtigung HealthKit."

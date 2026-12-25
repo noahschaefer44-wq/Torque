@@ -157,6 +157,7 @@ struct DeepView: View {
             case .recorder: RecorderScreen()
             case .cards: CardsScreen()
             case .make: MakeScreen()
+            case .body: BodyScreen()
             default: ConsoleScreen()
             } }
         }

@@ -5,7 +5,7 @@ import TorqueCore
 /// Vier Seiten zum Wischen, alles andere liegt eine Ebene tiefer.
 enum Module: String, CaseIterable, Identifiable {
     case home, day, chat, terminal
-    case mail, journal, memory, focus, documents, habits, offline, system, voice, orders, radio, recorder, cards, make
+    case mail, journal, memory, focus, documents, habits, offline, system, voice, orders, radio, recorder, cards, make, body
     static let pages: [Module] = [.home, .day, .chat, .terminal]
     var id: String { rawValue }
     var isPage: Bool { Self.pages.contains(self) }
@@ -14,7 +14,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .home: "Torque"; case .day: "Tag"; case .chat: "Chat"; case .terminal: "Linux"
         case .mail: "Post"; case .journal: "Tagebuch"; case .memory: "Gedächtnis"; case .focus: "Fokus"
         case .documents: "Dokumente"; case .habits: "Serien"; case .offline: "Notfall"; case .system: "Pult"; case .voice: "Gespräch"
-        case .orders: "Von selbst"; case .radio: "Radio Watt"; case .recorder: "Aufnahme"; case .cards: "Lernkarten"; case .make: "Machen"
+        case .orders: "Von selbst"; case .radio: "Radio Watt"; case .recorder: "Aufnahme"; case .cards: "Lernkarten"; case .make: "Machen"; case .body: "Körper"
         }
     }
 }
@@ -42,6 +42,9 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
     let documents = Documents()
     let habits = Habits()
     let links = Links()
+    let band = PulseBand()
+    let body = BodyLog()
+    let trainer = Trainer()
     let kit = OfflineKit()
     let nudges = Nudges()
     let packs: Packs
@@ -139,6 +142,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         page = Module(rawValue: rig.startPage).flatMap { $0.isPage ? $0 : nil } ?? .home
         nudges.text = { Watt.nudge(kind: $0, subject: $1, bite: $2) }
         applyRig(); wireTalk()
+        band.onPulse = { [weak self] bpm in self?.driver.beat = Float(bpm ?? 0); self?.trainer.take(bpm) }
         recorder.say = { [weak self] in self?.say($0) }
         brain.room.onStop = { [weak self] in self?.stopAll() }
         relay.deliver = { [weak self] in self?.receive($1, for: $0) }
@@ -236,6 +240,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         }
         if m == .habits { habits.save(Habit(title: "Klettern", symbol: "figure.climbing", kind: .training, weekdays: [1, 3, 5])) }
         if m == .mail { mail.preview() }
+        if m == .body { body.preview(); band.preview(UserDefaults.standard.bool(forKey: "sport") ? 158 : 64); if UserDefaults.standard.bool(forKey: "sport") { trainer.preview() } }
         if m == .memory { _ = memory.merge([("Klettern", ["Jonas", "Dienstag"]), ("Jonas", ["Halle"]), ("Halle", []), ("Dienstag", []), ("Ausbildung", ["Prüfung", "Berichtsheft"]), ("Prüfung", ["Lernen"]), ("Berichtsheft", []), ("Lernen", ["Dienstag"])].map { MemoryDraft(title: $0.0, kind: .topic, text: "Beispiel", links: $0.1) }, source: "Beispiel") }
         if m == .focus { focusEnd = Date().addingTimeInterval(1080); deep = .focus; applyTheme() } else { open(m) }
         if let page = UserDefaults.standard.string(forKey: "sheet") { sheet = page }
@@ -256,6 +261,8 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         if morning != nil { await planMornings() }
         if mail.signedIn { try? await mail.refresh() }
         await links.refresh(); habits.count(links.recentWorkouts)
+        band.wake()
+        await body.refresh(force: false)
         feedRing()
         await replan()
         await Autopilot.shared.opened()
@@ -274,16 +281,18 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         await nudges.watch(habits: habits.habits, bite: persona.bite)
         await Island.update(events: agenda.events)
         await cards.remind(events: agenda.events, bite: persona.bite)
+        await body.planBed(events: agenda.events, bite: persona.bite)
         await Autopilot.shared.replan()
     }
 
     func becameActive() async {
-        applyTheme(); startMotion(); linux.resume(); relay.keepWatch()
+        applyTheme(); startMotion(); linux.resume(); relay.keepWatch(); band.wake()
         guard booted, welcomed else { return }
         if agenda.access { await agenda.refresh(); feedRing() }
         if morning != nil { await planMornings() }
         await system.refreshWeather()
         await links.refresh(); habits.count(links.recentWorkouts)
+        await body.refresh(force: false)
         await replan()
         await Autopilot.shared.opened()
     }
@@ -292,6 +301,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         unlocked = false; Rounds.plan(); NightShift.plan(); relay.rest()
         Store.save("place", Place(page: page.rawValue, deep: deep?.rawValue, chat: chat.messages.isEmpty ? nil : chat.id, date: Date()))
         motion.stopDeviceMotionUpdates(); linux.pause()
+        if !trainer.isRunning { band.rest() }
         // Aufnahme sichern statt verlieren
         if recording { finishJournal() } else if state == .listening { listener.cancel(); state = .idle }
     }
@@ -315,6 +325,7 @@ struct Place: Codable { var page: String; var deep: String?; var chat: UUID?; va
         case .mail where mail.signedIn: Task { await refreshMail() }
         case .day: Task { if agenda.access { await agenda.refresh(); feedRing() }; await links.refresh() }
         case .habits: Task { await links.refresh() }
+        case .body: Task { await body.refresh(force: false) }
         default: break
         }
     }

@@ -5,7 +5,7 @@ import WidgetKit
 @main struct TorqueWidgets: WidgetBundle {
     var body: some Widget {
         NextWidget(); RingWidget(); WattWidget(); StreakWidget(); AgendaWidget(); KeysWidget()
-        NextEventActivity()
+        NextEventActivity(); PulseIsland()
     }
 }
 

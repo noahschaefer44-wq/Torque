@@ -30,8 +30,8 @@ import UIKit
 
     // MARK: Anmeldung
 
-    /// Öffnet das Google-Fenster und legt die Tokens im Schlüsselbund ab.
-    static func signIn(client raw: String) async throws -> MailAccount {
+    /// Öffnet das Google-Fenster und fragt nach genau diesen Rechten. Gmail und Google Health benutzen denselben Weg.
+    static func consent(client raw: String, scopes: [String]) async throws -> Tokens {
         try NetGate.shared.check()
         let client = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard client.wholeMatch(of: #/[0-9]+-[A-Za-z0-9]+\.apps\.googleusercontent\.com/#) != nil else { throw MailError.clientID }
@@ -45,7 +45,7 @@ import UIKit
             URLQueryItem(name: "client_id", value: client),
             URLQueryItem(name: "redirect_uri", value: redirect),
             URLQueryItem(name: "response_type", value: "code"),
-            URLQueryItem(name: "scope", value: Self.scope),
+            URLQueryItem(name: "scope", value: scopes.joined(separator: " ")),
             URLQueryItem(name: "code_challenge", value: challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "state", value: state),
@@ -63,11 +63,16 @@ import UIKit
         guard let refresh = grant.refresh_token else { throw MailError.server(0) }
         // Google lässt einzelne Häkchen abwählen.
         let granted = Set((grant.scope ?? "").split(separator: " ").map(String.init))
-        guard granted.contains(Self.scope) else {
+        guard granted.isSuperset(of: scopes) else {
             Self.revoke(refresh)
             throw MailError.scopes
         }
-        let fresh = Tokens(client: client, access: grant.access_token, refresh: refresh, expiry: .now.addingTimeInterval(grant.expires_in))
+        return Tokens(client: client, access: grant.access_token, refresh: refresh, expiry: .now.addingTimeInterval(grant.expires_in))
+    }
+
+    /// Meldet sich bei Google an und legt die Tokens im Schlüsselbund ab.
+    static func signIn(client: String) async throws -> MailAccount {
+        let fresh = try await consent(client: client, scopes: [Self.scope])
         // Erst die Adresse holen, sie benennt das Postfach.
         let probe = GmailBox(account: "")
         probe.tokens = fresh
@@ -133,7 +138,12 @@ import UIKit
         }
     }
 
-    private static func revoke(_ token: String) {
+    static func renew(_ old: Tokens) async throws -> Tokens {
+        let grant = try await token(["grant_type": "refresh_token", "client_id": old.client, "refresh_token": old.refresh])
+        return Tokens(client: old.client, access: grant.access_token, refresh: grant.refresh_token ?? old.refresh, expiry: .now.addingTimeInterval(grant.expires_in))
+    }
+
+    static func revoke(_ token: String) {
         guard NetGate.shared.allowed else { return }
         let request = form("https://oauth2.googleapis.com/revoke", ["token": token]), web = web
         Task { _ = try? await web.data(for: request) }

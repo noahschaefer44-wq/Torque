@@ -62,6 +62,7 @@ jobs:
           shot chatleer 18 -welcomed YES -show chat -empty YES
           for s in profile data look watt packs links; do shot pult_$s 20 -welcomed YES -show system -sheet $s; done
           for s in bite brain access; do shot willkommen_$s 12 -step $s; done
+          shot koerper 22 -welcomed YES -show body; shot koerper_quellen 18 -welcomed YES -show body -setup YES; shot training 18 -welcomed YES -show body -sport YES
           shot linux 30 -welcomed YES -show terminal
           shot gruss 5 -welcomed YES -nick Noah
           protokoll

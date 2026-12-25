@@ -198,7 +198,8 @@ extension Conductor {
         } else { s += "\nKalender: kein Zugriff" }
         let streaks = habits.habits.map { "\($0.title) \(habits.streak($0, now: now)) in Folge" }
         if !streaks.isEmpty { s += "\nSerien: " + streaks.joined(separator: "; ") }
-        if let h = links.health { s += "\nHeute \(h.steps) Schritte" + (h.sleepHours.map { ", Schlaf \($0.formatted(.number.locale(.de).precision(.fractionLength(1)))) Stunden" } ?? "") }
+        // Körperwerte sehen nur KIs auf dem iPhone
+        if !brain.shareWithCloud, let h = links.health { s += "\nHeute \(h.steps) Schritte" + (h.sleepHours.map { ", Schlaf \($0.formatted(.number.locale(.de).precision(.fractionLength(1)))) Stunden" } ?? "") }
         if let b = links.birthdays.first, b.next.timeIntervalSince(now) < 14 * 86_400 { s += "\nGeburtstag: \(b.name) am \(b.next.formatted(.dateTime.locale(.de).day().month(.wide)))" }
         if let w = system.weather { s += "\nWetter \(w.place): \(Int(w.temperature.rounded())) Grad, \(w.text), heute \(Int(w.low.rounded())) bis \(Int(w.high.rounded())), Regen \(w.rainChance) %" }
         if let w = system.weather, !w.days.isEmpty { s += "\n" + Forecast.prompt(w.days, now: now) }

@@ -38,6 +38,8 @@ import simd
     var brightness: Float = 1
     /// Daten fließen in den Kern (Abgleich)
     var flowing = false
+    /// Schläge pro Minute vom Band. 0: Der Kern schlägt nicht.
+    var beat: Float = 0
 
     private var w = (0..<7).map { Spring($0 == 0 ? 1 : 0, speed: 6) }
     private var cx = Spring(0, speed: 7), cy = Spring(0.2, speed: 7), radius = Spring(0.12, speed: 7)
@@ -46,7 +48,7 @@ import simd
     private var tx = Spring(0, speed: 6), ty = Spring(0, speed: 6)
     private var colors = [Theme.bernstein.palette.deep, Theme.bernstein.palette.warm, Theme.bernstein.palette.cold].flatMap { [$0.x, $0.y, $0.z] }.map { Spring($0, speed: 3.2) }
     private var rot = SIMD2<Float>(0, 0), spin = SIMD2<Float>(0, 0), held = false
-    private var kick: Float = 0, grow: Float = 0, growing = false, phase: Float = 0
+    private var kick: Float = 0, grow: Float = 0, growing = false, phase: Float = 0, beatPhase: Float = 0
 
     func pulse(_ strength: Float = 0.35) { if !reduceMotion { kick = min(1.2, max(kick, strength)) } }
     func ignite() { growing = true; if reduceMotion { grow = 1 } }
@@ -96,9 +98,17 @@ import simd
         }
         rot.x = rot.x.truncatingRemainder(dividingBy: 2 * .pi)
         kick *= exp(-dt * 3.2)
+        if beat > 0 { beatPhase = (beatPhase + dt * beat / 60).truncatingRemainder(dividingBy: 1) }
         if growing { grow = min(1, grow + dt / 1.5) }
         phase += dt * calm * Float(look.tempo) * (1 + heat.value * 0.7)
         if phase > 7200 { phase -= 7200 }
+    }
+
+    /// Zwei Töne je Herzschlag: ein kräftiger, kurz darauf ein leiser
+    private var thump: Float {
+        guard beat > 0, !reduceMotion else { return 0 }
+        let t = beatPhase * 60 / beat
+        return 0.34 * exp(-t * 7) + (t > 0.22 ? 0.18 * exp(-(t - 0.22) * 9) : 0)
     }
 
     /// `points` = Pixel je Punkt, `threads` = Zahl der Fäden
@@ -109,7 +119,7 @@ import simd
         let gain = min(1.3, 0.42 * 0.0000868 * (rp * rp) / (px * px) * 900 / Float(threads)) * Float(look.glow) * dim.value
         let now = Calendar.current.dateComponents([.hour, .minute], from: Date())
         let clock = (Float(now.hour ?? 0) + Float(now.minute ?? 0) / 60) / 24
-        let c = colors.map(\.value), lv = min(1.3, level.value + kick * 0.8)
+        let c = colors.map(\.value), lv = min(1.3, level.value + kick * 0.8 + thump)
         return CoreUniforms(
             w0: [w[0].value, w[1].value, w[2].value, w[3].value], w1: [w[4].value, w[5].value, w[6].value, alarm.value],
             live: [phase, lv, grow, heat.value], more: [clock, focusLeft(), Float(look.sparks) * (reduceMotion ? 0 : 1) + kick * 0.6, gain],

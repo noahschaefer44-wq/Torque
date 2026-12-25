@@ -71,7 +71,8 @@ targets:
         NSLocalNetworkUsageDescription: Torque verbindet sich mit deinem eigenen KI-Server im Heimnetz.
         UIAppFonts: [Saira.ttf, DepartureMono.otf]
         NSSupportsLiveActivities: true
-        UIBackgroundModes: [fetch, processing, audio]
+        UIBackgroundModes: [fetch, processing, audio, bluetooth-central]
+        NSBluetoothAlwaysUsageDescription: Torque empfängt deinen Puls live von der Fitbit Air oder einem Brustgurt.
         BGTaskSchedulerPermittedIdentifiers: [app.torque.rounds, app.torque.night]
         CFBundleURLTypes:
           - CFBundleURLName: app.torque.auth
@@ -79,7 +80,7 @@ targets:
         NSFaceIDUsageDescription: Face ID entsperrt Torque, wenn du die Sperre einschaltest.
         NSCameraUsageDescription: Torque scannt Papier zu Dokumenten, wenn du auf Scannen tippst.
         NSContactsUsageDescription: Torque liest Geburtstage aus deinen Kontakten. Sie bleiben auf dem iPhone.
-        NSHealthShareUsageDescription: Torque zeigt Schritte, Schlaf und Trainings und zählt Trainings für deine Serien.
+        NSHealthShareUsageDescription: Torque zeigt Puls, Schlaf, Schritte und Trainings, zählt Trainings für deine Serien und schlägt dir ruhigere Tage vor. Die Werte bleiben auf dem iPhone.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
