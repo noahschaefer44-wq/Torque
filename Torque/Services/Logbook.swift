@@ -31,7 +31,7 @@ import TorqueCore
     }
     private func keep() { if isLoaded { try? LocalFiles.write(pages, to: file) } }
     /// Nach Mitternacht gehört Erzähltes noch zum Vortag.
-    static func today(_ now: Date = Date()) -> Date { Calendar.current.component(.hour, from: now) < 4 ? now.addingTimeInterval(-5 * 3600) : now }
+    nonisolated static func today(_ now: Date = Date()) -> Date { Calendar.current.component(.hour, from: now) < 4 ? now.addingTimeInterval(-5 * 3600) : now }
     func page(_ day: Date) -> Page? { pages[HabitLogic.key(day)] }
 
     // MARK: Reden
