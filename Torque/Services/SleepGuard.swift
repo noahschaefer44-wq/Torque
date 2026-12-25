@@ -125,13 +125,16 @@ import TorqueCore
         guard !busy else { return }
         busy = true; defer { busy = false }
         let d = UserDefaults.standard, old = d.string(forKey: "waker.id").flatMap(UUID.init(uuidString:)), want = next()
-        guard want != d.object(forKey: "waker.at") as? Date else { return }
+        let set = d.object(forKey: "waker.at") as? Date
+        guard want != set else { return }
+        // Was gerade klingelt, stellt nur er selbst ab
+        let pending = set.map { $0 > Date() } ?? false
         if let want {
             guard AlarmManager.shared.authorizationState == .authorized, let id = await ring(at: want) else { return }
-            if let old { try? AlarmManager.shared.cancel(id: old) }
+            if let old, pending { try? AlarmManager.shared.cancel(id: old) }
             d.set(id.uuidString, forKey: "waker.id"); d.set(want, forKey: "waker.at")
         } else if let old {
-            try? AlarmManager.shared.cancel(id: old)
+            if pending { try? AlarmManager.shared.cancel(id: old) }
             d.removeObject(forKey: "waker.id"); d.removeObject(forKey: "waker.at")
         }
     }

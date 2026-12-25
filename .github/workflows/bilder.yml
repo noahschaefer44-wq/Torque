@@ -44,6 +44,7 @@ jobs:
           xcrun simctl status_bar $ID override --time 9:41 --batteryState charged --batteryLevel 100 || true
           xcrun simctl install $ID build/Build/Products/Debug-iphonesimulator/Torque.app
           B=app.torque.assistant
+          for p in location calendar reminders microphone; do xcrun simctl privacy $ID grant $p $B || true; done
           shot() { xcrun simctl terminate $ID $B 2>/dev/null || true; xcrun simctl launch $ID $B "${@:3}" 2>&1 | tail -3 || true; sleep $2; xcrun simctl io $ID screenshot bilder/$1.png >/dev/null 2>&1; }
           T=$PWD
           protokoll() {

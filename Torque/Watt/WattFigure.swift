@@ -55,8 +55,8 @@ struct SlimeStill: View {
         Canvas { g, size in Self.place(&g, size); g.ink(SlimeArt.shapes(mood, color: look.color, inside: inside, gear: look.gear, plain: plain)) }.accessibilityHidden(true)
     }
     static func place(_ g: inout GraphicsContext, _ size: CGSize) {
-        let f = SlimeArt.frame, k = min(size.width / f.width, size.height / f.height)
-        g.translateBy(x: (size.width - f.width * k) / 2 - f.x * k, y: size.height - (f.y + f.height) * k); g.scaleBy(x: k, y: k)
+        let f = SlimeArt.frame, w = Double(size.width), h = Double(size.height), k: Double = min(w / f.width, h / f.height)
+        g.translateBy(x: (w - f.width * k) / 2 - f.x * k, y: h - (f.y + f.height) * k); g.scaleBy(x: k, y: k)
     }
 }
 

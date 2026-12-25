@@ -9,7 +9,13 @@ import TorqueCore
     @ObservationIgnored private var known: [String: Drawn] = [:]
     @ObservationIgnored private var asking: Set<String> = []
     @ObservationIgnored private let file = LocalFiles.folder("Bilder").appending(path: "gezeichnet.json")
-    private init() { if case .value(let v) = LocalFiles.read([String: Drawn].self, at: file) { known = v } }
+    @ObservationIgnored private var isLoaded = false
+    private init() { load(); LocalFiles.whenUnlocked { [weak self] in self?.load() } }
+    private func load() {
+        guard !isLoaded else { return }
+        switch LocalFiles.read([String: Drawn].self, at: file) { case .locked: return; case .missing: break; case .value(let v): known.merge(v) { a, _ in a } }
+        isLoaded = true
+    }
 
     /// Bild für einen Titel, ohne zu warten
     func code(_ title: String) -> (picture: String?, drawing: String?) {
@@ -38,7 +44,7 @@ import TorqueCore
         let ask = PictureBook.prompt(for: title)
         guard let answer = try? await c.brain.completePersonal(system: ask.system, prompt: ask.user, maxTokens: 900) else { return nil }
         let r = PictureBook.read(answer), d = Drawn(name: r.name, code: r.code)
-        known[key] = d; try? LocalFiles.write(known, to: file)
+        known[key] = d; if isLoaded { try? LocalFiles.write(known, to: file) }
         return r.name == nil && r.code == nil ? nil : d
     }
 }

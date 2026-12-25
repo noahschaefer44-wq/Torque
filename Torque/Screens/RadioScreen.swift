@@ -53,7 +53,7 @@ struct RadioScreen: View {
             WattFigure(pose: pose, level: onAir ? { c.speaker.level } : nil).frame(width: 190, height: 236)
             Microphone(live: onAir).frame(width: 84, height: 150).offset(x: 92, y: 6)
             HStack(spacing: 8) { Lamp(on: onAir, color: Color(red: 1, green: 0.3, blue: 0.22)); Text(onAir ? "Auf Sendung" : "Aus").font(.ui(14, .semibold)).foregroundStyle(onAir ? Ink.primary : Ink.muted) }
-                .padding(.horizontal, 14).frame(height: 34).background(.black.opacity(0.55), in: .rect(cornerRadius: 8)).overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.line) }
+                .padding(.horizontal, 14).frame(height: 34).background(AppDesign.calm ? Ink.plate : .black.opacity(0.55), in: .rect(cornerRadius: 8)).overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.line) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 24)
                 .animation(calm ? nil : .quick, value: onAir)
         }

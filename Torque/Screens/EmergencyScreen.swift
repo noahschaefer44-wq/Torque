@@ -186,7 +186,7 @@ private struct OfflineMap: View {
             }
             if let me { let p = CGPoint(x: s.width / 2 + (me.x - mid.x) * span, y: s.height / 2 + (me.y - mid.y) * span); g.fill(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(.white)); g.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)), with: .color(c.accent)) }
         }
-        .background(Color(red: 0.045, green: 0.04, blue: 0.034))
+        .background(Ink.sheet)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 2).onChanged { d in let m = mid0 ?? mid; mid0 = m; mid = SIMD2(m.x - d.translation.width / span, m.y - d.translation.height / span) }.onEnded { _ in mid0 = nil })

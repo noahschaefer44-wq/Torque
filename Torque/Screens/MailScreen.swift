@@ -140,7 +140,7 @@ private struct Letter: View {
         }
         .padding(22).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
-            RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(red: 0.10, green: 0.086, blue: 0.07))
+            RoundedRectangle(cornerRadius: 26, style: .continuous).fill(AppDesign.calm ? Ink.plate : Color(red: 0.10, green: 0.086, blue: 0.07))
             // Umschlagklappe, nur angedeutet
             EnvelopeFlap().stroke(Ink.primary.opacity(0.07), lineWidth: 1.5)
             RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Ink.primary.opacity(0.13), lineWidth: 1)

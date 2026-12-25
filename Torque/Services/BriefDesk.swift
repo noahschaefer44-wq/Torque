@@ -103,7 +103,13 @@ import TorqueCore
     var problem: String?
     @ObservationIgnored private let file = LocalFiles.folder("Medien").appending(path: "geschmack.json")
     @ObservationIgnored private var loaded: Date?
-    private init() { if case .value(let v) = LocalFiles.read(MediaTaste.self, at: LocalFiles.folder("Medien").appending(path: "geschmack.json")) { taste = v } else { taste = MediaTaste() } }
+    @ObservationIgnored private var isLoaded = false
+    private init() { taste = MediaTaste(); load(); LocalFiles.whenUnlocked { [weak self] in self?.load() } }
+    private func load() {
+        guard !isLoaded else { return }
+        switch LocalFiles.read(MediaTaste.self, at: file) { case .locked: return; case .missing: break; case .value(let v): taste = v }
+        isLoaded = true
+    }
 
     func take(_ url: URL) async {
         working = true; problem = nil; defer { working = false }
@@ -148,5 +154,5 @@ import TorqueCore
         videos = out.filter { !known.contains($0.id) }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(30).map { $0 }
     }
     func forget() { taste = MediaTaste(); videos = []; try? FileManager.default.removeItem(at: file) }
-    private func keep() { try? LocalFiles.write(taste, to: file) }
+    private func keep() { if isLoaded { try? LocalFiles.write(taste, to: file) } }
 }

@@ -52,7 +52,7 @@ struct BriefPage: View {
             if !late.isEmpty { para("Liegt noch.", late.prefix(5).map(\.title).joined(separator: ", ") + ".") }
         case .streaks:
             let best = c.habits.habits.map { ($0.title, Streaks.shared.run($0)) }.filter { $0.1 > 1 }.sorted { $0.1 > $1.1 }.prefix(3)
-            if !best.isEmpty { para("Streaks.", best.map { "\($0.0) \($0.1)" }.joined(separator: ", ") + ". Noch \(Streaks.shared.toReward) gute Tage bis: \(Streaks.shared.reward.name).") }
+            if !best.isEmpty { para("Streaks.", best.map { "\($0.0) \($0.1)" }.joined(separator: ", ") + (Streaks.shared.toReward == 0 ? ". \(Streaks.shared.reward.name) hast du dir verdient." : ". Noch \(Streaks.shared.toReward) gute Tage bis: \(Streaks.shared.reward.name).")) }
         case .videos:
             if let v = MediaDesk.shared.videos.first { HStack { para("Neu bei \(v.channel).", v.title, source: "YouTube", link: "https://www.youtube.com/watch?v=\(v.id)"); Spacer(minLength: 0) }; WordKey("Mehr Videos", Tint.orange) { c.pop = .videos }.padding(.top, -14) }
         case .line:

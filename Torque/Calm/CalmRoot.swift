@@ -275,6 +275,23 @@ struct Group2<V: View>: View {
         }
     }
 }
+/// Auswahl mit Beschriftung links. Außerhalb von Listen zeigt iOS sonst nur den Wert.
+struct PickRow<T: Hashable>: View {
+    var title: String
+    @Binding var value: T
+    var options: [(T, String)]
+    var body: some View {
+        HStack {
+            Text(title).font(.read).foregroundStyle(Ink.primary); Spacer(minLength: 8)
+            Picker(title, selection: $value) { ForEach(options.indices, id: \.self) { Text(options[$0].1).tag(options[$0].0) } }.labelsHidden().tint(Ink.secondary).padding(.trailing, -10)
+        }.frame(minHeight: 50)
+    }
+}
+/// Tastatur zu, bevor eine Zeile verschwindet. Ein aktives Feld greift sonst noch auf die gelöschte zu.
+@MainActor func afterTyping(_ work: @escaping @MainActor () -> Void) {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    Task { try? await Task.sleep(for: .milliseconds(60)); work() }
+}
 struct Line: View { var body: some View { Rectangle().fill(Ink.line).frame(height: 1) } }
 /// Zeile mit Wert, tippbar oder nicht
 struct ValueRow: View {

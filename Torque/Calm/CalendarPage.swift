@@ -174,7 +174,7 @@ struct PlanEditor: View {
                 }.environment(\.locale, .de)
                 Group2("Wiederholen") {
                     DayPicker2(days: $days, color: Tint.of(item.color))
-                    if !days.isEmpty { Line(); Picker("Abstand", selection: Binding(get: { item.rule?.every ?? 1 }, set: { item.rule = PlanRule(weekdays: days, every: $0) })) { Text("jede Woche").tag(1); Text("jede zweite").tag(2); Text("jede dritte").tag(3); Text("jede vierte").tag(4) }.font(.read).frame(minHeight: 50) }
+                    if !days.isEmpty { Line(); PickRow(title: "Abstand", value: Binding(get: { item.rule?.every ?? 1 }, set: { item.rule = PlanRule(weekdays: days, every: $0) }), options: [(1, "jede Woche"), (2, "jede zweite"), (3, "jede dritte"), (4, "jede vierte")]) }
                 }
                 if item.kind == .away {
                     Group2("Packliste") {
@@ -182,8 +182,8 @@ struct PlanEditor: View {
                         TextField("", text: $pack, prompt: Text("Ladekabel, Zahnbürste …").foregroundStyle(Ink.muted)).font(.read).frame(minHeight: 50).onSubmit(addPack)
                     }
                 }
-                Group2("Bereich") {
-                    Picker("Farbe", selection: Binding(get: { item.color }, set: { item.area = $0 })) { ForEach(PlanArea.allCases, id: \.self) { Text($0.name).tag($0) } }.font(.read).frame(minHeight: 50)
+                Group2 {
+                    PickRow(title: "Bereich", value: Binding(get: { item.color }, set: { item.area = $0 }), options: PlanArea.allCases.map { ($0, $0.name) })
                 }
                 if old {
                     Button("Löschen", role: .destructive) { asking = true }.font(.read).foregroundStyle(Tint.red).frame(maxWidth: .infinity, minHeight: 48)

@@ -32,7 +32,7 @@ struct WelcomeScreen: View {
             }
             .frame(maxWidth: .infinity).frame(maxHeight: field != nil ? 190 : pinned == nil ? 330 : 236)
             // Slimely läuft aus, bevor sein unterer Rand zu sehen ist
-            .mask { LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .clear, location: 0.95)], startPoint: .top, endPoint: .bottom) }
+            .mask { LinearGradient(stops: [.init(color: .black, location: AppDesign.calm ? 0.99 : 0.72), .init(color: AppDesign.calm ? .black : .clear, location: AppDesign.calm ? 1 : 0.95)], startPoint: .top, endPoint: .bottom) }
             .contentShape(Rectangle()).onTapGesture { field = nil }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {

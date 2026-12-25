@@ -155,7 +155,7 @@ struct Tour: View {
                 }.padding(.bottom, 14)
             }
             .padding(.horizontal, 14).padding(.top, 14)
-            .background { RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(red: 0.06, green: 0.05, blue: 0.04).opacity(0.97)); RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(c.accent.opacity(0.3), lineWidth: 1) }
+            .background { RoundedRectangle(cornerRadius: 28, style: .continuous).fill(AppDesign.calm ? Ink.plate : Color(red: 0.06, green: 0.05, blue: 0.04).opacity(0.97)); RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(c.accent.opacity(0.3), lineWidth: 1) }
             .padding(.horizontal, 12).padding(.bottom, 8)
         }.animation(.torque, value: step)
     }

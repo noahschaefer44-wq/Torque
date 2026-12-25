@@ -12,6 +12,7 @@ struct ChatScreen: View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 HStack {
+                    if AppDesign.calm { round("chevron.left", "Zurück") { c.back() } }
                     round("clock.arrow.circlepath", "Frühere Gespräche") { history = true }
                     Spacer()
                     round("square.and.pencil", "Neues Gespräch") { c.newChat() }.opacity(c.chat.messages.isEmpty ? 0.4 : 1).disabled(c.chat.messages.isEmpty)
@@ -206,7 +207,7 @@ struct CodeCard: View {
             }
         }
         .padding(16)
-        .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(red: 0.055, green: 0.043, blue: 0.027)); RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(accent.opacity(0.22), lineWidth: 1) }
+        .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(AppDesign.calm ? Ink.plate : Color(red: 0.055, green: 0.043, blue: 0.027)); RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(accent.opacity(0.22), lineWidth: 1) }
     }
 }
 
@@ -323,7 +324,7 @@ struct HistorySheet: View {
                     ForEach(hits, id: \.chat.id) { row($0.chat, $0.snippet) }
                 }
             }
-            .listStyle(.plain).scrollContentBackground(.hidden).background(Color(red: 0.05, green: 0.043, blue: 0.035))
+            .listStyle(.plain).scrollContentBackground(.hidden).background(Ink.sheet)
             .overlay { if c.chats.chats.isEmpty { Text("Noch keine Gespräche").font(.read).foregroundStyle(Ink.secondary) } }
             .searchable(text: $query, prompt: "In allen Gesprächen suchen")
             .navigationTitle("Gespräche").navigationBarTitleDisplayMode(.inline)

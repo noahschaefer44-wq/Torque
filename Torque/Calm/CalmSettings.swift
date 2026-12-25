@@ -83,7 +83,7 @@ private struct QuietPage: View {
                 Group2 { Toggle("Während Schule und Unterricht", isOn: $q.lessons).font(.read).tint(Tint.green).frame(minHeight: 50) }
                 ForEach($q.rules) { $r in
                     Group2 {
-                        HStack { TextField("", text: $r.name).font(.ui(17, .medium)).foregroundStyle(Ink.primary); Button { let id = r.id; q.rules.removeAll { $0.id == id } } label: { Image(systemName: "minus.circle").foregroundStyle(Tint.red).frame(width: 44, height: 44) }.accessibilityLabel("\(r.name) löschen") }; Line()
+                        HStack { TextField("", text: $r.name).font(.ui(17, .medium)).foregroundStyle(Ink.primary); Button { let id = r.id; afterTyping { q.rules.removeAll { $0.id == id } } } label: { Image(systemName: "minus.circle").foregroundStyle(Tint.red).frame(width: 44, height: 44) }.accessibilityLabel("\(r.name) löschen") }; Line()
                         DayPicker(days: Binding(get: { Set(r.weekdays) }, set: { r.weekdays = $0.sorted() }), color: Tint.night); Line()
                         ClockPicker(title: "Von", minute: $r.from); Line(); ClockPicker(title: "Bis", minute: $r.to)
                     }

@@ -231,10 +231,10 @@ struct StreakEditor: View {
                     Toggle("Uhrzeit", isOn: Binding(get: { plus.minute != nil }, set: { plus.minute = $0 ? plus.minute ?? 1020 : nil })).font(.read).tint(Tint.green).frame(minHeight: 50)
                     if let m = plus.minute {
                         Line(); ClockPicker(title: "Los geht's", minute: Binding(get: { m }, set: { plus.minute = $0 })); Line()
-                        Picker("Erinnern", selection: $plus.push) { ForEach(StreakPlus.Push.allCases, id: \.self) { Text($0.name).tag($0) } }.font(.read).frame(minHeight: 50)
+                        PickRow(title: "Erinnern", value: $plus.push, options: StreakPlus.Push.allCases.map { ($0, $0.name) })
                     }
                     Line(); Stepper("\(plus.points) Punkte", value: $plus.points, in: 5...50, step: 5).font(.read).frame(minHeight: 50); Line()
-                    Picker("Bereich", selection: $plus.area) { ForEach(PlanArea.allCases, id: \.self) { Text($0.name).tag($0) } }.font(.read).frame(minHeight: 50)
+                    PickRow(title: "Bereich", value: $plus.area, options: PlanArea.allCases.map { ($0, $0.name) })
                 }
                 steps
                 if c.habits.habits.contains(where: { $0.id == habit.id }) {
@@ -251,7 +251,7 @@ struct StreakEditor: View {
         Group2("Schritte", foot: "Slimely führt dich durch und stoppt die Wartezeit. „Jeden zweiten Tag“ zählt ab heute.") {
             ForEach($plus.steps) { $s in
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack { TextField("", text: $s.title).font(.read).foregroundStyle(Ink.primary); Button { let id = s.id; plus.steps.removeAll { $0.id == id } } label: { Image(systemName: "minus.circle").foregroundStyle(Tint.red).frame(width: 44, height: 44) }.accessibilityLabel("\(s.title) streichen") }
+                    HStack { TextField("", text: $s.title).font(.read).foregroundStyle(Ink.primary); Button { let id = s.id; afterTyping { plus.steps.removeAll { $0.id == id } } } label: { Image(systemName: "minus.circle").foregroundStyle(Tint.red).frame(width: 44, height: 44) }.accessibilityLabel("\(s.title) streichen") }
                     Stepper(s.wait == 0 ? "Danach nicht warten" : "Danach \(s.wait) Minuten warten", value: $s.wait, in: 0...45, step: 1).font(.small).foregroundStyle(Ink.secondary).frame(minHeight: 44)
                     Toggle("Jeden zweiten Tag", isOn: Binding(get: { s.every == 2 }, set: { s.every = $0 ? 2 : 1; s.anchor = $0 ? HabitLogic.key(Date()) : nil; s.daily = nil })).font(.small).foregroundStyle(Ink.secondary).tint(Tint.green).frame(minHeight: 44)
                     if s.every == 2 {
@@ -289,7 +289,7 @@ struct SpeakPage: View {
     @State private var marks: [String] = []
     @State private var busy = false
     @FocusState private var focus: Bool
-    private var wantsStreak: Bool { text.range(of: #"streak|jeden|jede woche|täglich|immer|regelmäßig|serie|routine|mal die woche"#, options: [.regularExpression, .caseInsensitive]) != nil || (habit?.weekdays.count ?? 0) > 1 && !marks.isEmpty }
+    private var wantsStreak: Bool { text.range(of: #"streak|jeden|jede woche|täglich|immer|regelmäßig|serie|routine|mal die woche"#, options: [.regularExpression, .caseInsensitive]) != nil }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -329,7 +329,7 @@ struct SpeakPage: View {
             Line(); DayPicker(days: Binding(get: { habit?.weekdays ?? [] }, set: { habit?.weekdays = $0 }), color: Tint.of(plus.area)); Line()
             if let m = plus.minute { ClockPicker(title: "Erinnerung", minute: Binding(get: { m }, set: { plus.minute = $0 })) } else { ValueRow(title: "Erinnerung", value: "Uhrzeit wählen", last: true) { plus.minute = 1020 } }
             Line()
-            HStack { Text("Nachhaken").font(.read).foregroundStyle(Ink.primary); Spacer(); Picker("Nachhaken", selection: $plus.push) { ForEach(StreakPlus.Push.allCases, id: \.self) { Text($0.name).tag($0) } }.labelsHidden() }.frame(minHeight: 50)
+            PickRow(title: "Nachhaken", value: $plus.push, options: StreakPlus.Push.allCases.map { ($0, $0.name) })
             Line()
             Stepper("\(plus.points) Punkte", value: $plus.points, in: 5...50, step: 5).font(.read).frame(minHeight: 50); Line()
             HStack { Text("Bild").font(.read).foregroundStyle(Ink.primary); Spacer(); PictureView(picture: plus.picture).frame(width: 40, height: 40) }.frame(minHeight: 50)
@@ -358,7 +358,9 @@ struct SpeakPage: View {
             } catch { hearing = false; c.state = .idle; typing = true; c.say(error.localizedDescription) }
         }
     }
-    private func read() { if let s = StreakLogic.parse(text, now: Date()) { marks = s.marks }; if wantsStreak { streakify() } else { habit = nil } }
+    private func read() { let s = StreakLogic.parse(text, now: Date()); marks = s?.marks ?? []
+        // Mehrere Tage oder „lass nicht locker“ heißt: regelmäßig
+        if (s?.marks.count ?? 0) > 1 || s?.push == .until || wantsStreak { streakify() } else { habit = nil } }
     private func streakify() {
         guard let s = StreakLogic.parse(text, now: Date()) else { return }
         plus = StreakPlus(title: s.title, minute: s.minute, push: s.minute == nil ? .off : s.push); marks = s.marks

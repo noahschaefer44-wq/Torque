@@ -235,7 +235,7 @@ struct InputBar: View {
                     if c.state == .listening, !c.recording {
                         Text(c.listener.transcript.isEmpty ? "Ich höre" : c.listener.transcript).lineLimit(3).foregroundStyle(c.listener.transcript.isEmpty ? Ink.secondary : Ink.primary).frame(maxWidth: .infinity, alignment: .leading)
                     } else {
-                        TextField("", text: $draft, prompt: Text(c.page == .chat ? "Antworte Slimely" : "Sag, was ansteht").foregroundStyle(Ink.muted), axis: .vertical).lineLimit(1...5).focused($typing).submitLabel(.send)
+                        TextField("", text: $draft, prompt: Text(c.module == .chat ? "Antworte Slimely" : "Sag, was ansteht").foregroundStyle(Ink.muted), axis: .vertical).lineLimit(1...5).focused($typing).submitLabel(.send)
                             .onChange(of: draft) { _, new in if new.hasSuffix("\n") { draft = String(new.dropLast()); send() } }
                     }
                 }.font(.read).foregroundStyle(Ink.primary).padding(.vertical, 12)

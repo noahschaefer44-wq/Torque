@@ -77,7 +77,7 @@ struct LogPage: View {
             case .gap(let n):
                 guard let g = log.gaps.first(where: { $0.id == n }) else { continue }
                 var a = AttributedString(g.answer ?? g.ask)
-                if g.answer == nil { a.link = URL(string: "gap://\(n)"); a.underlineStyle = .single; a.foregroundColor = Tint.orange } else { a.foregroundColor = Ink.primary }
+                if g.answer == nil { a.link = URL(string: "gap://\(n)"); a.underlineStyle = Text.LineStyle.single; a.foregroundColor = Tint.orange } else { a.foregroundColor = Ink.primary }
                 out += a
             }
         }
@@ -155,7 +155,6 @@ struct CalmChat: View {
     @Environment(Conductor.self) private var c
     var body: some View {
         VStack(spacing: 0) {
-            HStack { RoundKey(icon: "chevron.left", label: "Zurück") { c.back() }; Spacer() }.padding(.horizontal, 20).padding(.top, 6)
             ChatScreen()
             InputBar()
         }
