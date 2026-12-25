@@ -38,7 +38,7 @@ enum WattCoach {
             switch t {
             case 0: return "Etwas schneller, dann bist du wieder in Zone \(z.rawValue)."
             case 1: return pick(["Du wolltest \(low). Das hier ist weniger.", "Puls \(bpm). Leg etwas drauf."], turn)
-            case 2: return pick(["Puls \(bpm). Du wolltest \(low), nicht spazieren.", "Dahinten überholt dich gleich eine Einkaufstüte.", "Ich will nicht drängeln. Doch, will ich. Schneller."], turn)
+            case 2: return pick(["Puls \(bpm). Du wolltest \(low), nicht spazieren.", "Da hinten überholt dich gleich eine Einkaufstüte.", "Ich will nicht drängeln. Doch, will ich. Schneller."], turn)
             default: return pick(["Puls \(bpm)? Meine Oma atmet beim Stricken schwerer. Gib Gas.", "Schneller, du lahme Ente. \(z.name) war deine Idee.", "Verdammt, beweg dich. Hinsetzen kannst du zu Hause."], turn)
             }
         case .ease(let z):

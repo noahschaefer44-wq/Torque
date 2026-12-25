@@ -23,7 +23,7 @@ struct BodyScreen: View {
                         }
                         ActionButton(title: "Geräte und Quellen", icon: "slider.horizontal.3") { setup = true }
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 36)
-                }.scrollIndicators(.hidden).refreshable { await c.body.refresh(force: true) }
+                }.defaultScrollAnchor(UserDefaults.standard.bool(forKey: "unten") ? .bottom : .top).scrollIndicators(.hidden).refreshable { await c.body.refresh(force: true) }
             }
             .sheet(isPresented: $setup) { BodySetup().environment(c).environment(\.accent, c.accent) }
             .sheet(isPresented: $starting) { TrainingStart().environment(c).environment(\.accent, c.accent).presentationDetents([.medium, .large]) }
@@ -359,7 +359,7 @@ struct TrainingView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .firstTextBaseline, spacing: 14) {
                         Text(c.band.bpm.map(String.init) ?? "–").font(.wide(104, .bold)).monospacedDigit().foregroundStyle(Ink.primary).contentTransition(.numericText()).minimumScaleFactor(0.6).lineLimit(1)
-                        Text(c.band.bpm == nil ? "Kein Signal" : coach.zone.name).font(.wide(22)).foregroundStyle(c.accent)
+                        Text(c.band.bpm.map { PulseZone.of($0, max: coach.top).name } ?? "Kein Signal").font(.wide(22)).foregroundStyle(c.accent)
                     }.accessibilityElement(children: .combine).accessibilityLabel("Puls \(c.band.bpm.map(String.init) ?? "unbekannt"), \(coach.zone.name)")
                     ZoneRuler(bpm: c.band.bpm, top: coach.top, target: coach.target)
                     HStack(spacing: 28) { figure("\(coach.average)", "Schnitt"); figure("\(coach.peak)", "Höchster"); Spacer() }

@@ -53,6 +53,7 @@ jobs:
           shot start 20
           # Läuft sie überhaupt? Sonst sofort Protokolle sichern und aufhören.
           if ! xcrun simctl spawn $ID launchctl list | grep -q app.torque.assistant; then protokoll; echo "Torque läuft nicht"; exit 1; fi
+          shot koerper 22 -welcomed YES -show body; shot koerper_unten 18 -welcomed YES -show body -unten YES; shot koerper_quellen 18 -welcomed YES -show body -setup YES; shot training 18 -welcomed YES -show body -sport YES
           # Watts Stimme wirklich laden und sprechen lassen
           xcrun simctl terminate $ID $B 2>/dev/null || true; xcrun simctl launch $ID $B -welcomed YES -voicetest YES | tail -1
           D=$(xcrun simctl get_app_container $ID $B data)/Documents
@@ -62,7 +63,6 @@ jobs:
           shot chatleer 18 -welcomed YES -show chat -empty YES
           for s in profile data look watt packs links; do shot pult_$s 20 -welcomed YES -show system -sheet $s; done
           for s in bite brain access; do shot willkommen_$s 12 -step $s; done
-          shot koerper 22 -welcomed YES -show body; shot koerper_quellen 18 -welcomed YES -show body -setup YES; shot training 18 -welcomed YES -show body -sport YES
           shot linux 30 -welcomed YES -show terminal
           shot gruss 5 -welcomed YES -nick Noah
           protokoll

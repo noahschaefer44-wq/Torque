@@ -28,8 +28,8 @@ struct ConsoleScreen: View {
                             area(.memory, note(c.memory.graph.nodes.count, "Eintrag", "Einträge")); area(.documents, note(c.documents.documents.count, "Dokument", "Dokumente"))
                             area(.habits, note(c.habits.habits.count, "Serie", "Serien")); area(.offline, NetGate.shared.offlineMode ? "Alles offline" : "Karten, Wissen, 112")
                             area(.orders, note(Autopilot.shared.orders.list.count, "Auftrag", "Aufträge")); area(.radio, "\(Autopilot.shared.radio.minutes) Min.")
-                            area(.make, "Dateien, Minis, Browser")
-                            area(.body, c.band.bpm.map { "Puls \($0)" } ?? "Puls, Schlaf, Training")
+                            area(.make, "Dateien, Minis")
+                            area(.body, c.band.bpm.map { "Puls \($0)" } ?? "Puls, Schlaf")
                             area(.recorder, c.recorder.isOn ? "Läuft gerade" : note(c.recorder.recordings.count, "Aufnahme", "Aufnahmen"))
                             area(.cards, c.cards.due == 0 ? note(c.cards.decks.count, "Stapel", "Stapel") : "\(c.cards.due) fällig")
                         }
