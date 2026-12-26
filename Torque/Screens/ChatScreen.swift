@@ -25,7 +25,7 @@ struct ChatScreen: View {
         }
         .sheet(isPresented: $history) { HistorySheet().environment(c).environment(\.accent, c.accent) }
     }
-    private var brainLine: some View { Menu { BrainMenu() } label: { Text(modelLine).font(.small).foregroundStyle(Ink.secondary).lineLimit(1).frame(maxWidth: 230, minHeight: 30) } }
+    private var brainLine: some View { Menu { BrainMenu() } label: { Text(modelLine).font(.small).foregroundStyle(Ink.secondary).lineLimit(1).frame(minHeight: 30) } }
     private var modelLine: String {
         guard c.brain.canAnswer else { return "Noch keine KI, tippe hier" }
         guard c.brain.automatic else { return c.brain.activeModelName }
@@ -125,7 +125,7 @@ struct MessageRow: View {
                         Button("Merken", systemImage: "point.3.connected.trianglepath.dotted") { c.learn(from: message.text, source: "Gespräch", aloud: false) }
                     }
                 ForEach(message.cards, id: \.self) { CardView(card: $0, message: message.id) }
-                if latest, message.model != "Claude", !c.busy, !message.cards.contains(where: { if case .relay = $0 { true } else { false } }) {
+                if latest, !message.model.isEmpty, message.model != "Claude", !c.busy, !message.cards.contains(where: { if case .relay = $0 { true } else { false } }) {
                     RelayOffer(message: message, hard: hard)
                 }
             }

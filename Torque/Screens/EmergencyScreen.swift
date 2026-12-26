@@ -241,7 +241,7 @@ struct OfflineRows: View {
                 }
             }
             if let ready {
-                check("KI auf dem iPhone", ready.model, "Lade oben ein Modell, solange du Netz hast")
+                check("KI auf dem iPhone", ready.model, "Lade eins in den Einstellungen unter Downloads")
                 check("Deutsch verstehen", ready.speech, "Lade in iOS die Diktiersprache Deutsch")
                 check("Deutsch sprechen", ready.voice, "Lade in iOS eine deutsche Stimme")
             }
