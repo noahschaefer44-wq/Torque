@@ -20,7 +20,7 @@ struct MailScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ModuleHeader(module: .mail, sub: sub, core: c.mail.signedIn ? 100 : 190).padding(.bottom, c.mail.signedIn ? 22 : 0)
+            ModuleHeader(module: .mail, sub: sub).padding(.bottom, c.mail.signedIn ? 22 : 0)
             if !c.mail.signedIn { MailSetup() }
             else if deck.isEmpty { empty } else { stack; keys }
         }
@@ -140,7 +140,7 @@ private struct Letter: View {
         }
         .padding(22).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
-            RoundedRectangle(cornerRadius: 26, style: .continuous).fill(AppDesign.calm ? Ink.plate : Color(red: 0.10, green: 0.086, blue: 0.07))
+            RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Ink.plate)
             // Umschlagklappe, nur angedeutet
             EnvelopeFlap().stroke(Ink.primary.opacity(0.07), lineWidth: 1.5)
             RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Ink.primary.opacity(0.13), lineWidth: 1)
@@ -165,7 +165,7 @@ struct FindRow: View {
             VStack(alignment: .leading, spacing: 1) { Text(head).font(.ui(17, .medium)).foregroundStyle(Ink.primary).lineLimit(1); Text(note).font(.small).foregroundStyle(Ink.secondary).lineLimit(1) }
             Spacer(minLength: 6)
             if let label { Button(done ? "Fertig" : label, action: act).font(.ui(16, .semibold)).foregroundStyle(done ? Ink.muted : c.accent).frame(minHeight: 44).disabled(done) }
-        }.padding(.horizontal, 14).frame(minHeight: 60).background(AppDesign.calm ? Ink.plate : .black.opacity(0.4), in: .rect(cornerRadius: 16))
+        }.padding(.horizontal, 14).frame(minHeight: 60).background(Ink.plate, in: .rect(cornerRadius: 16))
     }
     private var icon: String { switch find.kind { case .appointment: "calendar"; case .deadline: "flag"; case .parcel: "shippingbox"; case .invoice: "eurosign"; case .subscription: "arrow.triangle.2.circlepath"; case .code: "key" } }
     private var when: String? {
@@ -190,7 +190,7 @@ struct FindRow: View {
             do {
                 if find.kind == .appointment, find.hasTime { _ = try await c.agenda.addEvent(title: "\(find.title), \(from)", start: d, end: d.addingTimeInterval(3600)) }
                 else { _ = try await c.agenda.addReminder(title: "\(from): \(find.title)", due: d, hasTime: find.hasTime) }
-                done = true; c.feedRing(); c.sounds.play(.done)
+                done = true; c.sounds.play(.done)
             } catch { c.say(error.localizedDescription) }
         }
     }
@@ -291,7 +291,7 @@ struct MailSetup: View {
     }
     private func go(_ w: @escaping @MainActor () async throws -> Void) {
         working = true; problem = nil
-        Task { @MainActor in do { try await w(); await c.refreshMail(); c.sounds.play(.done); c.driver.pulse(0.8) } catch { problem = error.localizedDescription; c.sounds.play(.warn) }; working = false }
+        Task { @MainActor in do { try await w(); await c.refreshMail(); c.sounds.play(.done) } catch { problem = error.localizedDescription; c.sounds.play(.warn) }; working = false }
     }
 }
 
@@ -349,7 +349,7 @@ struct SendSheet: View {
                 if working { ProgressView().frame(height: 48) } else {
                     ActionButton(title: "Senden", filled: true) {
                         let tap = SendTap(draft); working = true; problem = nil
-                        Task { do { try await c.mail.send(draft, confirmed: tap); c.sounds.play(.done); c.driver.pulse(1); dismiss() } catch { problem = error.localizedDescription }; working = false }
+                        Task { do { try await c.mail.send(draft, confirmed: tap); c.sounds.play(.done); dismiss() } catch { problem = error.localizedDescription }; working = false }
                     }
                 }
             }

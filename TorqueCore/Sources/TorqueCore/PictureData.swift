@@ -1,7 +1,7 @@
 /// Erzeugt von tools/art/katalog.py. Nicht von Hand ändern.
 enum PictureData {
     static let raw = #"""
-    hantel|gym torso limbs krafttraining workout fitness hanteln pumpen beintag push pull training sport trainieren latzug bankdrücken|iK8 34,52 66,48;iS4 34,52 66,48;bA3 21,30 25,29.4 29,30 32,33 32.4,52 32,71 29,74 25,74.5 21,74 18,71 17.6,52 18,33;bO3 12,40 14,39.4 16,40 19,43 19.4,53 19,63 16,66 14,66.5 12,66 9,63 8.6,53 9,43;bA3 71,26 75,25.4 79,26 82,29 82.4,48 82,67 79,70 75,70.5 71,70 68,67 67.6,48 68,29;bO3 84,36 86,35.4 88,36 91,39 91.4,49 91,59 88,62 86,62.5 84,62 81,59 80.6,49 81,39
+    hantel|gym torso limbs krafttraining workout fitness hanteln pumpen beintag push pull training sport trainieren latzug bankdrücken rücken bizeps trizeps schultern schulter brust beine bauch oberkörper unterkörper ganzkörper|iK8 34,52 66,48;iS4 34,52 66,48;bA3 21,30 25,29.4 29,30 32,33 32.4,52 32,71 29,74 25,74.5 21,74 18,71 17.6,52 18,33;bO3 12,40 14,39.4 16,40 19,43 19.4,53 19,63 16,66 14,66.5 12,66 9,63 8.6,53 9,43;bA3 71,26 75,25.4 79,26 82,29 82.4,48 82,67 79,70 75,70.5 71,70 68,67 67.6,48 68,29;bO3 84,36 86,35.4 88,36 91,39 91.4,49 91,59 88,62 86,62.5 84,62 81,59 80.6,49 81,39
     laufen|laufen joggen lauf rennen sprint marathon ausdauer sporttest|bB3 10,58 28,40 38,52 58,58 86,64 90,74 50,78 12,76;bW3 8,76 50,78 91,74 90,84 50,87 10,85;iK2.6 42,54 38,62;iK2.6 50,57 46,65;iK2.6 58,59 54,67
     schwimmen|schwimmen schwimmbad freibad hallenbad baden see|iK7 24,42 38,26 56,34 66,48;dP3 76,40 9,9;iB5 8,60 22,54 36,62 50,55 64,62 78,55 92,61;iB5 8,76 22,70 36,78 50,71 64,78 78,71 92,77
     rad|rad fahrrad radfahren radtour bike mountainbike|dW3 25,66 17,17;dW3 75,66 17,17;iK2.6 25,66 40,40 64,40 48,66 25,66;iK2.6 48,66 38,34;iK2.6 75,66 62,32 70,28;iK5 32,34 44,33
@@ -11,12 +11,12 @@ enum PictureData {
     tennis|tennis badminton tischtennis padel squash|iD7 60,60 84,88;dW3 42,40 28,30;iK1.6 24,26 60,58;iK1.6 20,40 50,66;iK1.6 34,14 66,46;iK1.6 60,22 24,56;iK1.6 66,34 32,66;dY3 80,26 9,9
     wandern|wandern berg berge bergtour ausflug wanderung alpen|bS3 6,82 32,34 46,52 62,18 94,82;bW3 52,38 62,18 72,38 64,42 58,36;iG3 18,84 82,84;dY3 18,22 8,8
     ski|ski skifahren snowboard piste schlittschuh eislaufen|iR6 22,88 60,12;iB6 44,90 82,14;iK2.6 14,72 46,78;iK2.6 58,34 90,40;dZ3 14,72 4,4;dZ3 90,40 4,4
-    tube|skincare hautpflege creme gesicht tretinoin azelainsäure azelain sonnencreme moisturizer pflege serum|bC3 28,8 50,6 72,8 70,40 62,76 50,78 38,76 30,40;iK2.6 29,16 50,14 71,16;bO3 40,78 60,78 61,92 50,94 39,92;aA0 34,36 50,34 66,36 64,52 50,53 36,52 34,36;iK2 41,44 58,43
+    tube|skincare hautpflege creme gesicht tretinoin azelainsäure azelain sonnencreme moisturizer pflege serum eincremen kopfhaut|bC3 28,8 50,6 72,8 70,40 62,76 50,78 38,76 30,40;iK2.6 29,16 50,14 71,16;bO3 40,78 60,78 61,92 50,94 39,92;aA0 34,36 50,34 66,36 64,52 50,53 36,52 34,36;iK2 41,44 58,43
     zahnarzt|zahnarzt zahn zähne kieferorthopäde zahnreinigung prophylaxe|bW3 24,22 38,14 50,20 64,14 78,24 78,46 70,62 66,86 58,86 52,62 44,64 40,86 32,84 28,60 22,44;iB3 34,28 32,40
     zahnbuerste|zähne putzen zähneputzen zahnpasta|iB10 14,84 66,34;iW2 14,84 66,34;bW3 63,14 73,13.4 83,14 86,17 86.4,21 86,25 83,28 73,28.5 63,28 60,25 59.6,21 60,17;iK2 66,14 66,28;iK2 73,14 73,28;iK2 80,14 80,28;bL3 58,12 70,4 88,8 90,16 76,14
     arzt|arzt arzttermin doktor hausarzt hautarzt untersuchung blutabnahme praxis vorsorge orthopäde augenarzt|iZ4.5 24,14 24,40 38,52 52,40 52,14;iZ4.5 38,52 40,74 58,82 72,70 72,56;dS3 72,48 11,11;dW2 72,48 5,5;dZ3 24,13 4,4;dZ3 52,13 4,4
     tablette|tabletten medikament medikamente pille supplements vitamine kreatin omega zink magnesium apotheke rezept|bW3 16,58 48,24 62,18 74,28 70,42 38,76 24,82 12,72;aR0 44,30 50,24 62,20 72,28 69,41 56,53 44,30;iK3 32,42 56,64;dY3 76,74 11,11;iK2 69,74 83,74
-    dusche|duschen dusche baden waschen haare kopfhaut shampoo|iZ5 20,90 20,18 48,12 56,26;bS3 38,30 56,24 76,30 78,38 38,38;iB3 44,48 42,58;iB3 56,48 56,60;iB3 68,48 70,58;iB3 48,68 47,78;iB3 64,68 65,80
+    dusche|duschen dusche baden waschen haare shampoo|iZ5 20,90 20,18 48,12 56,26;bS3 38,30 56,24 76,30 78,38 38,38;iB3 44,48 42,58;iB3 56,48 56,60;iB3 68,48 70,58;iB3 48,68 47,78;iB3 64,68 65,80
     friseur|friseur haare schneiden haarschnitt barbier barber bart|iS6 26,14 62,62;iS6 74,14 38,62;iK1.5 26,14 62,62;iK1.5 74,14 38,62;dR3 30,74 12,12;dR3 70,74 12,12;dW2 30,74 5,5;dW2 70,74 5,5;dK0 50,46 2.5,2.5
     bett|schlafen bett ins bett bettzeit schlaf hinlegen nickerchen|bD3 10.7,30 12,29.4 13.3,30 16,32.7 16.4,57 16,81.3 13.3,84 12,84.5 10.7,84 8,81.3 7.6,57 8,32.7;bC3 16,56 18,46 36,46 38,58;bB3 16,58 40,50 88,54 92,72 16,72;iD5 14,72 94,72;iD5 92,60 92,84;iK3 60,20 72,20 60,34 73,34;iK2.5 80,10 88,10 80,20 89,20
     wecker|wecker aufstehen aufwachen früh raus wecken|dR3 28,22 12,12;dR3 72,22 12,12;dW3 50,54 32,32;iK4 50,54 50,34;iK4 50,54 64,60;iK5 26,80 18,92;iK5 74,80 82,92;dK0 50,54 3,3
@@ -96,7 +96,7 @@ enum PictureData {
     spenden|blutspende blutspenden plasma spenden|bR3 50,8 68,38 78,60 68,84 50,92 32,84 22,60 32,38;iW4.5 36,58 38,72
     impfung|impfung impfen spritze|iK15 22,78 64,36;iL10 22,78 64,36;iZ7 64,36 80,20;iZ6 72,12 90,28;iK2.6 22,78 6,94;iK2 34,56 42,64;iK2 44,46 52,54
     brille|optiker brille kontaktlinsen sehtest augen|dL3 26,52 18,18;dL3 74,52 18,18;iK4 44,50 50,46 56,50;iK4 8,48 4,38;iK4 92,48 96,38;iW3.5 18,46 24,41;iW3.5 66,46 72,41
-    massage|massage physio physiotherapie rücken sauna wellness spa|bW3 12,60 50,54 88,60 88,82 50,86 12,82;iK2.4 12,70 50,65 88,70;iT3.5 30,44 26,32 34,20;iT3.5 50,40 46,28 54,14;iT3.5 70,44 66,32 74,20
+    massage|massage physio physiotherapie rückenmassage sauna wellness spa|bW3 12,60 50,54 88,60 88,82 50,86 12,82;iK2.4 12,70 50,65 88,70;iT3.5 30,44 26,32 34,20;iT3.5 50,40 46,28 54,14;iT3.5 70,44 66,32 74,20
     kirche|kirche gottesdienst hochzeit taufe konfirmation firmung beerdigung|bC3 18,90 18,54 50,36 82,54 82,90;bB3 34,44 50,16 66,44;iK3 50,16 50,2;iK3 44,7 56,7;bD3 45,66 50,65.4 55,66 58,69 58.4,78 58,87 55,90 50,90.5 45,90 42,87 41.6,78 42,69
     klappe|theater museum ausstellung kunst galerie malen zeichnen|bN3 14,44 28,20 56,12 84,26 90,54 72,64 62,58 56,72 62,86 36,88 16,70;dR2 34,38 6,6;dB2 52,28 6,6;dG2 70,38 6,6;dY2 30,58 6,6;dW2 46,74 5,5
     angeln|angeln boot see segeln kanu|bD3 8,64 92,64 78,86 22,86;iD4 46,64 46,8;bW3 50,12 82,56 50,58;bR3 42,18 20,56 42,57;iB4 4,92 26,88 50,93 74,88 96,92

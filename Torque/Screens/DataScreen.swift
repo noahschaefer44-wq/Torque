@@ -77,7 +77,7 @@ struct DataRows: View {
                     Text(n == 0 ? "Nichts Neues dabei." : "\(p.chats.count) Gespräche, \(p.notes.count) Notizen, \(p.journal.count) Tagebucheinträge").font(.read).foregroundStyle(Ink.primary)
                     if !p.known.isEmpty { Text("\(p.known.count) davon hast du schon.").font(.small).foregroundStyle(Ink.secondary) }
                     ForEach(p.problems.prefix(3), id: \.self) { Text($0).font(.small).foregroundStyle(Ink.warn) }
-                    HStack { ActionButton(title: "Verwerfen") { preview = nil }; Spacer(); if n > 0 { ActionButton(title: "Übernehmen", filled: true) { work { try await c.importer.apply(p); preview = nil; c.driver.pulse(1); c.sounds.play(.done); c.say("\(n) Sachen einsortiert.") } } } }
+                    HStack { ActionButton(title: "Verwerfen") { preview = nil }; Spacer(); if n > 0 { ActionButton(title: "Übernehmen", filled: true) { work { try await c.importer.apply(p); preview = nil; c.sounds.play(.done); c.say("\(n) Sachen einsortiert.") } } } }
                 }
             } else { ActionButton(title: "Dateien wählen", filled: true) { picking = .files } }
             if working { ProgressView().padding(.top, 12) }
@@ -93,7 +93,7 @@ struct DataRows: View {
                 if let p = c.backup.problem { Text(p).font(.small).foregroundStyle(Ink.warn) }
                 if c.backup.leftOut > 0 { Text("\(c.backup.leftOut) große Dateien passten nicht hinein.").font(.small).foregroundStyle(Ink.secondary) }
                 Text("Schreib dir den Code auf. Ohne ihn lässt sich die Sicherung nicht öffnen.").font(.small).foregroundStyle(Ink.secondary).padding(.top, 10)
-                if showCode { Text(secret).font(.pixel(15)).foregroundStyle(c.accent).textSelection(.enabled).privacySensitive().padding(.vertical, 6) }
+                if showCode { Text(secret).font(.code(15)).foregroundStyle(c.accent).textSelection(.enabled).privacySensitive().padding(.vertical, 6) }
                 HStack { ActionButton(title: showCode ? "Verbergen" : "Code zeigen") { if showCode { showCode = false } else { Task { if await c.unlock() { showCode = true } } } }; Spacer(); ActionButton(title: "Jetzt sichern") { work { try await c.backup.backupNow(); c.sounds.play(.done) } } }.padding(.top, 8)
                 Button("Nicht mehr sichern") { c.backup.forgetFolder() }.font(.ui(16)).foregroundStyle(Ink.secondary).frame(minHeight: 44)
             } else { ActionButton(title: "Ordner wählen", filled: true) { picking = .folder } }

@@ -13,7 +13,7 @@ struct CardsScreen: View {
     var body: some View {
         let exams = c.cards.exams(in: c.agenda.events)
         VStack(spacing: 0) {
-            ModuleHeader(module: .cards, sub: sub, core: 84)
+            ModuleHeader(module: .cards, sub: sub)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if c.cards.making != nil || c.cards.report != nil || c.cards.problem != nil { progress }

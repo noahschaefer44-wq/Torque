@@ -1,8 +1,8 @@
 import Foundation
 import TorqueCore
 
-/// Fragt ausdrücklich ein Cloud-Modell, für Minis und den Browser. Nur aus einem Knopf heraus, neben dem steht, was rausgeht.
-/// Geht nicht über `Brain`, weil dort je nach Einstellung still ein lokales Modell einspringt. Das darf im Browser nicht passieren.
+/// Fragt ausdrücklich ein Cloud-Modell, für Dateien und Recherche. Nur aus einem Knopf heraus, neben dem steht, was rausgeht.
+/// Geht nicht über `Brain`, weil dort je nach Einstellung still ein lokales Modell einspringt.
 @MainActor enum CloudDesk {
     /// Gemini zuerst, sonst was verbunden ist. nil ohne Netz oder ohne Zugang.
     static func kind(_ brain: Brain) -> CloudKind? {

@@ -10,18 +10,18 @@ enum CalmTab: String, CaseIterable, Identifiable {
 }
 /// Was von unten aufgeht. Immer nur eins.
 enum CalmPop: Identifiable, Equatable {
-    case settings, brief, speak, gym, move, wardrobe, videos, alarm, newItem(Date), item(String), streak(UUID), routine(UUID), pack(UUID)
+    case settings, brief, speak, log, gym, move, wardrobe, videos, alarm, newItem(Date), item(String), streak(UUID), routine(UUID), pack(UUID)
     var id: String {
         switch self {
-        case .settings: "settings"; case .brief: "brief"; case .speak: "speak"; case .gym: "gym"; case .move: "move"; case .wardrobe: "wardrobe"; case .videos: "videos"; case .alarm: "alarm"
+        case .settings: "settings"; case .brief: "brief"; case .speak: "speak"; case .log: "log"; case .gym: "gym"; case .move: "move"; case .wardrobe: "wardrobe"; case .videos: "videos"; case .alarm: "alarm"
         case .newItem(let d): "new\(d.timeIntervalSince1970)"; case .item(let s): "item" + s; case .streak(let u): "streak\(u)"; case .routine(let u): "routine\(u)"; case .pack(let u): "pack\(u)"
         }
     }
-    var full: Bool { switch self { case .gym, .routine, .brief: true; default: false } }
+    var full: Bool { switch self { case .gym, .routine, .brief, .log: true; default: false } }
 }
 
 extension Conductor {
-    /// Bereiche, die im ruhigen Design einen eigenen Platz haben. false: öffnet sich wie bisher.
+    /// Bereiche mit eigenem Tab oder Fenster. false: legt sich über die Tabs.
     func openCalm(_ m: Module) -> Bool {
         func go(_ t: CalmTab) { sounds.play(.shift); withAnimation(.torque) { deep = nil; pop = nil; tab = t } }
         switch m {
@@ -29,13 +29,9 @@ extension Conductor {
         case .day: go(.calendar)
         case .habits: go(.streak)
         case .body: go(.body); Task { await body.refresh(force: false) }
-        case .journal: go(.slimely)
+        case .chat: go(.slimely)
+        case .journal: withAnimation(.torque) { deep = nil }; pop = .log
         case .system: pop = .settings
-        case .chat, .terminal:
-            guard deep != m else { return true }
-            sounds.play(.shift); pop = nil
-            withAnimation(.torque) { deep = m }
-            if m == .terminal { linux.show(true); linux.start() }
         default: pop = nil; return false
         }
         return true
@@ -50,7 +46,7 @@ extension Conductor {
     func shows(_ m: Module) -> Bool { !hidden.contains(m.rawValue) }
 }
 
-struct CalmRoot: View {
+struct RootView: View {
     @Environment(Conductor.self) private var c
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var still
@@ -68,8 +64,8 @@ struct CalmRoot: View {
                 .tint(c.tab.color)
                 .allowsHitTesting(c.deep == nil).accessibilityHidden(c.deep != nil)
                 if let m = c.deep { DeepView(module: m).id(m).background(Ink.ground.ignoresSafeArea()).transition(still ? .opacity : .move(edge: .trailing)) }
-                if c.touring { Tour().transition(.move(edge: .bottom)) }
-                VStack(spacing: 6) { RecordingBadge(); if c.deep != nil { WorkBadge() }; Spacer() }.padding(.top, 4).animation(.torque, value: c.state)
+                if c.touring { Tour().transition(.move(edge: .bottom).combined(with: .opacity)) }
+                VStack(spacing: 6) { RecordingBadge(); WorkBadge(); Spacer() }.padding(.top, 4).animation(.torque, value: c.state)
                 if c.needsKey(.home) { LockView().background(Ink.ground.ignoresSafeArea()).transition(.opacity) }
             }
         }
@@ -89,6 +85,7 @@ struct CalmRoot: View {
             Color.clear.fullScreenCover(isPresented: Binding(get: { c.meeting }, set: { c.meeting = $0 })) { MeetScreen().environment(c).environment(\.accent, c.accent) }
         }
         .environment(\.accent, c.accent).tint(c.accent)
+        .onChange(of: c.pop) { _, new in if new == nil { c.look.apply() } }
         .onChange(of: phase) { _, new in if new == .active { Task { await c.becameActive() } } else if new == .background { c.becameInactive() } }
         .task {
             #if DEBUG
@@ -114,7 +111,7 @@ struct CalmRoot: View {
         case .calendar: CalendarPage()
         case .streak: StreakPage()
         case .body: CalmBody()
-        case .slimely: LogPage()
+        case .slimely: CalmChat()
         }
     }
 }
@@ -134,6 +131,7 @@ struct PopView: View {
         case .settings: CalmSettings()
         case .brief: BriefPage()
         case .speak: SpeakPage()
+        case .log: if c.needsKey(.journal) { LockView() } else { LogPage() }
         case .gym: GymPage()
         case .move: MovePage()
         case .wardrobe: WardrobePage()
@@ -382,7 +380,7 @@ extension Conductor {
         Task {
             await agenda.refresh()
             switch UserDefaults.standard.string(forKey: "pop") ?? "" {
-            case "gym": pop = .gym; case "brief": pop = .brief; case "speak": pop = .speak; case "settings": pop = .settings; case "wardrobe": pop = .wardrobe; case "alarm": pop = .alarm; case "move": pop = .move; case "new": pop = .newItem(now)
+            case "gym": pop = .gym; case "brief": pop = .brief; case "speak": pop = .speak; case "log": pop = .log; case "settings": pop = .settings; case "wardrobe": pop = .wardrobe; case "alarm": pop = .alarm; case "move": pop = .move; case "new": pop = .newItem(now)
             case "month": if let h = habits.habits.first(where: { $0.title == "Gym" }) { pop = .streak(h.id) }
             case "routine": if let h = habits.habits.first(where: { !Streaks.shared.plus($0).steps.isEmpty }) { pop = .routine(h.id) }
             default: break

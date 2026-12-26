@@ -60,14 +60,18 @@ jobs:
           for i in $(seq 1 60); do grep -q ENDE $D/stimme.txt 2>/dev/null && break; sleep 10; done
           cp $D/stimme.* bilder/ || true; cat bilder/stimme.txt || true
           shot ruhig_home 45 -welcomed YES -show home
-          for m in day habits body journal chat; do shot ruhig_$m 16 -welcomed YES -show $m; done
-          for p in gym brief speak settings wardrobe alarm move new month routine; do shot fenster_$p 14 -welcomed YES -show home -pop $p; done
-          for m in mail radio orders offline documents memory cards; do shot alt_$m 14 -welcomed YES -show $m; done
-          xcrun simctl ui $ID appearance dark
-          for m in home day habits body journal; do shot dunkel_$m 14 -welcomed YES -show $m; done
-          for p in gym month settings; do shot dunkel_$p 14 -welcomed YES -show home -pop $p; done
-          for m in home day chat system; do shot kern_$m 18 -welcomed YES -look.calm NO -show $m; done
-          xcrun simctl ui $ID appearance light
+          for m in day habits body chat; do shot ruhig_$m 16 -welcomed YES -show $m; done
+          shot leer_chat 14 -welcomed YES -show chat -empty YES
+          for p in gym brief speak log settings wardrobe alarm move new month routine; do shot fenster_$p 14 -welcomed YES -show home -pop $p; done
+          for m in mail radio orders offline documents memory cards make; do shot alt_$m 14 -welcomed YES -show $m; done
+          # Hell und dunkel über die eigene Einstellung, das iPhone steht dabei auf hell
+          for m in home day habits body chat; do shot dunkel_$m 14 -welcomed YES -look.mode dark -show $m; done
+          for p in gym month settings log; do shot dunkel_$p 14 -welcomed YES -look.mode dark -show home -pop $p; done
+          # Befehle im Satz
+          shot befehl_dunkel 16 -welcomed YES -show chat -empty YES -say "Mach den Dark Mode an"
+          xcrun simctl spawn $ID defaults delete $B look.mode 2>/dev/null || true
+          shot befehl_haken 16 -welcomed YES -show chat -empty YES -say "Hak Gym ab"
+          for n in 0 1 2 3 4; do shot tour_$n 12 -welcomed YES -show home -tour $n; done
           for s in bite brain access; do shot willkommen_$s 12 -step $s; done
           protokoll
       - uses: actions/upload-artifact@v4

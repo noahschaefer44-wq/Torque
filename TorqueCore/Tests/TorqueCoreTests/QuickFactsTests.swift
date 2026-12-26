@@ -80,7 +80,7 @@ final class ForecastTests: XCTestCase {
         XCTAssertEqual(Forecast.prompt(days, now: now, calendar: cal).split(separator: "\n").count, 5)
     }
     func testHelp() {
-        let off = AppHelp.State(mailConnected: false, calendar: true, linux: true, webSearch: false, images: false, online: true); var on = off; on.mailConnected = true
+        let off = AppHelp.State(mailConnected: false, calendar: true, webSearch: false, images: false, online: true); var on = off; on.mailConnected = true
         for q in ["Kannst du meine emails lesen", "Kannst du meine E-Mails lesen?", "Hast du Zugriff auf meine Mails?"] { XCTAssertEqual(AppHelp.answer(q, off)?.hasPrefix("Noch nicht"), true, q); XCTAssertEqual(AppHelp.answer(q, on)?.hasPrefix("Ja"), true, q) }
         XCTAssertEqual(AppHelp.answer("Was kannst du alles?", off)?.contains("Postfach ist nicht verbunden"), true); XCTAssertNil(AppHelp.answer("Kannst du die Mail von Anna lesen und zusammenfassen?", on)); XCTAssertNil(AppHelp.answer("Was kannst du mir über Rom sagen", off))
     }

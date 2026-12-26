@@ -16,7 +16,7 @@ import WidgetKit
     @ObservationIgnored private var line: [Arrival] = []
     @ObservationIgnored private var working = false
     private var c: Conductor { .shared }
-    var ready: Bool { c.welcomed && c.booted && !c.greeting && !c.needsKey(.home) }
+    var ready: Bool { c.welcomed && c.booted && !c.needsKey(.home) }
 
     /// Sofort oder sobald die App bereit ist.
     func whenReady(_ work: @escaping @MainActor () -> Void) { if ready { work() } else { waiting.append(work) } }
@@ -32,11 +32,11 @@ import WidgetKit
         guard let link = TorqueLink(url) else { return }
         whenReady { [self] in
             switch link {
-            case .open(let name): if let m = Module(rawValue: name) { if m == .home, c.deep != nil { c.back() } else { c.open(m) } }
-            case .note: if c.calm { c.pop = .speak } else { noting = true }
+            case .open(let name): if let m = Module(rawValue: name) { c.open(m) }
+            case .note: c.pop = .speak
             case .talk: c.startTalk()
-            case .listen: if c.calm { c.pop = .speak; return }; c.open(.home); if c.state != .listening { c.toggleListening() }
-            case .journal: c.open(.journal); if c.calm { Logbook.shared.talk(); return }; if !c.recording { c.startJournal() }
+            case .listen: c.pop = .speak
+            case .journal: c.open(.journal); Logbook.shared.talk()
             case .inbox: collect()
             // Eine Adresse kann jede Webseite aufrufen. Deshalb geschieht hier nichts ohne ein Tippen.
             case .shared(let item, let action): arrival = Arrival(item: item, action: action)
@@ -117,7 +117,7 @@ import WidgetKit
                 let url = try Self.temporary(d, a.item.title, "pdf"); defer { try? FileManager.default.removeItem(at: url) }
                 doc = try await c.documents.importPDF(url)
             } else { doc = try await c.documents.importScan([d]) }
-            c.driver.pulse(0.8); c.sounds.play(.done)
+            c.sounds.play(.done)
             c.say(doc.findings.isEmpty ? "Abgelegt: \(doc.title)" : "Abgelegt, \(doc.findings.count) Fristen oder Beträge gefunden.")
         }
     }
@@ -231,10 +231,8 @@ import WidgetKit
                 }
             }
             let look = SlimeWardrobe.shared.look
-            s.calm = c.calm; s.color = look.color; s.gear = look.gear.rawValue; s.asleep = SleepGuard.shared.asleep
+            s.color = look.color; s.gear = look.gear.rawValue; s.asleep = SleepGuard.shared.asleep
             s.bite = c.persona.bite
-            let w = c.theme.palette.warm
-            s.accent = [Double(w.x), Double(w.y), Double(w.z)].map { $0 + (1 - $0) * 0.08 }
             if s != last { Bridge.write(s, BridgeName.snapshot); last = s }
         }
         WidgetCenter.shared.reloadAllTimelines()
@@ -271,7 +269,6 @@ struct OutsideDoor: ViewModifier {
             .onChange(of: c.agenda.reminders) { Feed.soon() }
             .onChange(of: c.links.todos) { Feed.soon() }
             .onChange(of: c.persona.bite) { Feed.soon() }
-            .onChange(of: c.theme) { Feed.soon() }
             .sheet(isPresented: $outside.noting) { QuickNoteView(speakNow: QuickNote.shared.filed == nil).environment(c).environment(\.accent, c.accent) }
             .sheet(item: $outside.arrival) { ParcelView(arrival: $0).environment(c).environment(\.accent, c.accent) }
     }

@@ -864,7 +864,6 @@ private extension SyncSettings {
     func differences(to other: SyncSettings) -> String {
         var out: [String] = []
         if nick != other.nick { out.append(nick.isEmpty ? "kein Spitzname" : "Spitzname " + nick) }
-        if theme != other.theme { out.append("Farbe " + (Theme(rawValue: theme)?.name ?? "Standard")) }
         return out.joined(separator: ", ")
     }
 }

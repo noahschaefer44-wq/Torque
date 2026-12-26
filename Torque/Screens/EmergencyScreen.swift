@@ -10,7 +10,7 @@ struct EmergencyScreen: View {
     enum Page: String, Identifiable { case card, map, articles; var id: String { rawValue } }
     var body: some View {
         VStack(spacing: 0) {
-            ModuleHeader(module: .offline, sub: NetGate.shared.offlineMode ? "Alles läuft auf dem iPhone" : "Bereit, auch ohne Netz", core: 110)
+            ModuleHeader(module: .offline, sub: NetGate.shared.offlineMode ? "Alles läuft auf dem iPhone" : "Bereit, auch ohne Netz")
             ScrollView {
                 VStack(spacing: 14) {
                     Button { if let u = URL(string: "tel:112") { openURL(u) } } label: {
@@ -224,5 +224,35 @@ private struct OfflineMap: View {
         var river = Path(); for l in t.lines where l.road == nil { river.addLines(l.points.map(pt)) }
         h.stroke(river, with: .color(Color(red: 0.14, green: 0.28, blue: 0.38)), lineWidth: 1.4 * k)
         for p in t.places { let at = pt(p.point); if at.x > 0, at.y > 0, at.x < s.width, at.y < s.height { labels.append((p, at)) } }
+    }
+}
+
+/// Notfallmodus: Timely fasst das Netz nicht mehr an.
+struct OfflineRows: View {
+    @Environment(Conductor.self) private var c
+    @State private var ready: OfflineReadiness?
+    var body: some View {
+        @Bindable var net = NetGate.shared
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: $net.offlineMode) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Alles offline").font(.read).foregroundStyle(Ink.primary)
+                    Text("Kein Konto, keine Cloud, kein Netzzugriff. KI, Sprache, Termine, Logbuch und Gedächtnis laufen auf dem iPhone.").font(.small).foregroundStyle(Ink.secondary)
+                }
+            }
+            if let ready {
+                check("KI auf dem iPhone", ready.model, "Lade oben ein Modell, solange du Netz hast")
+                check("Deutsch verstehen", ready.speech, "Lade in iOS die Diktiersprache Deutsch")
+                check("Deutsch sprechen", ready.voice, "Lade in iOS eine deutsche Stimme")
+            }
+            Text("Ohne Netz wechselt Timely von selbst zur KI auf dem iPhone. Lebensgefahr: 112 wählen, das geht auch über fremde Mobilfunknetze.").font(.small).foregroundStyle(Ink.muted)
+        }
+        .task(id: c.brain.activeModelName) { ready = await NetGate.shared.readiness() }
+    }
+    private func check(_ t: String, _ ok: Bool, _ fix: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: ok ? "checkmark" : "exclamationmark").font(.ui(14, .semibold)).foregroundStyle(ok ? c.accent : Ink.warn).frame(width: 20)
+            VStack(alignment: .leading, spacing: 0) { Text(t).font(.ui(16)).foregroundStyle(Ink.primary); if !ok { Text(fix).font(.small).foregroundStyle(Ink.secondary) } }
+        }.accessibilityElement(children: .combine)
     }
 }

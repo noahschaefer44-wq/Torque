@@ -11,7 +11,7 @@ enum PackError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .managedByIOS: "Das verwaltet iOS. Löschen geht nur in den iPhone-Einstellungen."
-        case .missing(let name): "Für \(name) fehlt noch die Übersetzung. Lade sie im Store unter Übersetzung."
+        case .missing(let name): "Für \(name) fehlt noch die Übersetzung. Lade sie in den Einstellungen unter Downloads."
         case .unsupported: "Dieses Sprachpaar kann iOS nicht übersetzen."
         case .language: "Ich erkenne die Sprache des Textes nicht."
         case .noLoader: "Der Ladedialog von iOS lässt sich hier nicht öffnen."

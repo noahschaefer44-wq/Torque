@@ -22,13 +22,14 @@ struct DayRow: Identifiable {
             guard cal.isDate(due, inSameDayAs: day) || today && late || today && r.due == nil && !r.done else { continue }
             let i = Planbook.shared.item(r.id), pic = Pictures.shared.art(i, r.title)
             let days = cal.dateComponents([.day], from: cal.startOfDay(for: due), to: start).day ?? 0
-            out.append(DayRow(id: "r" + r.id, title: r.title, note: late ? (days == 1 ? "seit gestern offen" : "seit \(days) Tagen offen") : r.done ? "schon erledigt" : "", minute: r.hasTime ? minute(due) : nil, area: i?.color ?? PlanArea.of(picture: pic.picture), done: r.done, late: late, what: .task(r), picture: pic.picture, drawing: pic.drawing))
+            out.append(DayRow(id: "r" + r.id, title: r.title.bare, note: late ? (days == 1 ? "seit gestern offen" : "seit \(days) Tagen offen") : r.done ? "schon erledigt" : "", minute: r.hasTime ? minute(due) : nil, area: i?.color ?? PlanArea.of(picture: pic.picture), done: r.done, late: late, what: .task(r), picture: pic.picture, drawing: pic.drawing))
         }
         for e in c.agenda.events(on: day) {
             let i = Planbook.shared.item(e.id), pic = Pictures.shared.art(i, e.title)
             if let i, i.kind == .away { out.append(DayRow(id: "e" + e.id, title: i.title, note: "", minute: nil, area: .familie, done: false, what: .away(i), picture: i.picture, drawing: i.drawing)); continue }
-            let note = e.isAllDay ? "ganzer Tag" : "bis \(e.end.clock)" + (e.location.isEmpty ? "" : ", \(e.location)")
-            out.append(DayRow(id: "e" + e.id, title: e.title, note: note, minute: e.isAllDay ? nil : max(0, e.start < start ? 0 : minute(e.start)), area: i?.color ?? PlanArea.of(picture: pic.picture), done: !e.isAllDay && e.end < now, what: .event(e), picture: pic.picture, drawing: pic.drawing))
+            let long = e.end.timeIntervalSince(e.start) > 15 * 60
+            let note = [e.isAllDay || !long ? "" : "bis \(e.end.clock)", e.location].filter { !$0.isEmpty }.joined(separator: ", ")
+            out.append(DayRow(id: "e" + e.id, title: e.title.bare, note: note, minute: e.isAllDay ? nil : max(0, e.start < start ? 0 : minute(e.start)), area: i?.color ?? PlanArea.of(picture: pic.picture), done: !e.isAllDay && e.end < now, what: .event(e), picture: pic.picture, drawing: pic.drawing))
         }
         return out.sorted { ($0.minute ?? -1, $0.title) < ($1.minute ?? -1, $1.title) }
     }
@@ -110,21 +111,23 @@ struct DayRowView: View {
     var row: DayRow
     var body: some View {
         let color = Tint.of(row.area)
-        HStack(alignment: .top, spacing: 2) {
-            if case .event = row.what { Capsule().fill(row.done ? Ink.line : color).frame(width: 4, height: 34).frame(width: 44, height: 44) } else { CheckRing(title: row.title, color: row.late ? Tint.red : color, done: row.done) { check() } }
+        HStack(alignment: flat ? .center : .top, spacing: 2) {
+            if case .event = row.what { Capsule().fill(row.done ? Ink.line : color).frame(width: 4, height: flat ? 22 : 34).frame(width: 44, height: flat ? 44 : 56) } else { CheckRing(title: row.title, color: row.late ? Tint.red : color, done: row.done) { check() } }
             Button { open() } label: {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(row.title).font(.read).foregroundStyle(row.done ? Ink.secondary : Ink.primary).multilineTextAlignment(.leading)
                             .overlay { if row.done, !isEvent { PenMark(kind: .line, color: color, seed: row.title.count).frame(height: 7).padding(.horizontal, -4) } }
-                        note(color)
-                    }.padding(.top, 10)
+                        if !flat { note(color) }
+                    }.padding(.top, flat ? 0 : 10)
                     Spacer(minLength: 0)
                     if row.picture != nil || row.drawing != nil { PictureView(picture: row.picture, drawing: row.drawing).frame(width: 38, height: 38).opacity(row.done ? 0.4 : 1) }
-                }.frame(minHeight: 56).contentShape(Rectangle())
+                }.frame(minHeight: flat ? 48 : 56).contentShape(Rectangle())
             }.buttonStyle(PressStyle())
         }.padding(.leading, -10)
     }
+    /// Nur ein Titel, etwa ein Feiertag
+    private var flat: Bool { row.minute == nil && row.note.isEmpty }
     private var isEvent: Bool { if case .event = row.what { true } else { false } }
     private func note(_ color: Color) -> some View {
         let time = row.minute.map(clockText) ?? ""
@@ -164,6 +167,8 @@ enum DayWords {
             title = gap <= 60 ? "Gleich \(n.title)" : "Bis \(spoken(m)) hast du frei"
             note = gap <= 60 ? "Um \(clockText(m)) geht's los." : "Dann \(n.title)."
         } else if !left.isEmpty { title = left.count == 1 ? "Noch eine Sache offen" : "Noch \(left.count) Sachen offen"; note = "Zuerst \(left[0].title)." }
+        // Mitten in der Nacht hat niemand „frei“
+        if minute < 270, running == nil, let n = next, let m = n.minute, m >= 270 { title = "Schlaf jetzt lieber"; note = "Weiter geht's um \(clockText(m)) mit \(n.title)." }
         if late.count == 1 { note += " \(late[0].title) liegt noch von neulich." } else if late.count > 1 { note += " \(late.count) Sachen liegen noch von neulich." }
         if let away { note += " Du bist heute woanders: \(away)." }
         return (title, note)
@@ -172,5 +177,12 @@ enum DayWords {
     static func spoken(_ d: Date) -> String { spoken(Calendar.current.component(.hour, from: d) * 60 + Calendar.current.component(.minute, from: d)) }
     static func spoken(_ m: Int) -> String {
         switch m % 60 { case 0: names[m / 60 % 12]; case 30: "halb \(names[(m / 60 + 1) % 12])"; case 15: "Viertel nach \(names[m / 60 % 12])"; case 45: "Viertel vor \(names[(m / 60 + 1) % 12])"; default: clockText(m) }
+    }
+}
+extension String {
+    /// Titel ohne das Emoji davor. Ein Bild steht schon daneben.
+    var bare: String {
+        let cut = drop { c in c.isWhitespace || c.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value == 0xFE0F } }
+        return cut.isEmpty ? self : String(cut)
     }
 }

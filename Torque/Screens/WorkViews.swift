@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Laufende Funkwelle. Zeigt auf einen Blick, dass Slimely arbeitet und die App nicht hängt.
+/// Laufende Welle. Zeigt auf einen Blick, dass Slimely arbeitet und die App nicht hängt.
 struct SignalWave: View {
     @Environment(\.accent) private var accent
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -35,12 +35,11 @@ struct Elapsed: View {
     }
 }
 
-/// Im Gespräch, solange noch kein Wort da ist: Slimely am Sender, was er tut, wie lange schon, und der Weg hinaus.
+/// Im Gespräch, solange noch kein Wort da ist: was Slimely tut, wie lange schon, und der Weg hinaus.
 struct WorkRow: View {
     @Environment(Conductor.self) private var c
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            if c.rig.watt { WattFigure(pose: .think).frame(width: 108, height: 142).padding(.leading, -10) }
             VStack(alignment: .leading, spacing: 8) {
                 Text(c.step ?? "Ich bin dran.").font(.ui(17)).foregroundStyle(Ink.primary).fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
                 SignalWave()
@@ -60,13 +59,13 @@ struct WorkRow: View {
 struct WorkBadge: View {
     @Environment(Conductor.self) private var c
     var body: some View {
-        if c.state == .thinking, c.page != .chat || c.deep != nil, c.deep != .voice, c.notice == nil {
+        if c.state == .thinking, !c.chatting, c.deep != .voice, c.notice == nil {
             Button { c.open(.chat) } label: {
                 HStack(spacing: 10) {
                     SignalWave(height: 14).frame(width: 60)
                     Text(c.step ?? "Slimely arbeitet").font(.small).foregroundStyle(Ink.primary).lineLimit(1)
                     if let s = c.workSince { Elapsed(since: s) }
-                }.padding(.horizontal, 16).frame(minHeight: 44).glassEffect(AppDesign.calm ? .regular : .regular.tint(.black.opacity(0.55)), in: .capsule)
+                }.padding(.horizontal, 16).frame(minHeight: 44).glassEffect(.regular, in: .capsule)
             }.buttonStyle(PressStyle()).padding(.horizontal, 20).transition(.move(edge: .top).combined(with: .opacity)).accessibilityLabel("Slimely arbeitet. Zum Gespräch")
         }
     }

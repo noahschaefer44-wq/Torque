@@ -1,7 +1,7 @@
 import SwiftUI
 import TorqueCore
 
-/// Einstieg als Funkspruch: Slimely fragt, man antwortet. Der Kern steht dahinter und wandert danach in die App.
+/// Einstieg: Slimely fragt, man antwortet.
 struct WelcomeScreen: View {
     @Environment(Conductor.self) private var c
     enum Step: String, Codable { case hello, email, password, login, reset, code, renew, second, done, bite, brain, access }
@@ -27,12 +27,9 @@ struct WelcomeScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                if !AppDesign.calm { CoreSlot(module: .home, fill: 0.46) }
                 WattFigure(pose: pose).frame(maxWidth: .infinity, alignment: .center).padding(.top, 26)
             }
             .frame(maxWidth: .infinity).frame(maxHeight: field != nil ? 190 : pinned == nil ? 330 : 236)
-            // Slimely läuft aus, bevor sein unterer Rand zu sehen ist
-            .mask { LinearGradient(stops: [.init(color: .black, location: AppDesign.calm ? 0.99 : 0.72), .init(color: AppDesign.calm ? .black : .clear, location: AppDesign.calm ? 1 : 0.95)], startPoint: .top, endPoint: .bottom) }
             .contentShape(Rectangle()).onTapGesture { field = nil }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -45,8 +42,6 @@ struct WelcomeScreen: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 20)
             }
             .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively).scrollIndicators(.hidden)
-            // Funken und Bahnen des Kerns enden über dem Text
-            .background { LinearGradient(stops: [.init(color: Ink.ground.opacity(0), location: 0), .init(color: Ink.ground, location: 0.07)], startPoint: .top, endPoint: .bottom).padding(.top, -24).ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
             // Der nächste Schritt bleibt immer ganz sichtbar, egal wie lang der Inhalt ist
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let pinned {
@@ -57,7 +52,7 @@ struct WelcomeScreen: View {
         }
         .animation(.torque, value: step).animation(.torque, value: field)
         .onChange(of: step) { _, new in
-            problem = nil; visible = false; c.sounds.play(.shift); c.driver.pulse(new == .done ? 1.2 : 0.3)
+            problem = nil; visible = false; c.sounds.play(.shift)
             c.state = working ? .thinking : .idle
             field = switch new { case .email: .email; case .password, .login: .password; case .code, .second: .code; default: nil }
         }
@@ -117,7 +112,7 @@ struct WelcomeScreen: View {
         }
     }
     private var speech: String {
-        if working { return slow ? "Dauert länger als sonst. Ich bleib dran." : "Moment, ich funke." }
+        if working { return slow ? "Dauert länger als sonst. Ich bleib dran." : "Moment." }
         switch step {
         case .hello: return "\(Festive.greeting(hour: Calendar.current.component(.hour, from: Date()))). Hier Slimely. Wer spricht?"
         case .email: return known ? "Unter welcher Adresse kenne ich dich?" : "\(first). Klingt nach Arbeit. Wohin darf ich dir schreiben?"
@@ -206,7 +201,7 @@ struct WelcomeScreen: View {
                 wide("Los", filled: true) { step = .bite }
             case .bite:
                 Text("So rede ich mit dir. Dreh, bis es passt.").font(.read).foregroundStyle(Ink.secondary)
-                Knob(title: "Biss", value: Binding(get: { Double(c.persona.bite) }, set: { c.persona.bite = Int($0) }), range: 0...10, size: 124) { "\(Int($0)), \(ConsoleScreen.bite(Int($0)).lowercased())" }
+                Knob(title: "Biss", value: Binding(get: { Double(c.persona.bite) }, set: { c.persona.bite = Int($0) }), range: 0...10) { "\(Int($0)), \(ConsoleSheet.bite(Int($0)).lowercased())" }
             case .brain:
                 BrainChoice()
             case .access:
@@ -315,7 +310,7 @@ struct FieldLook: ViewModifier {
     var plain = true
     func body(content: Content) -> some View {
         Group { if plain { content.font(.ui(18)) } else { content } }.foregroundStyle(Ink.primary).padding(.horizontal, 16).frame(minHeight: 54)
-            .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(AppDesign.calm ? Ink.field : Color.black.opacity(0.5)); RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? accent : Ink.line, lineWidth: on ? 1.5 : 1) }
+            .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Ink.field); RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? accent : Ink.line, lineWidth: on ? 1.5 : 1) }
             .animation(.quick, value: on)
     }
 }

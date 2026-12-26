@@ -9,7 +9,6 @@ Payload/
 *.ipa
 __pycache__/
 Package.resolved
-linux/work/
 Widgets/Info.plist
 Share/Info.plist
 *.entitlements

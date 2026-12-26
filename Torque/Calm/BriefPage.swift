@@ -29,7 +29,7 @@ struct BriefPage: View {
         return "\(hi).\n\(Int(w.temperature.rounded())) Grad, \(w.text.prefix(1).lowercased() + w.text.dropFirst())"
     }
     private func para(_ head: String, _ text: String, source: String = "", link: String = "") -> some View {
-        var a = AttributedString(head + " "); a.font = .ui(17, .semibold); a.foregroundColor = Ink.primary
+        var a = AttributedString(head.isEmpty ? "" : head + " "); a.font = .ui(17, .semibold); a.foregroundColor = Ink.primary
         var b = AttributedString(text); b.foregroundColor = Ink.primary
         var out = a + b
         if !source.isEmpty { var s = AttributedString("  " + source); s.font = .ui(15); s.foregroundColor = Ink.secondary; if let u = URL(string: link), ["https", "http"].contains(u.scheme ?? "") { s.link = u }; out += s }
@@ -38,7 +38,7 @@ struct BriefPage: View {
     @ViewBuilder private func part(_ p: BriefDesk.Part) -> some View {
         switch p {
         case .news:
-            if let b = d.brief, !b.items.isEmpty { ForEach(b.items, id: \.self) { i in para(i.head.hasSuffix(".") ? i.head : i.head + ".", i.text, source: i.source, link: i.link) } }
+            if let b = d.brief, !b.items.isEmpty { ForEach(b.items, id: \.self) { i in para(i.head.isEmpty || i.head.hasSuffix(".") ? i.head : i.head + ".", i.text, source: i.source, link: i.link) } }
             else if d.writing { HStack(spacing: 10) { ProgressView(); Text("Ich lese gerade die Nachrichten.").font(.read).foregroundStyle(Ink.secondary) }.padding(.bottom, 13) }
         case .talk:
             if let b = d.brief, !b.talk.isEmpty { VStack(alignment: .leading, spacing: 4) { Line().padding(.bottom, 10); Text("Heute kannst du mitreden bei: \(b.talkTitle)").font(.ui(20, .semibold)).foregroundStyle(Tint.orange).fixedSize(horizontal: false, vertical: true); Text(b.talk).font(.read).lineSpacing(3).foregroundStyle(Ink.primary).fixedSize(horizontal: false, vertical: true); Line().padding(.top, 10) }.padding(.bottom, 13) }

@@ -11,7 +11,7 @@ struct RecorderScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ModuleHeader(module: .recorder, sub: sub, core: c.recorder.isOn ? 24 : 84)
+            ModuleHeader(module: .recorder, sub: sub)
             if c.recorder.isOn { TapeDeck { finish() }.transition(.opacity) } else { list.transition(.opacity) }
         }
         .animation(.torque, value: c.recorder.isOn)
@@ -90,7 +90,7 @@ struct RecorderScreen: View {
         let now = Date(), running = c.agenda.events(on: now).first { !$0.isAllDay && $0.start <= now && $0.end > now }
         c.recorder.vocabulary = Array(Set(c.agenda.events.map(\.title))).filter { $0.count < 40 }
         Task {
-            do { try await c.recorder.start(agreement, title: running?.title); c.sounds.play(.open); c.driver.pulse(0.6) }
+            do { try await c.recorder.start(agreement, title: running?.title); c.sounds.play(.open) }
             catch { c.fail(error) }
         }
     }
@@ -203,7 +203,7 @@ private struct Reels: View {
 struct RecordingBadge: View {
     @Environment(Conductor.self) private var c
     var body: some View {
-        if c.recorder.isOn, c.module != .recorder {
+        if c.recorder.isOn, c.deep != .recorder {
             Button { c.open(.recorder) } label: {
                 HStack(spacing: 8) {
                     Lamp(on: c.recorder.phase == .running, color: Ink.warn)
@@ -361,7 +361,7 @@ struct RecordingDetail: View {
                     if f.hasTime { _ = try await c.agenda.addEvent(title: f.title, start: day, end: day.addingTimeInterval(Double(f.minutes ?? 60) * 60)) }
                     else { _ = try await c.agenda.addReminder(title: f.title, due: day, hasTime: false) }
                 } else { _ = try await c.agenda.addReminder(title: f.title, due: f.date, hasTime: f.hasTime) }
-                c.recorder.take(f, in: id); c.sounds.play(.done); c.feedRing()
+                c.recorder.take(f, in: id); c.sounds.play(.done)
             } catch { c.say(error.localizedDescription) }
         }
     }

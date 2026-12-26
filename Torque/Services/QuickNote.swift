@@ -71,7 +71,7 @@ import UIKit
             do {
                 let f = try await file(text)
                 draft = ""; filed = f; phase = .done
-                c.driver.pulse(0.6); c.sounds.play(.done)
+                c.sounds.play(.done)
             } catch { phase = .idle; problem = error.localizedDescription; c.sounds.play(.warn) }
         }
     }
@@ -198,7 +198,7 @@ import UIKit
         recent.removeAll { $0.id == f.id }
     }
     private func settle() {
-        Task { await c.agenda.refresh(); c.feedRing(); await c.replan(); Feed.soon() }
+        Task { await c.agenda.refresh(); await c.replan(); Feed.soon() }
     }
 }
 

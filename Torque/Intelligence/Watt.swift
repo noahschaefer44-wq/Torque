@@ -1,6 +1,6 @@
 import Foundation
 
-/// Slimely, der Funker: Ton, Grenzen und Haltung. Reiner Text, ohne KI prüfbar.
+/// Slimely: Ton, Grenzen und Haltung. Reiner Text, ohne KI prüfbar.
 enum Watt {
 
     // MARK: Prompt
@@ -211,14 +211,14 @@ enum Watt {
         case "reply": [
             ["\(t) wartet auf eine Antwort von dir.", "\(t) hat dich etwas gefragt.", "Eine Frage von \(t) ist noch offen."],
             ["\(t) hat gefragt, du hast geschwiegen. Zwei Sätze reichen.", "\(t) wartet noch. Ich habe einen Entwurf im Kopf.", "Offene Frage von \(t). Sie wird nicht kürzer."],
-            ["\(t) wartet. Totstellen gilt nicht als Antwort.", "\(t) funkt, du rauschst. Antworte mal.", "\(t) hat gefragt. Du hast geschaut, als wärst du ein Aquarium."],
+            ["\(t) wartet. Totstellen gilt nicht als Antwort.", "\(t) hat geschrieben, du schweigst. Antworte mal.", "\(t) hat gefragt. Du hast geschaut, als wärst du ein Aquarium."],
             ["\(t) wartet immer noch. Selbst mein Morsegerät ist gesprächiger als du.", "\(t) will eine Antwort. Ich tippe sie, du nickst. Mehr trau ich dir heute nicht zu.", "\(t) glaubt langsam, du bist verschollen. Beweis das Gegenteil."],
         ]
         case "streak": [
             ["\(t) ist heute noch offen.", "Heute fehlt noch \(t), dann geht deine Serie weiter.", "Noch ist Zeit für \(t)."],
             ["\(t) fehlt noch. Der Tag hat noch ein paar Stunden.", "\(t) ist offen. Wäre schade um die Strichliste.", "Heute fehlt \(t). Die kurze Fassung zählt auch."],
             ["\(t) fehlt. Willst du das so ins Logbuch schreiben?", "\(t) fehlt noch. Bis Mitternacht darfst du Zeitdruck Motivation nennen.", "Die ganze Serie, und \(t) soll ausgerechnet am Sofa scheitern?"],
-            ["\(t) fehlt, und du willst kneifen. Ich schreibe mit, in Tinte.", "\(t) fehlt. Reißt die Serie heute, funke ich das morgen auf allen Kanälen.",
+            ["\(t) fehlt, und du willst kneifen. Ich schreibe mit, in Tinte.", "\(t) fehlt. Reißt die Serie heute, hörst du das morgen den ganzen Tag.",
              "\(t) dauert kürzer als dein Gejammer darüber. Steh auf."],
         ]
         default: nil

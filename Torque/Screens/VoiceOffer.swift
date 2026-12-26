@@ -82,7 +82,7 @@ struct VoiceDoor: ViewModifier {
     @Environment(Conductor.self) private var c
     @State private var open = false
     private var free: Bool {
-        c.welcomed && c.booted && !c.greeting && !c.meeting && !c.touring && c.outgoing == nil && c.deep == nil && !c.needsKey(.home) && c.persona.speaks
+        c.welcomed && c.booted && !c.meeting && !c.touring && c.outgoing == nil && c.deep == nil && !c.needsKey(.home) && c.persona.speaks
             && !WattVoicePack.shared.offered && !WattVoicePack.shared.isReady && NetGate.shared.hasNetwork && !NetGate.shared.offlineMode
     }
     func body(content: Content) -> some View {

@@ -11,7 +11,7 @@ struct HeatCard: View {
             if !room.question.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .bottom, spacing: 8) {
-                        if c.rig.watt { WattFigure(pose: .worry).frame(width: 104, height: 136).padding(.leading, -8) }
+                        WattFigure(pose: .worry).frame(width: 104, height: 136).padding(.leading, -8)
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Das iPhone ist heiß").font(.wide(20)).foregroundStyle(Ink.primary)
                             Text(line).font(.read).lineSpacing(3).foregroundStyle(Ink.secondary)
@@ -99,7 +99,7 @@ struct BenchPanel: View {
         Panel(title: "Messlauf", note: "Jedes geladene Modell liest denselben Text und fasst ihn zusammen.") {
             if let bench = brain.bench {
                 HStack(alignment: .bottom, spacing: 10) {
-                    if c.rig.watt { WattFigure(pose: .think).frame(width: 88, height: 114) }
+                    WattFigure(pose: .think).frame(width: 88, height: 114)
                     VStack(alignment: .leading, spacing: 8) {
                         Text(bench.name).font(.wide(18)).foregroundStyle(Ink.primary).contentTransition(.opacity)
                         Scale(fraction: Double(bench.index - 1) / Double(max(1, bench.total)), color: c.accent).frame(height: 12).animation(.torque, value: bench.index).accessibilityHidden(true)
@@ -112,7 +112,7 @@ struct BenchPanel: View {
                 if let note = brain.benchNote { Text(note).font(.small).foregroundStyle(Ink.warn).padding(.top, 10) }
                 if let best = brain.advice, brain.activeSource != best {
                     HStack(alignment: .bottom, spacing: 10) {
-                        if c.rig.watt { WattFigure(pose: .point).frame(width: 88, height: 114) }
+                        WattFigure(pose: .point).frame(width: 88, height: 114)
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Nimm \(brain.title(of: best)). Klüger wird es bei dem Tempo auf diesem iPhone nicht.").font(.read).foregroundStyle(Ink.primary)
                             ActionButton(title: "Nutzen", filled: true) { c.stopAll(); withAnimation(.torque) { brain.accept(best) }; c.guardConversation(); c.sounds.play(.done) }
@@ -152,7 +152,7 @@ struct ReadingCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let p = reader.progress, p.document == id {
                     HStack(alignment: .bottom, spacing: 10) {
-                        if c.rig.watt { WattFigure(pose: p.cooling ? .sip : .think).frame(width: 96, height: 125).padding(.leading, -8) }
+                        WattFigure(pose: p.cooling ? .sip : .think).frame(width: 96, height: 125).padding(.leading, -8)
                         VStack(alignment: .leading, spacing: 8) {
                             WorkLine()
                             Scale(fraction: Double(p.index - 1) / Double(max(1, p.total)), color: c.accent).frame(height: 12).animation(.torque, value: p.index).accessibilityHidden(true)

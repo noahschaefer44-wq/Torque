@@ -49,12 +49,22 @@ import TorqueCore
                     self.hearing = false; self.gap = nil; self.c.state = .idle
                     let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !t.isEmpty else { self.c.say("Ich habe nichts gehört."); return }
-                    if let n { self.answer(n, t, day: day) } else { self.hear(t, day: day) }
+                    if let n { self.answer(n, t, day: day) }
+                    // Eine Frage oder ein Befehl gehört nicht ins Tagebuch
+                    else if Speech.isQuestion(t) || AppCommand.parse(t, now: Date()) != nil { self.c.pop = nil; self.c.open(.chat); self.c.submit(t) }
+                    else { self.hear(t, day: day) }
                 }
             } catch { hearing = false; gap = nil; c.fail(error) }
         }
     }
     func quiet() { if hearing { c.listener.cancel(); hearing = false; gap = nil; c.state = .idle } }
+    /// App geht in den Hintergrund: Gesagtes behalten statt verwerfen
+    func keepSpoken() { if hearing { c.listener.stop() } }
+    func erase(_ day: Date) {
+        guard let p = pages.removeValue(forKey: HabitLogic.key(day)) else { return }
+        keep()
+        if let e = c.journal.entries.first(where: { $0.id == p.entry }) { do { try c.journal.delete(e) } catch { c.fail(error) } }
+    }
 
     /// Der Rohtext liegt sicher im Tagebuch, bevor die KI ihn anfasst.
     func hear(_ text: String, day: Date = Logbook.today()) {
@@ -77,6 +87,7 @@ import TorqueCore
                 page.log = log
                 withAnimation(.torque) { put(page, day) }
                 c.sounds.play(.done)
+                if c.learns, let facts = try? await c.brain.completePersonal(system: MemoryPrompt.system(), prompt: String(text.prefix(5000)), maxTokens: 900) { _ = c.memory.merge(MemoryPrompt.parse(facts), source: "Logbuch, \(day.longDay)") }
             } catch { c.say("Gespeichert, wie du es gesagt hast. Schön schreiben ging gerade nicht: \(error.localizedDescription)") }
         }
     }
@@ -117,7 +128,7 @@ import TorqueCore
     }
 
     func notices(now: Date) -> [Notice] {
-        guard asks, c.calm, !c.nudges.evening else { return [] }
+        guard asks, !c.nudges.evening else { return [] }
         let cal = Calendar.current
         return (0..<3).compactMap { n in
             guard let day = cal.date(byAdding: .day, value: n, to: now), page(day) == nil, let at = cal.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: day), at > now else { return nil }

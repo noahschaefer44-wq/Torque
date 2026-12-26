@@ -20,11 +20,7 @@ struct Moment: TimelineEntry {
     var calendar = true                  // Termine sind bekannt
 
     private var cal: Calendar { .current }
-    var accent: Color {
-        if snapshot?.calm ?? true { return Tone.pair(0x2B5FD0, 0x8AAEFF) }
-        guard let a = snapshot?.accent, a.count == 3 else { return Tone.amber }
-        return Color(red: a[0], green: a[1], blue: a[2])
-    }
+    var accent: Color { Tone.pair(0x2B5FD0, 0x8AAEFF) }
     var today: [DayEvent] { events.filter { cal.isDate($0.start, inSameDayAs: date) || $0.start < date && $0.end > cal.startOfDay(for: date) } }
     /// Läuft gerade oder kommt heute noch.
     var next: DayEvent? { today.first { $0.end > date } }

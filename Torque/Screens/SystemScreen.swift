@@ -1,81 +1,15 @@
 import SwiftUI
 
-/// Seiten des Pults. Immer nur eine offen, deshalb ein Enum statt vieler Schalter.
+/// Unterseiten der Einstellungen. Immer nur eine offen, deshalb ein Enum statt vieler Schalter.
 enum ConsolePage: String, Identifiable, CaseIterable {
-    case profile, brain, packs, store, watt, voice, look, home, tube, rights, nudges, links, account, data, lock, device
+    case profile, brain, packs, watt, voice, key, rights, nudges, links, account, data, lock, device
     var id: String { rawValue }
     var title: String {
         switch self {
         case .profile: "Profil"; case .lock: "Sperre"; case .data: "Daten"
-        case .brain: "KI"; case .packs: "Downloads"; case .store: "Store"; case .watt: "Slimely"; case .voice: "Stimme und Töne"; case .look: "Kern und Farbe"
-        case .home: "Startseite"; case .tube: "Bildröhre"; case .rights: "Was Slimely darf"; case .nudges: "Mitteilungen"; case .links: "Verbindungen"; case .account: "Konto und Abgleich"; case .device: "Gerät"
+        case .brain: "KI"; case .packs: "Downloads"; case .watt: "Slimely"; case .voice: "Stimme und Töne"
+        case .key: "Aktionstaste"; case .rights: "Was Slimely darf"; case .nudges: "Mitteilungen"; case .links: "Verbindungen"; case .account: "Konto und Abgleich"; case .device: "Gerät"
         }
-    }
-}
-
-/// Das Pult: alle Bereiche und jede Einstellung.
-struct ConsoleScreen: View {
-    @Environment(Conductor.self) private var c
-    @State private var page: ConsolePage?
-    var body: some View {
-        VStack(spacing: 0) {
-            ModuleHeader(module: .system, sub: c.nick.isEmpty ? "Alle Bereiche und Einstellungen" : c.nick, core: 84)
-            ScrollView {
-                VStack(spacing: 14) {
-                    Panel(title: "Bereiche") {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                            area(.mail, mailNote); area(.journal, note(c.journal.entries.count, "Eintrag", "Einträge"))
-                            area(.memory, note(c.memory.graph.nodes.count, "Eintrag", "Einträge")); area(.documents, note(c.documents.documents.count, "Dokument", "Dokumente"))
-                            area(.habits, note(c.habits.habits.count, "Streak", "Streaks")); area(.offline, NetGate.shared.offlineMode ? "Alles offline" : "Karten, Wissen, 112")
-                            area(.orders, note(Autopilot.shared.orders.list.count, "Auftrag", "Aufträge")); area(.radio, "\(Autopilot.shared.radio.minutes) Min.")
-                            area(.make, "Dateien, Minis")
-                            area(.body, c.band.bpm.map { "Puls \($0)" } ?? "Puls, Schlaf")
-                            area(.recorder, c.recorder.isOn ? "Läuft gerade" : note(c.recorder.recordings.count, "Aufnahme", "Aufnahmen"))
-                            area(.cards, c.cards.due == 0 ? note(c.cards.decks.count, "Stapel", "Stapel") : "\(c.cards.due) fällig")
-                        }
-                    }
-                    Panel(title: "Du") {
-                        jack(.profile, c.dossier.title.isEmpty ? (c.nick.isEmpty ? "Ohne Namen" : c.nick) : c.dossier.title, !c.dossier.text.isEmpty)
-                        if c.account.isConfigured { jack(.account, c.account.user?.name ?? "Ohne Konto", c.account.user != nil) }
-                        jack(.data, c.sync.conflicts.isEmpty ? (c.backup.folderName == nil ? "Abgleich, Import, Sicherung" : "Wird gesichert") : "Slimely hat eine Frage", !c.sync.conflicts.isEmpty || c.backup.folderName != nil)
-                        jack(.lock, ["Aus", "Privates", "Ganze App"][min(2, max(0, c.rig.lock))], c.rig.lock > 0)
-                    }
-                    Panel(title: "Denken") {
-                        jack(.brain, c.brain.automatic ? "Automatisch" : c.brain.activeModelName, true)
-                        jack(.packs, "Modelle, Stimmen, Sprachen")
-                        jack(.store, c.extensions.activeSkill?.name ?? "Skills, Werkzeuge, MCP", c.extensions.activeSkill != nil)
-                    }
-                    Panel(title: "Slimely") {
-                        jack(.watt, Self.bite(c.persona.bite), true)
-                        jack(.voice, c.persona.speaks ? "Liest vor" : "Still", c.persona.speaks)
-                        jack(.rights, rights)
-                        Jack(title: "Kennenlernen", value: c.meet.answered == 0 ? "Noch nicht begonnen" : "\(c.meet.answered) Antworten", on: c.meet.answered > 0) { c.meeting = true }
-                    }
-                    Panel(title: "Gerät") {
-                        jack(.look, c.theme.name, true); jack(.home, "\(c.rig.lines) Hinweise"); jack(.tube, "")
-                        jack(.nudges, c.nudges.eventSoon || c.nudges.evening ? "An" : "Aus", c.nudges.eventSoon || c.nudges.evening)
-                        jack(.links, links, c.links.todoistOn || c.links.githubOn || c.links.health != nil)
-                        jack(.device, "\(Int((c.system.vitals.battery * 100).rounded())) %")
-                    }
-                }.padding(.horizontal, 16).padding(.bottom, 32)
-            }.scrollIndicators(.hidden)
-        }
-        .onAppear { if let s = c.sheet { page = ConsolePage(rawValue: s) } }
-        .sheet(item: $page) { ConsoleSheet(page: $0).environment(c).environment(\.accent, c.accent) }
-    }
-    static func bite(_ b: Int) -> String { switch b { case ...2: "Höflich"; case ...5: "Trocken"; case ...7: "Sarkastisch"; case 8, 9: "Beleidigend"; default: "Gnadenlos" } }
-    private var mailNote: String { c.mail.signedIn ? note(c.mail.threads.filter(\.unread).count, "neue Mail", "neue Mails") : "Nicht verbunden" }
-    private var rights: String { let n = [c.rig.mayRemind, c.rig.mayPlan, c.rig.mayScript].filter { $0 }.count; return n == 0 ? "Fragt immer" : "\(n) von 3 frei" }
-    private var links: String { [c.links.health != nil ? "Health" : nil, c.links.todoistOn ? "Todoist" : nil, c.links.githubOn ? "GitHub" : nil].compactMap { $0 }.joined(separator: ", ") }
-    private func note(_ n: Int, _ one: String, _ many: String) -> String { n == 0 ? "Leer" : n == 1 ? "1 \(one)" : "\(n) \(many)" }
-    private func jack(_ p: ConsolePage, _ value: String, _ on: Bool = false) -> some View { Jack(title: p.title, value: value, on: on) { page = p } }
-    private func area(_ m: Module, _ note: String) -> some View {
-        Button { c.open(m) } label: {
-            VStack(alignment: .leading, spacing: 2) { Text(m.title).font(.wide(17)).foregroundStyle(Ink.primary); Text(note).font(.small).foregroundStyle(Ink.secondary).lineLimit(1) }
-                .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading).padding(.horizontal, 14)
-                .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(AppDesign.calm ? Ink.field : .black.opacity(0.42)); RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LinearGradient(colors: AppDesign.calm ? [.clear, .clear] : [.black, Ink.primary.opacity(0.14)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
-                .contentShape(Rectangle())
-        }.buttonStyle(PressStyle())
     }
 }
 
@@ -88,29 +22,25 @@ struct ConsoleSheet: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if page == .store { StoreScreen() } else {
-                    ScrollView { VStack(alignment: .leading, spacing: 14) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(16) }.scrollDismissesKeyboard(.interactively)
-                }
-            }
-            .background(AppDesign.calm ? Ink.ground : Color(red: 0.035, green: 0.03, blue: 0.024))
+            ScrollView { VStack(alignment: .leading, spacing: 14) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(16) }.scrollDismissesKeyboard(.interactively)
+            .background(Ink.ground)
             .navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
-        .toggleStyle(.flip).modifier(Notices()).preferredColorScheme(AppDesign.calm ? nil : .dark)
+        .toggleStyle(.flip).modifier(Notices())
     }
+    static func bite(_ b: Int) -> String { switch b { case ...2: "Höflich"; case ...5: "Trocken"; case ...7: "Sarkastisch"; case 8, 9: "Beleidigend"; default: "Gnadenlos" } }
     private func percent(_ v: Double) -> String { v < 0.01 ? "Aus" : "\(Int((v * 100).rounded())) %" }
 
     @ViewBuilder private var content: some View {
         @Bindable var c = c
         @Bindable var brain = c.brain
         switch page {
-        case .store: EmptyView()
         case .profile: ProfileRows()
         case .data: DataRows()
         case .lock:
             Panel(title: "Face ID", note: "Sperrt, sobald du Timely verlässt.") { Tuner(options: [(0, "Aus"), (1, "Privates"), (2, "Alles")], selection: Binding(get: { c.rig.lock }, set: { v in Task { @MainActor in if await c.unlock() { c.rig.lock = v } } })) }
-            Text("Privates sind Tagebuch, Dokumente und Gedächtnis.").font(.small).foregroundStyle(Ink.secondary)
+            Text("Privates sind Logbuch, Dokumente und Gedächtnis.").font(.small).foregroundStyle(Ink.secondary)
         case .brain:
             Panel { Toggle(isOn: $brain.automatic) { label("Automatisch wählen", "Kurzes erledigt Apple, Schweres das stärkste Modell, das du erlaubst.") } }
             BrainChoice().padding(.horizontal, 4)
@@ -119,15 +49,14 @@ struct ConsoleSheet: View {
             HStack(alignment: .bottom) { WattFigure(pose: c.persona.bite >= 8 ? .point : c.persona.bite >= 4 ? .smirk : .idle).frame(width: 150, height: 195); Text(sample).font(.ui(18)).lineSpacing(4).foregroundStyle(Ink.primary).padding(.bottom, 24).contentTransition(.opacity).animation(.quick, value: sample) }
             Panel(title: "Umgangston", note: "Ab 8 mit Schimpfwörtern. Geht es dir schlecht oder um einen Notfall, lässt er das sein.") {
                 HStack(alignment: .top) {
-                    Knob(title: "Biss", value: Binding(get: { Double(c.persona.bite) }, set: { c.persona.bite = Int($0) }), range: 0...10, size: 116) { "\(Int($0)), \(ConsoleScreen.bite(Int($0)).lowercased())" }
-                    Knob(title: "Länge", value: Binding(get: { Double(c.persona.length) }, set: { c.persona.length = Int($0) }), range: 0...2, steps: 2, size: 116) { ["knapp", "normal", "ausführlich"][Int($0)] }
+                    Knob(title: "Biss", value: Binding(get: { Double(c.persona.bite) }, set: { c.persona.bite = Int($0) }), range: 0...10) { "\(Int($0)), \(Self.bite(Int($0)).lowercased())" }
+                    Knob(title: "Länge", value: Binding(get: { Double(c.persona.length) }, set: { c.persona.length = Int($0) }), range: 0...2, steps: 2) { ["knapp", "normal", "ausführlich"][Int($0)] }
                 }
             }
             Panel(title: "Eigene Vorgabe") {
                 TextField("", text: Binding(get: { c.persona.custom }, set: { c.persona.custom = String($0.prefix(400)) }), prompt: Text("Zum Beispiel: Nenn mich Chef und rede vom Wetter").foregroundStyle(Ink.muted), axis: .vertical).font(.read).foregroundStyle(Ink.primary).lineLimit(3...8).padding(12).background(Ink.field, in: .rect(cornerRadius: 10))
             }
             Panel {
-                Toggle("Figur anzeigen", isOn: $c.rig.watt)
                 DatePicker("Dein Geburtstag", selection: Binding(get: { birthday }, set: { c.rig.birthday = String(DayKey.of($0).suffix(5)) }), displayedComponents: .date).font(.read).environment(\.locale, .de).frame(minHeight: 52)
                 Text("Bleibt auf dem iPhone. Slimely braucht ihn für die Partymütze.").font(.small).foregroundStyle(Ink.secondary)
             }
@@ -146,49 +75,15 @@ struct ConsoleSheet: View {
                 Toggle("Töne", isOn: Binding(get: { c.sounds.enabled }, set: { c.sounds.enabled = $0; c.rig.clicks = c.rig.clicks }))
                 Knob(title: "Vibration", value: $c.rig.clicks, range: 0...1) { percent($0) }.padding(.top, 8)
             }
-        case .look:
-            Panel(title: "Frequenz") { Tuner(options: Theme.allCases.map { ($0, $0.name) }, selection: $c.theme) }
-            Panel(title: "Kern") {
-                HStack(alignment: .top) {
-                    Knob(title: "Leuchten", value: $c.rig.look.glow, range: 0.4...1.8, steps: 14) { percent($0) }
-                    Knob(title: "Funken", value: $c.rig.look.sparks, range: 0...2, steps: 10) { percent($0) }
-                }
-                HStack(alignment: .top) {
-                    Knob(title: "Tempo", value: $c.rig.look.tempo, range: 0.2...2, steps: 9) { percent($0) }
-                    Knob(title: "Dichte", value: $c.rig.look.density, range: 0.4...1.6, steps: 12) { percent($0) }
-                }.padding(.top, 16)
-            }
-            Panel(title: "Wechselt von selbst") {
-                Toggle(isOn: $c.rig.nightRed) { label("Nachts rot und dunkler", "22 bis 6 Uhr") }
-                Toggle("Bei Fokus fast weiß", isOn: $c.rig.focusWhite)
-                Toggle("Im Notfall rot", isOn: $c.rig.emergencyRed)
-                Toggle("Startsequenz", isOn: $c.rig.intro)
-                Toggle("Slimely grüßt beim Öffnen", isOn: $c.rig.greet)
-            }
-            Panel(title: "App-Symbol") { IconShelf() }
-        case .home:
-            Panel {
-                Knob(title: "Hinweise unter dem Termin", value: Binding(get: { Double(c.rig.lines) }, set: { c.rig.lines = Int($0) }), range: 0...6, steps: 6) { "höchstens \(Int($0))" }
-                Toggle("Wetter in der Kopfzeile", isOn: $c.rig.weather).padding(.top, 10)
-            }
-            ActionKeyPanel()
-            Panel(title: "Beginnt mit") { Tuner(options: Module.pages.map { ($0.rawValue, $0.title) }, selection: $c.rig.startPage) }
-        case .tube:
-            Panel {
-                HStack(alignment: .top) {
-                    Knob(title: "Wölbung", value: $c.rig.tubeCurve, range: 0...2, steps: 8) { percent($0 / 2) }
-                    Knob(title: "Schrift", value: Binding(get: { Double(c.rig.tubeText) }, set: { c.rig.tubeText = Int($0) }), range: 0...2, steps: 2) { ["klein", "mittel", "groß"][Int($0)] }
-                }
-            }
+        case .key: ActionKeyPanel()
         case .rights:
             Panel(title: "Ohne Nachfrage", note: "Senden und Löschen macht er nie allein.") {
                 Toggle("Erinnerungen anlegen", isOn: $c.rig.mayRemind)
                 Toggle(isOn: $c.rig.mayPlan) { label("Termine eintragen", "Nur wenn sich nichts überschneidet") }
                 Toggle(isOn: $c.rig.maySort) { label("Post einsortieren", "Legt Ordner an und räumt Unwichtiges weg") }
-                Toggle(isOn: $c.rig.mayScript) { label("Skripte in Linux ausführen", "Verschiebt oder löscht ein Skript etwas, fragt er trotzdem") }
             }
             Panel {
-                Toggle("Aus dem Tagebuch lernen", isOn: $c.learns)
+                Toggle("Aus dem Logbuch lernen", isOn: $c.learns)
                 ActionButton(title: "Gedächtnis leeren") { erasing = true }
                     .confirmationDialog(c.sync.enabled ? "Alle Einträge im Gedächtnis löschen, auch auf deinen anderen Geräten?" : "Alle Einträge im Gedächtnis löschen?", isPresented: $erasing, titleVisibility: .visible) { Button("Alles löschen", role: .destructive) { c.memory.eraseAll() } }
             }
@@ -207,7 +102,7 @@ struct ConsoleSheet: View {
         case .account:
             Panel { AccountRows() }
         case .device:
-            if AppDesign.calm { Panel(title: "App-Symbol") { IconShelf() } }
+            Panel(title: "App-Symbol") { IconShelf() }
             Gauges(v: c.system.vitals)
             Text("Wetterdaten: Open-Meteo.com").font(.small).foregroundStyle(Ink.muted).padding(.top, 12)
         }

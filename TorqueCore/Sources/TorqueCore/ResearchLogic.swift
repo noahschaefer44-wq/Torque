@@ -62,10 +62,15 @@ public enum ResearchLogic {
         }
         var out: [Candidate] = [], later: [Candidate] = [], per: [String: Int] = [:]
         for (c, _) in best.values.sorted(by: { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.url < $1.0.url }) {
-            let d = PilotRules.domain(URL(string: c.url)?.host ?? "")
+            let d = domain(URL(string: c.url)?.host ?? "")
             if per[d, default: 0] < 2 { per[d, default: 0] += 1; out.append(c) } else { later.append(c) }
         }
         return Array((out + later).prefix(limit))
+    }
+    /// Hauptadresse ohne Unterseiten, damit nicht alle Quellen von einem Anbieter kommen
+    static func domain(_ host: String) -> String {
+        let p = host.lowercased().split(separator: "."), short = p.count > 2 && p[p.count - 1].count == 2 && ["co", "com", "org", "net", "gov", "ac", "edu"].contains(p[p.count - 2])
+        return p.suffix(short ? 3 : 2).joined(separator: ".")
     }
     /// Die Stellen einer Seite, die zur Frage passen, in der Reihenfolge der Seite.
     public static func passages(_ text: String, question: String, points: [String], limit: Int) -> String {

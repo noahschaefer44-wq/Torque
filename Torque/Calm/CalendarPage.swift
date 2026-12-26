@@ -62,7 +62,7 @@ private struct DayBlock: View {
         for h in Planbook.shared.hits(on: day) {
             let i = h.item, m = i.hasTime && !i.allDay ? cal.component(.hour, from: h.start) * 60 + cal.component(.minute, from: h.start) : nil
             let what: DayRow.What = i.kind == .away ? .away(i) : .event(DayEvent(id: h.id, title: i.title, start: h.start, end: h.end, isAllDay: i.allDay, location: i.place, calendar: "", colorHex: 0))
-            out.append(DayRow(id: h.id, title: i.title, note: m == nil || i.minutes == 0 ? "" : "bis \(h.end.clock)", minute: m, area: i.color, done: h.isDone, what: what, picture: i.picture, drawing: i.drawing))
+            out.append(DayRow(id: h.id, title: i.title.bare, note: m == nil || i.minutes == 0 ? "" : "bis \(h.end.clock)", minute: m, area: i.color, done: h.isDone, what: what, picture: i.picture, drawing: i.drawing))
         }
         return out.sorted { ($0.minute ?? -1, $0.title) < ($1.minute ?? -1, $1.title) }
     }
@@ -74,7 +74,8 @@ private struct CalendarBlock: View {
     private var minutes: Int { if case .event(let e) = row.what, !e.isAllDay { return Int(e.end.timeIntervalSince(e.start) / 60) }; return row.area == .gym ? 90 : 30 }
     private var line: String {
         guard let m = row.minute else { return "" }
-        if case .event(let e) = row.what, e.end > e.start { return "\(clockText(m)) bis \(e.end.clock)" }
+        // Kurzes wie „Supplements“ braucht kein Ende
+        if case .event(let e) = row.what, e.end.timeIntervalSince(e.start) > 15 * 60 { return "\(clockText(m)) bis \(e.end.clock)" }
         return clockText(m)
     }
     var body: some View {
@@ -87,10 +88,10 @@ private struct CalendarBlock: View {
                 }
                 Spacer(minLength: 4)
                 // Das Bild darf größer sein als der Block und wird am Rand angeschnitten
-                if pic, row.minute != nil { PictureView(picture: row.picture, drawing: row.drawing, plain: row.area != .arbeit).frame(width: tall * 0.95, height: tall * 0.95).rotationEffect(.degrees(-5)).padding(.trailing, -4) }
+                if pic { let size = row.minute == nil ? 34 : tall * 0.95; PictureView(picture: row.picture, drawing: row.drawing, plain: row.area != .arbeit).frame(width: size, height: size).padding(.vertical, -7).rotationEffect(.degrees(-5)).padding(.trailing, -4) }
             }
             .foregroundStyle(paint.text).padding(.leading, 12).padding(.trailing, 8)
-            .frame(maxWidth: .infinity, minHeight: row.minute == nil ? 36 : tall, maxHeight: row.minute == nil ? nil : max(tall, 64), alignment: .leading)
+            .padding(.vertical, 7).frame(maxWidth: .infinity, minHeight: row.minute == nil ? 40 : tall, alignment: .leading)
             .background(paint.fill).clipShape(.rect(cornerRadius: 9, style: .continuous))
             .opacity(row.done ? 0.55 : 1)
         }.buttonStyle(PressStyle()).accessibilityLabel("\(row.title) \(line)\(row.done ? ", vorbei" : "")")

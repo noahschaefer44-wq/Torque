@@ -1,9 +1,11 @@
 import SwiftUI
 import TorqueCore
 
-/// Slimelys Seite: das Logbuch. Du redest, er schreibt und fragt nach Lücken.
+/// Das Logbuch: Du erzählst, Slimely schreibt und fragt nach Lücken.
 struct LogPage: View {
     @Environment(Conductor.self) private var c
+    @Environment(\.dismiss) private var dismiss
+    @State private var erasing = false
     @State private var day = Logbook.today()
     @State private var filling: Int?
     @State private var word = ""
@@ -16,13 +18,13 @@ struct LogPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    WordKey("Alle Tage", Tint.orange) { all = true }; Spacer()
-                    WordKey("Frag mich was", Tint.orange) { c.open(.chat) }
-                }.padding(.bottom, 6)
+                    RoundKey(icon: "xmark", label: "Schließen") { dismiss() }; Spacer()
+                    WordKey("Alle Tage", Tint.orange) { all = true }
+                }.padding(.bottom, 14)
                 Text(day.longDay).font(.ui(32, .semibold)).foregroundStyle(Ink.primary).accessibilityAddTraits(.isHeader).padding(.bottom, 12)
                 if l.hearing, l.gap == nil { Text(c.listener.transcript.isEmpty ? "Erzähl. Pausen sind in Ordnung." : c.listener.transcript).font(.ui(21)).lineSpacing(6).foregroundStyle(c.listener.transcript.isEmpty ? Ink.muted : Ink.primary) }
                 else if let page { written(page) }
-                else { Text("Noch leer. Tipp auf Slimely und erzähl, was war. Ein Satz reicht, er fragt nach dem Rest.").font(.ui(21)).lineSpacing(6).foregroundStyle(Ink.secondary) }
+                else { Text("Noch leer. Tipp auf mich und erzähl, was war. Ein Satz reicht, nach dem Rest frag ich.").font(.ui(21)).lineSpacing(6).foregroundStyle(Ink.secondary) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 150)
         }
         .scrollIndicators(.hidden).background(Ink.ground)
@@ -40,7 +42,7 @@ struct LogPage: View {
                 TextEditor(text: $draft).font(.ui(19)).scrollContentBackground(.hidden)
             }.padding(20).presentationBackground(Ink.sheet).presentationDragIndicator(.visible)
         }
-        .onChange(of: c.tab) { _, t in if t == .slimely { day = Logbook.today() } else { l.quiet() } }
+        .onDisappear { l.quiet() }
     }
     @ViewBuilder private func written(_ p: Logbook.Page) -> some View {
         let open = p.log.gaps.filter { $0.answer == nil }.count
@@ -53,9 +55,12 @@ struct LogPage: View {
             Text(open == 0 ? (p.log.closed ? "Der Tag ist zu." : "Keine Lücken mehr. Passt so?") : open == 1 ? "Eine Lücke. Tipp drauf oder sag es mir." : "\(["", "", "Zwei", "Drei"][min(3, open)]) Lücken. Tipp drauf oder sag es mir, dann mach ich den Tag zu.").font(.read).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }.padding(.vertical, 20)
         HStack(spacing: 24) {
-            WordKey("Von Hand ändern", Tint.orange) { draft = p.log.plain; typing = true }
+            WordKey("Ändern", Tint.orange) { draft = p.log.plain; typing = true }
             if open == 0, !p.log.closed { WordKey("Tag zumachen", Tint.orange) { l.close(day) } }
+            Spacer(minLength: 0)
+            WordKey("Verwerfen", Ink.secondary) { erasing = true }
         }
+        .confirmationDialog("Den Eintrag für diesen Tag verwerfen?", isPresented: $erasing, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { l.erase(day) } }
         if !p.log.finds.isEmpty {
             Line().padding(.top, 8)
             Text("Hab ich rausgehört").font(.ui(15, .semibold)).foregroundStyle(Ink.secondary).padding(.top, 14)
@@ -71,7 +76,7 @@ struct LogPage: View {
     }
     private func text(_ log: LogDay) -> AttributedString {
         var out = AttributedString()
-        for p in log.pieces {
+        for p in log.shown {
             switch p {
             case .text(let t): var a = AttributedString(t); a.foregroundColor = Ink.primary; out += a
             case .gap(let n):
@@ -150,22 +155,13 @@ struct WardrobePage: View {
     }
 }
 
-/// Gespräch mit Slimely, eine Ebene über den Tabs
+/// Slimelys Tab: das Gespräch, darunter die Eingabe
 struct CalmChat: View {
     @Environment(Conductor.self) private var c
     var body: some View {
         VStack(spacing: 0) {
             ChatScreen()
             InputBar()
-        }
-    }
-}
-struct CalmTerminal: View {
-    @Environment(Conductor.self) private var c
-    var body: some View {
-        VStack(spacing: 8) {
-            HStack { RoundKey(icon: "chevron.left", label: "Zurück") { c.linux.show(false); c.back() }; Spacer() }.padding(.horizontal, 20).padding(.top, 6)
-            TerminalScreen()
         }
     }
 }

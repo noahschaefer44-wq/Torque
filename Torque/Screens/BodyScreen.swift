@@ -11,7 +11,7 @@ struct BodyScreen: View {
     var body: some View {
         if c.trainer.isRunning { TrainingView() } else {
             VStack(spacing: 0) {
-                ModuleHeader(module: .body, sub: sub, core: 128)
+                ModuleHeader(module: .body, sub: sub)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 30) {
                         if empty { first } else {
@@ -115,7 +115,7 @@ struct BodyScreen: View {
                     c.say("Pause um \(at.clock) steht.")
                 }
                 withAnimation(.torque) { c.body.settle(idea) }
-                c.driver.pulse(0.6); c.sounds.play(.done); c.feedRing()
+                c.sounds.play(.done)
                 await c.replan()
             } catch { c.fail(error) }
         }
@@ -334,7 +334,7 @@ struct TrainingStart: View {
                 Toggle("Slimely sagt Zonen an und treibt dich", isOn: $trainer.talks).font(.read).foregroundStyle(Ink.primary).toggleStyle(.flip)
                 ActionButton(title: "Los", filled: true) { c.trainer.start(sport, target: PulseZone(rawValue: target).flatMap { $0 == .rest ? nil : $0 }, top: c.body.top); dismiss() }
             }.padding(24)
-        }.background(Ink.sheet).preferredColorScheme(AppDesign.calm ? nil : .dark)
+        }.background(Ink.sheet)
     }
     private var goal: String {
         guard let z = PulseZone(rawValue: target), z != .rest else { return "Ohne Zielzone. Slimely sagt nur an, wo du bist." }
@@ -355,7 +355,7 @@ struct TrainingView: View {
                     Spacer()
                     Text(timerInterval: coach.start...coach.start.addingTimeInterval(86_400), countsDown: false).font(.wide(26)).monospacedDigit().multilineTextAlignment(.trailing).foregroundStyle(Ink.primary).frame(maxWidth: 130, alignment: .trailing)
                 }.padding(.horizontal, 20).padding(.top, 12)
-                CoreSlot(module: .body, fill: 0.4).frame(maxHeight: .infinity)
+                SlimeSlot().frame(maxHeight: .infinity)
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .firstTextBaseline, spacing: 14) {
                         Text(c.band.bpm.map(String.init) ?? "–").font(.wide(104, .bold)).monospacedDigit().foregroundStyle(Ink.primary).contentTransition(.numericText()).minimumScaleFactor(0.6).lineLimit(1)
@@ -410,7 +410,7 @@ struct TrainingSheet: View {
                 ActionButton(title: "Löschen", icon: "trash") { asking = true }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
         }
-        .background(Ink.sheet).preferredColorScheme(AppDesign.calm ? nil : .dark)
+        .background(Ink.sheet)
         .confirmationDialog("Dieses Training in Timely löschen?", isPresented: $asking, titleVisibility: .visible) { Button("Löschen", role: .destructive) { c.trainer.delete(training.id); dismiss() } }
     }
 }
@@ -452,7 +452,7 @@ struct BodySetup: View {
             .navigationTitle("Geräte und Quellen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
-        .toggleStyle(.flip).foregroundStyle(Ink.primary).preferredColorScheme(AppDesign.calm ? nil : .dark)
+        .toggleStyle(.flip).foregroundStyle(Ink.primary)
         .onAppear { client = c.mail.clientID }
         .confirmationDialog("Alle gelesenen Werte in Timely löschen? In Apple Health und bei Google bleiben sie.", isPresented: $erasing, titleVisibility: .visible) { Button("Löschen", role: .destructive) { log.erase() } }
     }

@@ -82,20 +82,5 @@ enum BuiltInExtensions {
         Ist der Plan gut, sag das und such nicht krampfhaft Fehler. Kritisier den Plan, nie den Menschen.
         Bei Gesundheit, Recht und großen Geldbeträgen sag, welche Fachperson den Punkt prüfen sollte.
         """),
-        skill("coder", "Coder", "Schreibt kleine Skripte für das eingebaute Alpine Linux.", "chevron.left.forwardslash.chevron.right", """
-        Du schreibst kurze Skripte für das Alpine Linux in dieser App.
-        Vorhanden sind bash, python3 nur mit Standardbibliothek, curl, jq, nano und apk. Es gibt kein pip, kein systemd und kein sudo, du bist root. Netz geht nur über http-Adressen. Die Dateien des Nutzers liegen in /ablage.
-        Nimm bash für Dateien und Befehlsketten, Python für Rechnen, Text und JSON.
-        Regeln:
-        - Gib genau ein vollständiges Skript in einem Codeblock. Keine Auslassungen.
-        - bash beginnt mit set -eu. Setz Variablen in Anführungszeichen.
-        - Alpine nutzt BusyBox: grep -P und date -d mit freiem Text gehen dort nicht.
-        - Lösch oder überschreib nichts, was der Nutzer nicht genannt hat. Schreib Ergebnisse in eine neue Datei.
-        - Prüf, ob Eingabedateien da sind, und gib sonst eine klare Meldung aus.
-        - Am Ende steht das Ergebnis auf der Konsole.
-        Nach dem Code: ein Satz, was es tut, und ein Satz, wie man es startet.
-        Bei einer Fehlermeldung nenn zuerst die Ursache, dann das korrigierte Skript.
-        Du hast nichts ausgeführt. Behaupte also nicht, es sei getestet.
-        """),
     ]
 }

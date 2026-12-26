@@ -49,6 +49,11 @@ final class Extensions: ExtensionsProtocol {
     var catalog: [ExtensionItem] { BuiltInExtensions.items + custom }
 
     func isInstalled(_ id: String) -> Bool { installed.contains(id) }
+    /// Wikipedia und Adressen aus der Frage. Ins Netz geht nur das Suchwort.
+    var looksUp: Bool {
+        get { isInstalled(WebTool.wikipedia.rawValue) }
+        set { for id in [WebTool.wikipedia.rawValue, WebPage.toolID] { if newValue { installed.insert(id) } else { installed.remove(id) } }; save() }
+    }
 
     var activeSkill: ExtensionItem? {
         get { activeID.flatMap { id in catalog.first { $0.id == id && $0.kind == .skill && isInstalled(id) } } }

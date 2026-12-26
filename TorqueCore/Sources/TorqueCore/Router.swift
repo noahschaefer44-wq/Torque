@@ -11,7 +11,7 @@ public enum Router {
         let asks = ["was", "wann", "wie", "wo", "wer", "warum", "welche", "welcher", "welches", "habe", "hab", "gibt", "steht", "ist"].contains(first)
 
         if has([" merk dir", " merke dir", " merk es dir"]) { return .remember }
-        if !asks, has([" tagebuch"]) { return .journal }
+        if !asks, has([" tagebuch", " logbuch"]) { return .journal }
         if has([" trag ", " trage ", " eintragen", " plane ", " plan mir", " plan meinen", " einplanen", " erinner mich", " erinnere mich", " leg einen termin", " neuer termin", " termine: "]) { return .plan }
         if has([" mails ", " mail ", " emails ", " email ", " e mail", " postfach", " gmail"]) { return .mail }
         // „Morgen 9 Uhr Zahnarzt, danach einkaufen“ ohne Befehlswort

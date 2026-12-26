@@ -77,7 +77,7 @@ struct ProfileRows: View {
                     if let u = URL(string: e.uri) { Link("In Passwörter-App öffnen", destination: u).font(.ui(17, .medium)).frame(minHeight: 44) }
                     HStack(alignment: .top, spacing: 16) {
                         QRCode(text: e.uri).frame(width: 132, height: 132)
-                        VStack(alignment: .leading, spacing: 6) { Text("Oder von Hand").font(.small).foregroundStyle(Ink.secondary); Text(e.secret).font(.pixel(14)).foregroundStyle(Ink.primary).textSelection(.enabled).privacySensitive() }
+                        VStack(alignment: .leading, spacing: 6) { Text("Oder von Hand").font(.small).foregroundStyle(Ink.secondary); Text(e.secret).font(.code(14)).foregroundStyle(Ink.primary).textSelection(.enabled).privacySensitive() }
                     }
                     TextField("", text: $code, prompt: Text("Code aus der App").foregroundStyle(Ink.muted)).keyboardType(.numberPad).textContentType(.oneTimeCode).modifier(FieldLook(on: false))
                     HStack { ActionButton(title: "Abbrechen") { enrol = nil; code = "" }; Spacer(); ActionButton(title: "Einschalten", filled: true) { work { try await c.account.confirmSecond(e, code: code); enrol = nil; code = ""; c.sounds.play(.done) } }.disabled(code.count < 6) }
@@ -100,65 +100,4 @@ struct QRCode: View {
         guard let o = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)), let c = CIContext().createCGImage(o, from: o.extent) else { return nil }
         return UIImage(cgImage: c)
     }
-}
-
-/// Begrüßung beim Öffnen, kurz nach dem Zünden des Kerns. Danach räumt Slimely das Feld.
-struct Greeting: View {
-    @Environment(Conductor.self) private var c
-    @State private var there = false
-    var body: some View {
-        let hour = Calendar.current.component(.hour, from: Date()), day = Festive.today(Date(), birthday: c.isBirthday)
-        VStack(spacing: 6) {
-            Spacer()
-            Text("\(Festive.greeting(hour: hour))\(c.nick.isEmpty ? "" : ", \(c.nick)")").font(.wide(30, .bold)).foregroundStyle(Ink.primary).multilineTextAlignment(.center)
-            Text(line(day?.name)).font(.wide(19, .medium)).foregroundStyle(c.accent).multilineTextAlignment(.center)
-            SlimeView(mood: pose(hour).mood).frame(height: 300).offset(y: there ? 0 : 320).padding(.top, 20)
-        }
-        .padding(.horizontal, 24).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear { withAnimation(.spring(duration: 0.55, bounce: 0.25)) { there = true } }
-        .accessibilityElement(children: .combine)
-    }
-    private func pose(_ h: Int) -> WattPose { switch h { case 5..<11: .sip; case 11..<18: .suitUp; case 18..<23: .smirk; default: .sleepy } }
-    private func line(_ festive: String?) -> String {
-        if let festive { return festive == "Geburtstag" ? "Alles Gute. Älter wirst du ja allein." : festive }
-        let now = Date()
-        if let h = c.habits.habits.first(where: { c.habits.isPlanned($0, on: now) && !$0.done.contains(DayKey.of(now)) }) { return "Heute \(h.title)" }
-        if let e = c.agenda.events.first(where: { !$0.isAllDay && $0.start > now && Calendar.current.isDateInToday($0.start) }) { return "\(e.start.clock) \(e.title)" }
-        return "Heute nichts. Verdächtig."
-    }
-}
-
-/// Führung nach dem ersten Anmelden. Slimely geht mit durch die echten Seiten.
-struct Tour: View {
-    @Environment(Conductor.self) private var c
-    @State private var step = 0
-    private let stops: [(Module, String, WattPose)] = [
-        (.home, "Das ist der Kern. Dreh ihn, tipp ihn an zum Sprechen, halt ihn fürs Gespräch.", .point),
-        (.day, "Dein Tag als Ring. Fass einen Termin an und zieh ihn auf eine andere Uhrzeit.", .smirk),
-        (.chat, "Hier streiten wir uns. Über das Plus gibst du mir Bilder und Dateien.", .talk),
-        (.terminal, "Mein Zuhause. Ein echtes Linux. Sag, was es tun soll, ich tippe.", .think),
-        (.system, "Das Pult. Post, Tagebuch, Serien, Notfall und jeder Schalter.", .point),
-        (.home, "Fertig. Wenn du was brauchst, ruf. Wenn nicht, auch gut.", .sip)
-    ]
-    var body: some View {
-        VStack {
-            Spacer()
-            HStack(alignment: .bottom, spacing: 4) {
-                WattFigure(pose: stops[step].2).frame(width: 118, height: 154)
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(stops[step].1).font(.ui(18)).lineSpacing(4).foregroundStyle(Ink.primary).fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
-                    HStack {
-                        Button("Überspringen") { end() }.font(.ui(16)).foregroundStyle(Ink.secondary).frame(minHeight: 44).opacity(step == stops.count - 1 ? 0 : 1)
-                        Spacer()
-                        ActionButton(title: step == stops.count - 1 ? "Danke, Slimely" : "Weiter", filled: true) { next() }
-                    }
-                }.padding(.bottom, 14)
-            }
-            .padding(.horizontal, 14).padding(.top, 14)
-            .background { RoundedRectangle(cornerRadius: 28, style: .continuous).fill(AppDesign.calm ? Ink.plate : Color(red: 0.06, green: 0.05, blue: 0.04).opacity(0.97)); RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(c.accent.opacity(0.3), lineWidth: 1) }
-            .padding(.horizontal, 12).padding(.bottom, 8)
-        }.animation(.torque, value: step)
-    }
-    private func next() { if step == stops.count - 1 { end() } else { step += 1; c.open(stops[step].0) } }
-    private func end() { withAnimation(.torque) { c.touring = false }; c.open(.home) }
 }

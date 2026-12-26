@@ -305,7 +305,7 @@ struct SpeakPage: View {
                 }
             }.scrollDismissesKeyboard(.interactively)
             HStack(spacing: 14) {
-                Text(hearing ? "Ich höre zu." : text.isEmpty ? "Tipp auf mich und red. Tippen auf den Text geht auch." : "Stimmt was nicht? Tipp auf den Satz oder sag es noch mal.").font(.read).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                Text(hearing ? "Ich höre zu." : text.isEmpty ? "Tipp auf mich und red. Auch „Mach den Dark Mode an“ versteh ich." : "Stimmt was nicht? Tipp auf den Satz oder sag es noch mal.").font(.read).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 Button { listen() } label: {
                     SlimeView(mood: .calm, level: { c.listener.level }, talking: hearing).frame(width: 92, height: 98)
                         .overlay(alignment: .bottomTrailing) { Image(systemName: hearing ? "stop.fill" : "mic.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.ground).frame(width: 42, height: 42).background(Ink.primary, in: Circle()).overlay { Circle().strokeBorder(Ink.ground, lineWidth: 3) } }
@@ -354,9 +354,25 @@ struct SpeakPage: View {
         Task {
             do {
                 hearing = true; c.state = .listening; c.sounds.play(.open)
-                try await c.listener.start(autoStop: true) { t in hearing = false; c.state = .idle; if !t.isEmpty { text = t; withAnimation(.quick) { read() } } }
+                try await c.listener.start(autoStop: true) { t in hearing = false; c.state = .idle; if !t.isEmpty, !handOver(t) { text = t; withAnimation(.quick) { read() }; Task { _ = await guess(t) } } }
             } catch { hearing = false; c.state = .idle; typing = true; c.say(error.localizedDescription) }
         }
+    }
+    /// Befehle an die App und Fragen sind keine Aufgabe. true: hier gibt es nichts mehr abzulegen.
+    private func handOver(_ t: String) -> Bool {
+        let order = AppCommand.parse(t, now: Date()) != nil
+        guard order || Speech.isQuestion(t) && Router.intent(for: t) != .plan else { return false }
+        c.pop = nil
+        // Antworten stehen im Gespräch, ein Befehl läuft da, wo man gerade ist
+        if !order { c.open(.chat) }
+        c.submit(t)
+        return true
+    }
+    /// Klingt nach der App, die Regeln kennen den Satz aber nicht: kurz die KI fragen
+    private func guess(_ t: String) async -> Bool {
+        guard AppCommand.mayMean(t), c.brain.canAnswer, let hit = await c.guess(t), text == t else { return false }
+        c.pop = nil; c.announce(t, c.carryOut(hit))
+        return true
     }
     private func read() { let s = StreakLogic.parse(text, now: Date()); marks = s?.marks ?? []
         // Mehrere Tage oder „lass nicht locker“ heißt: regelmäßig
@@ -373,9 +389,11 @@ struct SpeakPage: View {
             Task { if plus.minute != nil { _ = await Notifier.allow() }; await Pictures.shared.find(for: h); await c.replan() }
             c.tab = .streak; dismiss(); return
         }
+        if handOver(text) { return }
         busy = true
         Task {
             defer { busy = false }
+            if await guess(text) { return }
             do { let f = try await QuickNote.shared.file(text); _ = await Notifier.allow(); c.sounds.play(.done); dismiss(); c.say(f.spoken) } catch { c.say(error.localizedDescription) }
         }
     }

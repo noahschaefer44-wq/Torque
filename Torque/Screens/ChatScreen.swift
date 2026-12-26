@@ -11,52 +11,52 @@ struct ChatScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                HStack {
-                    if AppDesign.calm { round("chevron.left", "Zurück") { c.back() } }
-                    round("clock.arrow.circlepath", "Frühere Gespräche") { history = true }
+                HStack(spacing: 8) {
+                    WordKey("Logbuch", Tint.orange) { c.open(.journal) }
                     Spacer()
-                    round("square.and.pencil", "Neues Gespräch") { c.newChat() }.opacity(c.chat.messages.isEmpty ? 0.4 : 1).disabled(c.chat.messages.isEmpty)
+                    RoundKey(icon: "clock.arrow.circlepath", label: "Frühere Gespräche") { history = true }
+                    if !c.chat.messages.isEmpty { RoundKey(icon: "square.and.pencil", label: "Neues Gespräch") { c.newChat() } }
                 }.padding(.horizontal, 20)
-                VStack(spacing: 4) {
-                    CoreSlot(module: .chat, fill: 0.40).frame(width: 84, height: 84)
-                    Menu {
-                        BrainMenu()
-                    } label: { Text(modelLine).font(.small).foregroundStyle(Ink.secondary).lineLimit(1).frame(maxWidth: 230, minHeight: 28) }
+                if !c.chat.messages.isEmpty || !c.live.isEmpty {
+                    VStack(spacing: 0) { SlimeSlot().frame(width: 72, height: 72); brainLine }
                 }
-            }.padding(.top, 10)
+            }.padding(.top, 8)
             if c.chat.messages.isEmpty, c.live.isEmpty { empty } else { list }
         }
         .sheet(isPresented: $history) { HistorySheet().environment(c).environment(\.accent, c.accent) }
     }
+    private var brainLine: some View { Menu { BrainMenu() } label: { Text(modelLine).font(.small).foregroundStyle(Ink.secondary).lineLimit(1).frame(maxWidth: 230, minHeight: 30) } }
     private var modelLine: String {
         guard c.brain.canAnswer else { return "Noch keine KI, tippe hier" }
         guard c.brain.automatic else { return c.brain.activeModelName }
         return c.brain.lastModelName.isEmpty ? "Wählt die KI selbst" : "Zuletzt \(c.brain.lastModelName)"
     }
-    private func round(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: icon).font(.system(size: 18, weight: .medium)).foregroundStyle(Ink.primary).frame(width: 46, height: 46).glassEffect(.regular.interactive(), in: .circle) }.accessibilityLabel(label)
-    }
 
     private var empty: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 0)
-            if c.rig.watt, !AppDesign.calm { WattFigure(pose: c.state == .listening ? .listen : .idle).frame(height: 230).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 6) }
+        ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                Text("Frag mich was").font(.ui(32, .semibold)).foregroundStyle(Ink.primary).accessibilityAddTraits(.isHeader)
+                HStack(alignment: .top, spacing: 14) {
+                    Text("Oder sag, was ich tun soll. Termine, Haken, Wecker, Einstellungen, alles geht im Satz.").font(.read).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    SlimeSlot().frame(width: 92, height: 96)
+                }.padding(.top, 6)
+                brainLine.padding(.vertical, 10)
                 ForEach(starters, id: \.self) { s in
-                    Button { c.submit(s) } label: { HStack { Text(s).font(.ui(17)).foregroundStyle(Ink.primary).multilineTextAlignment(.leading); Spacer(); Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(c.accent) }.frame(minHeight: 50).contentShape(Rectangle()) }.buttonStyle(PressStyle())
-                        .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
+                    Line()
+                    Button { c.submit(s) } label: { Text(s).font(.ui(17)).foregroundStyle(Ink.primary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(PressStyle())
                 }
-            }.padding(.horizontal, 24).padding(.bottom, 16)
-        }
+                Line()
+            }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 16)
+        }.scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
     }
     /// Vorschläge aus dem, was wirklich da ist
     private var starters: [String] {
         var s: [String] = []
-        if let e = c.agenda.events.first(where: { !$0.isAllDay && $0.start > Date() }) { s.append("Was muss ich für \(e.title) vorbereiten?") }
-        if let d = c.documents.documents.first { s.append("Was steht in \(d.title)?") }
-        s.append("Zeig mir meine Woche als Diagramm")
-        s.append("Schreib ein Python-Skript, das Primzahlen findet")
-        return Array(s.prefix(3))
+        if let e = c.agenda.events.first(where: { !$0.isAllDay && $0.start > Date() }) { s.append("Was muss ich für \(e.title.bare) vorbereiten?") }
+        s.append("Was steht morgen an?")
+        s.append(c.look == .dark ? "Mach den Dark Mode aus" : "Mach den Dark Mode an")
+        s.append("Weck mich morgen um sieben")
+        return s
     }
 
     private var list: some View {
@@ -64,7 +64,7 @@ struct ChatScreen: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
                     ForEach(c.chat.messages) { m in MessageRow(message: m, latest: m.id == lastAnswer && c.live.isEmpty).id(m.id) }
-                    if !c.live.isEmpty { AnswerRow(text: Blocks.visible(c.live), pose: .talk, big: true) }
+                    if !c.live.isEmpty { AnswerRow(text: Blocks.visible(c.live), big: true) }
                     else if c.state == .thinking { WorkRow() }
                     if !c.recalled.isEmpty, c.state != .thinking { Button { c.open(.memory) } label: { Text(c.recalled.count == 1 ? "1 Erinnerung benutzt" : "\(c.recalled.count) Erinnerungen benutzt").font(.small).foregroundStyle(c.accent).frame(minHeight: 32) } }
                     if let n = c.readNote, c.live.isEmpty, c.state != .thinking { Text(n).font(.small).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true) }
@@ -118,7 +118,7 @@ struct MessageRow: View {
             }.frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 56)
         } else {
             VStack(alignment: .leading, spacing: 12) {
-                AnswerRow(text: message.text, pose: message.pose, big: latest)
+                AnswerRow(text: message.text, big: latest)
                     .contextMenu {
                         Button("Kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }
                         Button("Vorlesen", systemImage: "speaker.wave.2") { c.speaker.speak(message.text) }
@@ -128,27 +128,18 @@ struct MessageRow: View {
                 if latest, message.model != "Claude", !c.busy, !message.cards.contains(where: { if case .relay = $0 { true } else { false } }) {
                     RelayOffer(message: message, hard: hard)
                 }
-                if latest, !c.busy { SkillOffer() }
             }
         }
     }
 }
 
-/// Die neueste Antwort spricht Slimely selbst, ältere stehen ruhig da.
+/// Die neueste Antwort steht voll da, ältere treten zurück.
 struct AnswerRow: View {
-    @Environment(Conductor.self) private var c
     var text: String
-    var pose: WattPose
     var big: Bool
     var body: some View {
-        HStack(alignment: .bottom, spacing: 6) {
-            if big, c.rig.watt {
-                WattFigure(pose: pose, level: { c.speaker.isSpeaking ? c.speaker.level : 0 }).frame(width: 108, height: 142).padding(.leading, -10)
-                    .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
-            }
-            Text(text).font(.ui(18)).lineSpacing(4).foregroundStyle(big ? Ink.primary : Ink.secondary).textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, big && c.rig.watt ? 14 : 0)
-        }.animation(.torque, value: big)
+        Text(text).font(.ui(18)).lineSpacing(4).foregroundStyle(big ? Ink.primary : Ink.secondary).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            .animation(.torque, value: big)
     }
 }
 
@@ -177,7 +168,7 @@ struct CardView: View {
         case .action(let title, let command): ActionButton(title: title) { c.submit(command) }
         case .chart(let title, let unit, let labels, let values, let line): ChartCard(title: title, unit: unit, labels: labels, values: values, line: line)
         case .relay(let id, let title): RelayCard(id: id, title: title)
-        case .code(let language, let source, let output): CodeCard(language: language, source: source, output: output) { c.run(source, language: language, message: message) }
+        case .code(_, let source, _): CodeCard(source: source)
         }
     }
     private func button<V: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> V) -> some View {
@@ -185,29 +176,14 @@ struct CardView: View {
     }
 }
 
-/// Code in der Schrift der Röhre. Ausführen führt nach Linux.
+/// Code zum Kopieren
 struct CodeCard: View {
-    @Environment(\.accent) private var accent
-    var language: String
     var source: String
-    var output: String?
-    var run: () -> Void
-    private var runs: Bool { ["python", "py", "python3", "bash", "sh", "shell", ""].contains(language) }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ScrollView(.horizontal) { Text(source).font(.pixel(15)).lineSpacing(6).foregroundStyle(accent.mix(with: .white, by: 0.3)).textSelection(.enabled).fixedSize() }.scrollIndicators(.hidden)
-            if let output, !output.isEmpty {
-                Rectangle().fill(accent.opacity(0.25)).frame(height: 1)
-                Text(output.prefix(1200)).font(.pixel(13)).lineSpacing(5).foregroundStyle(accent).textSelection(.enabled)
-            }
-            HStack(spacing: 10) {
-                ActionButton(title: "Kopieren") { UIPasteboard.general.string = source }
-                Spacer()
-                if runs { ActionButton(title: output == nil ? "Ausführen" : "Noch einmal", filled: true, action: run) }
-            }
-        }
-        .padding(16)
-        .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(AppDesign.calm ? Ink.plate : Color(red: 0.055, green: 0.043, blue: 0.027)); RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(accent.opacity(0.22), lineWidth: 1) }
+            ScrollView(.horizontal) { Text(source).font(.code(14)).lineSpacing(5).foregroundStyle(Ink.primary).textSelection(.enabled).fixedSize() }.scrollIndicators(.hidden)
+            WordKey("Kopieren", Tint.blue) { UIPasteboard.general.string = source }
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Ink.plate, in: .rect(cornerRadius: 18, style: .continuous))
     }
 }
 
@@ -270,7 +246,6 @@ struct AttachSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var photo: PhotosPickerItem?
     @State private var files = false
-    @State private var linux: [URL] = []
     var body: some View {
         let sees = c.brain.canSeeImages
         ScrollView {
@@ -278,10 +253,6 @@ struct AttachSheet: View {
                 PhotosPicker(selection: $photo, matching: .images) { row("photo.on.rectangle", "Foto", sees ? "Slimely schaut es sich an" : "Deine KI kann keine Bilder sehen, nur Text darin") }
                 Button { files = true } label: { row("folder", "Datei", "PDF, Text oder Code") }
                 Button { dismiss(); c.open(.documents) } label: { row("doc.viewfinder", "Papier scannen", "Landet bei deinen Dokumenten") }
-                if !linux.isEmpty {
-                    Text("Aus Linux").font(.wide(17)).foregroundStyle(Ink.primary).padding(.top, 20)
-                    ForEach(linux, id: \.self) { u in Button { add(u) } label: { row("terminal", u.lastPathComponent, "") } }
-                }
             }.padding(24).padding(.top, 12)
         }
         .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Ink.sheet)
@@ -296,7 +267,6 @@ struct AttachSheet: View {
                 c.attach(jpg, name: "Bild", image: true); dismiss()
             }
         }
-        .onAppear { linux = ((try? FileManager.default.contentsOfDirectory(at: LinuxBox.folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []).filter { !$0.hasDirectoryPath }.prefix(20).map { $0 } }
     }
     private func fit(_ s: CGSize) -> CGSize { let k = min(1, 1280 / max(s.width, s.height)); return CGSize(width: s.width * k, height: s.height * k) }
     private func add(_ u: URL) { if let d = try? Data(contentsOf: u) { c.attach(d, name: u.lastPathComponent, image: ["png", "jpg", "jpeg"].contains(u.pathExtension.lowercased())) } else { c.say("Die Datei lässt sich nicht öffnen.") }; dismiss() }
@@ -329,7 +299,7 @@ struct HistorySheet: View {
             .searchable(text: $query, prompt: "In allen Gesprächen suchen")
             .navigationTitle("Gespräche").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
-        }.preferredColorScheme(AppDesign.calm ? nil : .dark)
+        }
     }
     private func row(_ chat: Chat, _ note: String) -> some View {
         Button { c.openChat(chat); dismiss() } label: {

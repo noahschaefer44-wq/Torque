@@ -23,7 +23,6 @@ struct ResearchScreen: View {
                     VStack(alignment: .leading, spacing: 10) {
                         ActionButton(title: "Losschicken", icon: "magnifyingglass", filled: true) { typing = false; let q = question; question = ""; research.start(q, depth: depth) }.disabled(!ready).opacity(ready ? 1 : 0.4)
                         Text(NetGate.shared.allowed ? "Sucht mit \(research.tools.map(\.title).joined(separator: ", ")). Ins Netz gehen nur deine Frage und Suchwörter daraus." : "Dafür braucht Slimely das Internet.").font(.small).foregroundStyle(Ink.secondary)
-                        if research.tools.count == 1 { Text("Mit einem Schlüssel für Brave oder Perplexity im Store findet er auch Aktuelles.").font(.small).foregroundStyle(Ink.secondary) }
                     }.fixedSize(horizontal: false, vertical: true)
                 }
                 ProblemLine(text: research.problem)
@@ -108,7 +107,7 @@ private struct ReportSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
         }
-        .modifier(Notices()).preferredColorScheme(AppDesign.calm ? nil : .dark).quickLookPreview($shown)
+        .modifier(Notices()).quickLookPreview($shown)
     }
     private func claim(_ k: ResearchClaim, _ r: ResearchReport) -> some View {
         let on = unfolded.contains(k.id)

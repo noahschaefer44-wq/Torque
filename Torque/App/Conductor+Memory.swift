@@ -156,7 +156,7 @@ extension Conductor {
     func start() {
         guard work == nil else { return }
         let c = Conductor.shared
-        guard c.brain.canAnswerPersonal else { c.say("Dafür braucht Slimely eine KI auf dem iPhone oder eine freigegebene Cloud. Beides stellst du im Pult ein."); return }
+        guard c.brain.canAnswerPersonal else { c.say("Dafür braucht Slimely eine KI auf dem iPhone oder eine freigegebene Cloud. Beides stellst du in den Einstellungen ein."); return }
         waiting?.cancel(); added = 0; progress = (0, 1)
         work = Task {
             defer { work = nil; progress = nil }

@@ -2,7 +2,7 @@
 
 Tagesplan, Streaks, Skincare, Gym und Logbuch in einer App. Slimely, ein kleiner Schleim, schreibt mit, erinnert und ist beleidigt, wenn etwas liegen bleibt. Die KI läuft auf dem Gerät oder über einen eigenen API-Schlüssel, zum Beispiel den kostenlosen von Google.
 
-Das alte Design mit dem Energiekern steckt weiter drin: Einstellungen, Design, „Kern“. Früher hieß die App Torque. Ordner, Klassen und die Kennung `app.torque.assistant` heißen noch so, sonst gingen beim Update alle Daten verloren.
+Früher hieß die App Torque. Ordner, Klassen und die Kennung `app.torque.assistant` heißen noch so, sonst gingen beim Update alle Daten verloren.
 
 Braucht iOS 26. Lokale Modelle brauchen je nach Größe ein iPhone mit 8 oder 12 GB Arbeitsspeicher.
 
@@ -46,22 +46,14 @@ Abgeglichen werden Streaks, Spitzname und Farbe, auf Wunsch auch Gespräche, Ged
 
 Bevor sich andere registrieren können, braucht das Projekt einen eigenen Mailversand (SMTP). In den Mailvorlagen „Confirm signup“, „Magic Link“ und „Reset password“ dann `{{ .Token }}` statt des Links eintragen.
 
-## Linux
-
-Das Image in `Torque/Linux/state.bin.zst` ist ein eingefrorenes Alpine Linux (x86). `linux/build.sh` und `linux/snapshot.mjs` bauen es neu. Es enthält Programme aus den Alpine-Paketquellen, viele davon unter der GPL, darunter Linux und Busybox. Quelltexte: https://gitlab.alpinelinux.org/alpine/aports. Emulator v86 (BSD-2-Clause) und xterm.js (MIT), siehe `Torque/Linux/LIZENZEN.txt`.
-
-Gemeinsamer Ordner: „Linux“ in der Dateien-App, im Terminal `/ablage`. Installierte Pakete gelten bis zum nächsten Start, Dateien in `/ablage` bleiben.
-
 ## Aufbau
 
-- `Torque/Core` Energiekern in Metal. Die Formeln stehen in `CoreMath.h`.
 - `Torque/Watt` Slimely und die kleinen Bilder als Ansicht, gezeichnet wird in `TorqueCore` (`SlimeArt`, `PictureBook`). `tools/art/katalog.py` erzeugt den Katalog.
-- `Torque/Calm` das ruhige Design mit fünf Tabs
+- `Torque/Calm` die fünf Tabs und ihre Fenster
 - `Widgets`, `Shared` nächster Termin auf dem Sperrbildschirm
 - `Torque/HUD`, `Torque/Screens` Oberfläche
 - `Torque/Intelligence` KI, Zuhören, Sprechen
 - `Torque/Services` Kalender, Gmail, Tagebuch, Gedächtnis, Konto, Systemwerte
 - `TorqueCore` Logik ohne iOS, Tests mit `swift test`
-- `tools/core/preview.py` zeigt den Kern ohne Mac, `tools/core/icons.py` zeichnet die App-Symbole
 
-Wetterdaten: Open-Meteo.com (CC BY 4.0). Karten: OpenFreeMap, OpenMapTiles, OpenStreetMap. Artikel: Wikipedia (CC BY-SA 4.0). Schriften: Saira und Departure Mono (OFL 1.1).
+Wetterdaten: Open-Meteo.com (CC BY 4.0). Karten: OpenFreeMap, OpenMapTiles, OpenStreetMap. Artikel: Wikipedia (CC BY-SA 4.0). Schrift: Saira (OFL 1.1).

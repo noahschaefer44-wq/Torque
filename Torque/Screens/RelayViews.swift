@@ -36,7 +36,7 @@ struct RelaySheet: View {
         if c.account.user == nil {
             Text(Relay.Problem.account.localizedDescription).font(.read).foregroundStyle(Ink.warn)
         } else if !c.relay.connected {
-            Text("Claude kennt Timely noch nicht. Richte den Anschluss einmal ein, im Pult unter Verbindungen.").font(.read).foregroundStyle(Ink.warn)
+            Text("Claude kennt Timely noch nicht. Richte den Anschluss einmal ein, in den Einstellungen unter Verbindungen.").font(.read).foregroundStyle(Ink.warn)
             ActionButton(title: "Einrichten") { dismiss(); c.open(.system) }
         }
         TextField("", text: $note, prompt: Text("Worauf soll Claude achten? (freiwillig)").foregroundStyle(Ink.muted), axis: .vertical)

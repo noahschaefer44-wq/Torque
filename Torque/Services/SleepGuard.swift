@@ -95,6 +95,8 @@ import TorqueCore
         var times: [Int: Int] = [1: 390, 2: 390, 3: 390, 4: 390, 5: 390]
         /// Andere Zeit an Tagen, an denen du woanders schläfst
         var away: Int?
+        /// Einmal zu dieser Zeit, etwa „Weck mich morgen um sieben“. Ersetzt an dem Tag den normalen Wecker.
+        var once: Date?
     }
     var saved: Saved { didSet { Store.save("waker", saved); if saved != oldValue { Task { await settle() } } } }
     private(set) var problem: String?
@@ -104,16 +106,17 @@ import TorqueCore
 
     /// Nächstes Klingeln
     func next(after now: Date = Date()) -> Date? {
-        guard saved.on else { return nil }
-        let cal = Calendar.current
+        let cal = Calendar.current, once = saved.once.flatMap { $0 > now ? $0 : nil }
+        guard saved.on else { return once }
         for n in 0..<8 {
             guard let day = cal.date(byAdding: .day, value: n, to: cal.startOfDay(for: now)) else { continue }
             let there = Planbook.shared.hits(on: day).contains { $0.item.kind == .away }
             guard let m = (there ? saved.away : nil) ?? saved.times[HabitLogic.weekday(day)], let at = cal.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: day), at > now else { continue }
             if UserDefaults.standard.string(forKey: "waker.fired") == HabitLogic.key(day) { continue }
+            if let once { if cal.isDate(once, inSameDayAs: at) { return once }; return min(once, at) }
             return at
         }
-        return nil
+        return once
     }
     func allow() async -> Bool {
         let ok = (try? await AlarmManager.shared.requestAuthorization()) == .authorized
@@ -150,7 +153,7 @@ import TorqueCore
     }
     /// Sanftes Wecken: Im Fenster davor klingelt es, sobald der Schlaf leicht wird. Der feste Wecker bleibt stehen, bis der frühe sicher ist.
     func listen(light: Bool, now: Date) {
-        guard light, saved.on, saved.smart, !busy, let at = next(after: now), at.timeIntervalSince(now) < Double(saved.window) * 60, at.timeIntervalSince(now) > 90 else { return }
+        guard light, saved.on || saved.once != nil, saved.smart, !busy, let at = next(after: now), at.timeIntervalSince(now) < Double(saved.window) * 60, at.timeIntervalSince(now) > 90 else { return }
         busy = true
         Task {
             defer { busy = false }
@@ -158,6 +161,7 @@ import TorqueCore
             let d = UserDefaults.standard
             if let old = d.string(forKey: "waker.id").flatMap(UUID.init(uuidString:)) { try? AlarmManager.shared.cancel(id: old) }
             d.set(id.uuidString, forKey: "waker.id"); d.set(HabitLogic.key(at), forKey: "waker.fired"); d.removeObject(forKey: "waker.at")
+            if saved.once == at { saved.once = nil }
             SleepGuard.shared.rise()
         }
     }

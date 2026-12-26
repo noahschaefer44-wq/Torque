@@ -76,7 +76,7 @@ struct BrainChoice: View {
         switch c.brain.appleState { case .ready: "Sofort bereit, gut für kurze Aufgaben"; case .loading: "iOS lädt das Modell noch"; case .off: "In den iOS-Einstellungen einschalten"; case .unsupported: "Auf diesem iPhone nicht verfügbar" }
     }
     private func choose(_ s: BrainSource) { c.switchBrain(to: s) }
-    private func load(_ m: ModelOption) { Task { await c.brain.download(m); if c.brain.isDownloaded(m.id) { c.driver.pulse(1); c.sounds.play(.done) } } }
+    private func load(_ m: ModelOption) { Task { await c.brain.download(m); if c.brain.isDownloaded(m.id) { c.sounds.play(.done) } } }
 
     private func group(_ t: String, _ sub: String) -> some View {
         VStack(alignment: .leading, spacing: 2) { Text(t).font(.wide(17, .semibold)).foregroundStyle(Ink.primary); Text(sub).font(.small).foregroundStyle(Ink.secondary) }.padding(.bottom, 8)

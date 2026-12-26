@@ -20,7 +20,7 @@ struct OrdersScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ModuleHeader(module: .orders, sub: sub, core: 84)
+            ModuleHeader(module: .orders, sub: sub)
             Tuner(options: Autopilot.Tab.allCases.map { ($0, $0.name) }, selection: Binding(get: { a.tab }, set: { a.tab = $0 })).padding(.horizontal, 16).padding(.bottom, 12)
             ScrollView {
                 VStack(spacing: 12) {
@@ -165,7 +165,7 @@ private struct OrderList: View {
     private func add(_ order: Order) {
         Task {
             await o.save(order)
-            c.sounds.play(.done); c.driver.pulse(0.5)
+            c.sounds.play(.done)
             if await !Notifier.allow() { c.say("Der Auftrag steht. Ohne Mitteilungen erfährst du davon erst beim Öffnen.") }
         }
     }
@@ -261,7 +261,7 @@ private struct NewOrderSheet: View {
         saving = true
         Task {
             await Autopilot.shared.orders.save(Order(p))
-            c.sounds.play(.done); c.driver.pulse(0.6)
+            c.sounds.play(.done)
             let allowed = await Notifier.allow()
             dismiss()
             if !allowed { c.say("Der Auftrag steht. Ohne Mitteilungen erfährst du davon erst beim Öffnen.") }
@@ -517,7 +517,7 @@ private struct WatcherSheet: View {
         if n.title.isEmpty { n.title = url.host ?? "Seite" }
         let first = isNew && seen?.kind == kind ? seen?.sight : nil
         w.save(n, first: first)
-        c.sounds.play(.done); c.driver.pulse(0.5)
+        c.sounds.play(.done)
         dismiss()
         Task {
             if await !Notifier.allow() { c.say("Ohne Mitteilungen siehst du Änderungen nur hier.") }
@@ -563,7 +563,7 @@ private struct NagList: View {
                     HStack(spacing: 12) {
                         Lamp(on: true)
                         Text(nag.title).font(.ui(17, .medium)).foregroundStyle(Ink.primary).frame(maxWidth: .infinity, alignment: .leading)
-                        Button { Task { do { try await n.done(nag.id, title: nag.title); c.sounds.play(.done); c.driver.pulse(0.5) } catch { c.say(error.localizedDescription) } } } label: {
+                        Button { Task { do { try await n.done(nag.id, title: nag.title); c.sounds.play(.done) } catch { c.say(error.localizedDescription) } } } label: {
                             Image(systemName: "checkmark").font(.system(size: 18, weight: .semibold)).foregroundStyle(Ink.primary).frame(width: 46, height: 46).background(Ink.field, in: Circle())
                         }.buttonStyle(PressStyle()).accessibilityLabel("\(nag.title) erledigt")
                     }
@@ -705,7 +705,7 @@ private struct PlaceSheet: View {
         saving = true; problem = nil
         let place = wish?.place
         Task {
-            do { try await p.save(n, query: place); c.sounds.play(.done); c.driver.pulse(0.6); dismiss() } catch { problem = error.localizedDescription }
+            do { try await p.save(n, query: place); c.sounds.play(.done); dismiss() } catch { problem = error.localizedDescription }
             saving = false
         }
     }

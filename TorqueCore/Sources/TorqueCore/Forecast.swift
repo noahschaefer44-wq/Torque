@@ -80,8 +80,8 @@ public enum Forecast {
 /// Ehrliche Auskunft über die App aus ihrem wirklichen Zustand.
 public enum AppHelp {
     public struct State: Sendable {
-        public var mailConnected: Bool, calendar: Bool, linux: Bool, webSearch: Bool, images: Bool, online: Bool
-        public init(mailConnected: Bool, calendar: Bool, linux: Bool, webSearch: Bool, images: Bool, online: Bool) { self.mailConnected = mailConnected; self.calendar = calendar; self.linux = linux; self.webSearch = webSearch; self.images = images; self.online = online }
+        public var mailConnected: Bool, calendar: Bool, webSearch: Bool, images: Bool, online: Bool
+        public init(mailConnected: Bool, calendar: Bool, webSearch: Bool, images: Bool, online: Bool) { self.mailConnected = mailConnected; self.calendar = calendar; self.webSearch = webSearch; self.images = images; self.online = online }
     }
     public static let mailSteps = "Öffne die Post, tippe auf „Gmail“ oder „iCloud“ und dann auf „App-Passwort erstellen“. Bei Gmail muss vorher die Bestätigung in zwei Schritten an sein. Das App-Passwort trägst du mit deiner Adresse ein. Dein normales Passwort brauche ich nicht."
 
@@ -101,12 +101,14 @@ public enum AppHelp {
         if has("^(kannst|darfst) du (meinen |in meinen |auf meinen )?(kalender|termine|meine termine)( auch)? (lesen|sehen|ansehen|zugreifen|eintragen)$|^hast du zugriff auf (meinen kalender|meine termine)$") {
             return s.calendar ? "Ja. Ich sehe die nächsten 14 Tage und trage Termine ein. Sag zum Beispiel: Trag morgen 9 Uhr Zahnarzt ein." : "Noch nicht, mir fehlt die Erlaubnis. Schalte sie in den iOS-Einstellungen unter Timely bei Kalender ein."
         }
+        if has("(dark ?mode|dunkel ?modus|dunkles design|helles design|hell und dunkel)"), has("^(wie|wo|kann ich|kann man)") {
+            return "Sag einfach „Mach den Dark Mode an“ oder „aus“. Von Hand geht es über die drei Punkte bei Heute, ganz oben unter Aussehen."
+        }
         guard has("^(was|wobei|womit) kannst du( alles| so| mir| für mich| eigentlich| alles für mich)*( machen| tun| helfen)?$|^(hilfe|wer bist du|was bist du|was geht hier|welche funktionen hast du)$") else { return nil }
-        var can = ["Fragen beantworten und rechnen", "Aufgaben, Tagebuch und Dokumente verwalten"]
+        var can = ["Fragen beantworten und rechnen", "Aufgaben, Streaks und Logbuch führen", "die App bedienen, etwa „Mach den Dark Mode an“ oder „Weck mich um sieben“"]
         if s.calendar { can.append("Termine lesen und eintragen") }
         if s.mailConnected { can.append("Post zusammenfassen und Antworten entwerfen") }
         if s.images { can.append("Bilder ansehen") }
-        if s.linux { can.append("Skripte im Linux ausführen") }
         if s.webSearch && s.online { can.append("im Netz nachschlagen") }
         var off: [String] = []
         if !s.mailConnected { off.append("dein Postfach ist nicht verbunden") }

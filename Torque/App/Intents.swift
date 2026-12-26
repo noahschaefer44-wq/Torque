@@ -110,48 +110,6 @@ struct QuickNoteIntent: AppIntent {
     }
 }
 
-// MARK: Linux
-
-/// Ein Skript aus dem Ordner „Linux“ in der Dateien-App.
-struct ScriptEntity: AppEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Linux-Skript")
-    static let defaultQuery = ScriptQuery()
-    var id: String                   // Pfad unterhalb des Ordners
-    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\((id as NSString).lastPathComponent)") }
-
-    @MainActor static func all() -> [ScriptEntity] {
-        let root = LinuxBox.folder.resolvingSymlinksInPath()
-        guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { return [] }
-        var out: [String] = []
-        for case let url as URL in walk where ["sh", "py"].contains(url.pathExtension.lowercased()) {
-            out.append(String(url.resolvingSymlinksInPath().path(percentEncoded: false).dropFirst(root.path(percentEncoded: false).count)).trimmingCharacters(in: CharacterSet(charactersIn: "/")))
-            if out.count >= 100 { break }
-        }
-        return out.sorted().map { ScriptEntity(id: $0) }
-    }
-}
-struct ScriptQuery: EntityStringQuery {
-    func entities(for identifiers: [String]) async throws -> [ScriptEntity] { await ScriptEntity.all().filter { identifiers.contains($0.id) } }
-    func entities(matching string: String) async throws -> [ScriptEntity] { await ScriptEntity.all().filter { $0.id.localizedCaseInsensitiveContains(string) } }
-    func suggestedEntities() async throws -> [ScriptEntity] { await ScriptEntity.all() }
-}
-struct RunScriptIntent: AppIntent {
-    static let title: LocalizedStringResource = "Linux-Skript starten"
-    static let description = IntentDescription("Öffnet Timely und führt ein Skript (.sh oder .py) aus deinem Linux-Ordner aus.")
-    static let supportedModes: IntentModes = .foreground(.immediate)
-    @Parameter(title: "Skript", requestValueDialog: "Welches Skript?") var script: ScriptEntity
-    static var parameterSummary: some ParameterSummary { Summary("\(\.$script) in Linux starten") }
-    @MainActor func perform() async throws -> some IntentResult {
-        let path = script.id
-        Outside.shared.whenReady {
-            let c = Conductor.shared
-            c.open(.terminal)
-            c.runFile(path)
-        }
-        return .result()
-    }
-}
-
 // MARK: App öffnen
 
 struct ListenIntent: AppIntent {
@@ -174,13 +132,13 @@ struct TalkIntent: AppIntent {
 // MARK: Aktionstaste
 
 enum ActionTarget: String, AppEnum, CaseIterable {
-    case note, listen, talk, journal, briefing, focus, terminal
+    case note, listen, talk, journal, briefing, focus
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Ziel")
     static let caseDisplayRepresentations: [ActionTarget: DisplayRepresentation] = [
-        .note: "Blitznotiz", .listen: "Slimely etwas sagen", .talk: "Gespräch", .journal: "Tagebuch einsprechen", .briefing: "Lagebericht", .focus: "Fokus, 25 Minuten", .terminal: "Linux",
+        .note: "Blitznotiz", .listen: "Slimely etwas sagen", .talk: "Gespräch", .journal: "Tagebuch einsprechen", .briefing: "Briefing", .focus: "Fokus, 25 Minuten",
     ]
     var name: String {
-        switch self { case .note: "Blitznotiz"; case .listen: "Slimely etwas sagen"; case .talk: "Gespräch"; case .journal: "Tagebuch"; case .briefing: "Lagebericht"; case .focus: "Fokus, 25 Minuten"; case .terminal: "Linux" }
+        switch self { case .note: "Blitznotiz"; case .listen: "Slimely etwas sagen"; case .talk: "Gespräch"; case .journal: "Tagebuch"; case .briefing: "Briefing"; case .focus: "Fokus, 25 Minuten" }
     }
     static var chosen: ActionTarget {
         get { ActionTarget(rawValue: UserDefaults.standard.string(forKey: "action.target") ?? "") ?? .note }
@@ -190,18 +148,17 @@ enum ActionTarget: String, AppEnum, CaseIterable {
         let c = Conductor.shared, target = self
         Outside.shared.whenReady {
             switch target {
-            case .note: if c.calm { c.pop = .speak } else { Outside.shared.noting = true }
-            case .listen: if c.calm { c.open(.chat) } else { c.open(.home) }; if c.state != .listening { c.toggleListening() }
+            case .note: c.pop = .speak
+            case .listen: c.open(.chat); if c.state != .listening { c.toggleListening() }
             case .talk: c.startTalk()
-            case .journal: c.open(.journal); if c.calm { Logbook.shared.talk(); return }; if !c.recording { c.startJournal() }
-            case .briefing: if c.calm { c.pop = .brief } else { c.briefing() }
+            case .journal: c.open(.journal); Logbook.shared.talk()
+            case .briefing: c.pop = .brief
             case .focus: if c.focusEnd == nil { c.startFocus(minutes: 25) } else { c.open(.focus) }
-            case .terminal: c.open(.terminal)
             }
         }
     }
 }
-/// Für die Aktionstaste. Ohne Ziel gilt die Wahl aus dem Pult, so bleibt die Taste in iOS einmal eingestellt.
+/// Für die Aktionstaste. Ohne Ziel gilt die Wahl aus den Einstellungen, so bleibt die Taste in iOS einmal eingestellt.
 struct ActionKeyIntent: AppIntent {
     static let title: LocalizedStringResource = "Timely-Taste"
     static let description = IntentDescription("Macht, was du in Timely unter Aktionstaste gewählt hast. Oder leg das Ziel hier fest.")
@@ -211,7 +168,7 @@ struct ActionKeyIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult { (target ?? .chosen).run(); return .result() }
 }
 
-/// Auswahl für das Pult.
+/// Auswahl für die Einstellungen
 struct ActionKeyPanel: View {
     @Environment(\.accent) private var accent
     @State private var chosen = ActionTarget.chosen
@@ -241,6 +198,5 @@ struct TorqueShortcuts: AppShortcutsProvider {
         AppShortcut(intent: TalkIntent(), phrases: ["Gespräch mit \(.applicationName)", "Red mit \(.applicationName)", "Starte ein Gespräch in \(.applicationName)"], shortTitle: "Gespräch", systemImageName: "waveform")
         AppShortcut(intent: ListenIntent(), phrases: ["\(.applicationName) hör zu"], shortTitle: "Zuhören", systemImageName: "mic")
         AppShortcut(intent: JournalIntent(), phrases: ["Tagebuch in \(.applicationName)"], shortTitle: "Tagebuch", systemImageName: "book.closed")
-        AppShortcut(intent: RunScriptIntent(), phrases: ["Starte ein Skript in \(.applicationName)", "Linux-Skript in \(.applicationName)", "Starte \(\.$script) in \(.applicationName)"], shortTitle: "Linux-Skript", systemImageName: "terminal")
     }
 }

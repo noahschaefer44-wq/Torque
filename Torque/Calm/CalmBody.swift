@@ -121,6 +121,7 @@ struct AlarmPage: View {
                 HStack { VStack(alignment: .leading, spacing: 4) { Text(w.next().map { $0.clock } ?? "Kein Wecker").font(.ui(44, .semibold)).foregroundStyle(Ink.primary); Text(w.next()?.longDay ?? "Schalt ihn ein, dann klingelt es auch lautlos und bei Nicht stören.").font(.read).foregroundStyle(Ink.secondary) }; Spacer(); SlimeView(mood: w.next() == nil ? .calm : .asleep).frame(width: 84, height: 90) }.padding(.top, 14)
                 if let p = w.problem { Text(p).font(.read).foregroundStyle(Tint.red) }
                 Group2 { Toggle("Wecker", isOn: Binding(get: { w.saved.on }, set: { on in Task { if on, await !w.allow() { return }; w.saved.on = on } })).font(.read).tint(Tint.green).frame(minHeight: 50) }
+                if let once = w.saved.once, once > Date() { Group2 { HStack { Text("Einmal \(once.longDay), \(once.clock)").font(.read).foregroundStyle(Ink.primary); Spacer(); Button { w.saved.once = nil } label: { Image(systemName: "minus.circle").foregroundStyle(Tint.red).frame(width: 44, height: 44) }.accessibilityLabel("Einmaligen Wecker löschen") }.frame(minHeight: 50) } }
                 if w.saved.on {
                     Group2("Wochentage") {
                         ForEach(1..<8, id: \.self) { d in

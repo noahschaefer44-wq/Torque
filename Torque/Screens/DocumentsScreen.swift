@@ -11,7 +11,7 @@ struct DocumentsScreen: View {
     @State private var open: TorqueDocument?
     var body: some View {
         VStack(spacing: 0) {
-            ModuleHeader(module: .documents, sub: c.documents.documents.isEmpty ? "Noch leer" : "\(c.documents.documents.count) \(c.documents.documents.count == 1 ? "Dokument" : "Dokumente")", core: 96)
+            ModuleHeader(module: .documents, sub: c.documents.documents.isEmpty ? "Noch leer" : "\(c.documents.documents.count) \(c.documents.documents.count == 1 ? "Dokument" : "Dokumente")")
             HStack(spacing: 10) {
                 if VNDocumentCameraViewController.isSupported { ActionButton(title: "Scannen", filled: true) { scanning = true } }
                 ActionButton(title: "PDF holen") { picking = true }
@@ -44,7 +44,7 @@ struct DocumentsScreen: View {
     }
     private func bring(_ work: @escaping @MainActor () async throws -> TorqueDocument) {
         working = true; c.state = .thinking
-        Task { do { let d = try await work(); c.driver.pulse(0.8); c.sounds.play(.done); open = d } catch { c.say(error.localizedDescription) }; working = false; c.state = .idle }
+        Task { do { let d = try await work(); c.sounds.play(.done); open = d } catch { c.say(error.localizedDescription) }; working = false; c.state = .idle }
     }
     private func row(_ title: String, _ note: String, _ due: Date?) -> some View {
         HStack(alignment: .top, spacing: 12) {

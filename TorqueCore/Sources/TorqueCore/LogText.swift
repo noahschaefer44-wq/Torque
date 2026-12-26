@@ -39,12 +39,36 @@ public struct LogDay: Codable, Hashable, Sendable {
         let gaps = (r.gaps ?? []).filter { text.contains("{\($0.n)}") }.prefix(3).map { Gap(id: $0.n, ask: String($0.ask.prefix(40))) }
         return LogDay(day: day, text: text, gaps: Array(gaps), finds: (r.tasks ?? []).prefix(5).map { Find(title: String($0.title.prefix(120)), said: String(($0.said ?? "").prefix(160))) })
     }
-    /// Ohne KI: der Text, wie er war, mit zwei festen Fragen dahinter.
+    /// Ohne KI: der Text, wie er war, dahinter höchstens zwei Lücken. Was schon erzählt ist, wird nicht gefragt, und jeden Tag kommen andere dran.
     public static func plainDay(_ raw: String, day: String) -> LogDay {
         let t = raw.trimmingCharacters(in: .whitespacesAndNewlines), low = t.lowercased()
+        let bank: [(sentence: String, ask: String, known: [String])] = [
+            ("Zu essen gab es {n}.", "was denn?", ["gegessen", "essen", "döner", "pizza", "gekocht", "frühstück", "mittag"]),
+            ("Am besten war {n}.", "was?", ["am besten", "schön", "super", "cool", "toll"]),
+            ("Dabei war {n}.", "wer?", ["mit ", "freund", "familie", "mama", "papa", "kollege"]),
+            ("Genervt hat {n}.", "was?", ["genervt", "nervig", "scheiße", "stress", "ärger"]),
+            ("Gelernt habe ich {n}.", "was?", ["gelernt", "verstanden", "schule"])]
+        guard low.count < 400 else { return LogDay(day: day, text: t) }
+        let turn = day.unicodeScalars.reduce(0) { $0 + Int($1.value) }
         var text = t, gaps: [Gap] = []
-        if !["gegessen", "essen", "döner", "pizza", "gekocht"].contains(where: low.contains) { gaps.append(Gap(id: 1, ask: "was denn?")); text += " Zu essen gab es {1}." }
-        if low.count < 240 { gaps.append(Gap(id: 2, ask: "was war besonders?")); text += " Besonders war {2}." }
+        if let end = t.last, !".!?…".contains(end) { text += "." }
+        for k in 0..<bank.count where gaps.count < (low.count < 160 ? 2 : 1) {
+            let b = bank[(k + turn) % bank.count]
+            guard !b.known.contains(where: low.contains) else { continue }
+            let n = gaps.count + 1
+            gaps.append(Gap(id: n, ask: b.ask)); text += " " + b.sentence.replacingOccurrences(of: "{n}", with: "{\(n)}")
+        }
         return LogDay(day: day, text: text, gaps: gaps)
+    }
+    /// Wie `pieces`, aber nach einer offenen Frage ohne den Punkt, der sonst hinter dem Fragezeichen stünde
+    public var shown: [Piece] {
+        var out: [Piece] = [], open = false
+        for p in pieces {
+            switch p {
+            case .gap(let n): open = gaps.first { $0.id == n }.map { $0.answer == nil && $0.ask.hasSuffix("?") } ?? false; out.append(p)
+            case .text(let t): let s = open && t.hasPrefix(".") ? String(t.dropFirst()) : t; if !s.isEmpty { out.append(.text(s)) }; open = false
+            }
+        }
+        return out
     }
 }

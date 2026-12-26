@@ -133,7 +133,7 @@ struct MemoryScreen: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            ModuleHeader(module: .memory, sub: sub, core: 64).padding(.bottom, 14)
+            ModuleHeader(module: .memory, sub: sub).padding(.bottom, 14)
             if built, web.nodes.isEmpty { empty } else {
                 search
                 legend
@@ -556,7 +556,7 @@ struct MemoryEditor: View {
                 TextField("", text: $node.text, prompt: Text("Was soll Slimely darüber wissen? Mit [[Name]] verweist du auf andere Einträge.").foregroundStyle(Ink.muted), axis: .vertical)
                     .font(.ui(17)).lineSpacing(4).lineLimit(5...).padding(12).background { Plate(cut: 8).fill(Ink.primary.opacity(0.06)) }
                 HStack {
-                    ActionButton(title: "Speichern", icon: "checkmark", filled: true) { node.touched = Date(); c.memory.upsert(node); c.driver.pulse(0.3); dismiss() }
+                    ActionButton(title: "Speichern", icon: "checkmark", filled: true) { node.touched = Date(); c.memory.upsert(node); dismiss() }
                         .disabled(node.title.trimmingCharacters(in: .whitespaces).isEmpty)
                     Spacer()
                     if known { Button("Löschen", role: .destructive) { asking = true }.frame(minHeight: 44) }
